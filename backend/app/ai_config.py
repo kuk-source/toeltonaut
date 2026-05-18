@@ -31,6 +31,7 @@ class AIConfig:
         self.yolo_imgsz: int = ai.get("yolo_imgsz", 640)
         self.vid_stride: int = ai.get("vid_stride", 2)
         self.max_output_width: int = ai.get("max_output_width", 1920)
+        self.rider_masking: bool = bool(ai.get("rider_masking", False))
         upload = cfg.get("upload", {})
         self.upload_ttl_hours: int = int(upload.get("ttl_hours", 0))
 

@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-from .config import DATABASE_URL, YOLO_MODEL, YOLO_CONF, YOLO_IMGSZ, VID_STRIDE, MAX_OUTPUT_WIDTH
+from .config import DATABASE_URL, YOLO_MODEL, YOLO_CONF, YOLO_IMGSZ, VID_STRIDE, MAX_OUTPUT_WIDTH, RIDER_MASKING
 from .gait_detector import GaitDetector
 from .pose_estimator import detect_facing
 from .pose_factory import get_pose_estimator
@@ -160,6 +160,14 @@ def get_processor() -> "VideoProcessor":
 class VideoProcessor:
     def __init__(self) -> None:
         self.model = YOLO(YOLO_MODEL)
+        self._rider_masker = None
+        if RIDER_MASKING:
+            try:
+                from .rider_masker import RiderMasker
+                self._rider_masker = RiderMasker()
+                logger.info("Reiter-Maskierung aktiviert (YOLOv8n-seg)")
+            except Exception:
+                logger.exception("RiderMasker konnte nicht geladen werden – Maskierung deaktiviert")
 
     def _reset_tracker(self) -> None:
         """ByteTrack-State aus vorherigem Video löschen, sonst Dimensions-Fehler beim nächsten Video."""
@@ -414,7 +422,13 @@ class VideoProcessor:
                         facing_left_frames += 1
                     else:
                         facing_right_frames += 1
-                    kpts = pose_est.estimate(frame, (x1, y1, x2, y2), facing)
+                    # Reiter-Maskierung: Reiter-Pixel neutral füllen, damit Horse-10
+                    # Schulter/Widerrist korrekt lokalisiert. Zeichnen bleibt auf originalem frame.
+                    if self._rider_masker is not None:
+                        frame_for_pose = self._rider_masker.mask_frame(frame, (x1, y1, x2, y2))
+                    else:
+                        frame_for_pose = frame
+                    kpts = pose_est.estimate(frame_for_pose, (x1, y1, x2, y2), facing)
                     bg_flow = (
                         _compute_bg_flow(prev_gray, curr_gray, (x1, y1, x2, y2), out_w)
                         if prev_gray is not None else 0.0

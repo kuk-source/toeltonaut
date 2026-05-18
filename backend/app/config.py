@@ -26,6 +26,7 @@ YOLO_CONF = float(os.getenv("YOLO_CONF", str(_ai.yolo_conf)))
 YOLO_IMGSZ = int(os.getenv("YOLO_IMGSZ", str(_ai.yolo_imgsz)))
 VID_STRIDE = int(os.getenv("VID_STRIDE", str(_ai.vid_stride)))
 MAX_OUTPUT_WIDTH = int(os.getenv("MAX_OUTPUT_WIDTH", str(_ai.max_output_width)))
+RIDER_MASKING = os.getenv("RIDER_MASKING", str(_ai.rider_masking)).lower() in ("1", "true", "yes")
 
 SECRET_KEY: str = os.getenv("SECRET_KEY", "dev-secret-key-change-in-production")
 _DEFAULT_SECRET = "dev-secret-key-change-in-production"

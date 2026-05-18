@@ -75,6 +75,7 @@ RUN wget -q -O /app/models/hrnet_w32_horse10_256x256_split1.pth \
 # ── YOLO-Modelle vorladen (Detection + Segmentation) ─────────────────────────
 RUN pip install --no-cache-dir "lap>=0.5.12"
 RUN python -c "from ultralytics import YOLO; YOLO('yolov8n.pt')"
+RUN python -c "from ultralytics import YOLO; YOLO('yolov8n-seg.pt')"
 
 # ── Smoke-Test: MMPose + Horse-10 laden ───────────────────────────────────────
 RUN python -c "\
