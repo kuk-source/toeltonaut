@@ -401,93 +401,179 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
 
       {/* Steuerleiste */}
       <div
-        className="flex flex-col gap-3 px-4 py-3"
-        style={{ background: 'rgba(45,45,58,0.97)', backdropFilter: 'blur(8px)',
+        className="flex flex-col"
+        style={{ background: 'rgba(26,26,46,0.98)', backdropFilter: 'blur(12px)',
+                 borderTop: '1px solid rgba(168,216,234,0.08)',
                  ...(isFullscreen ? { flexShrink: 0 } : {}) }}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        {/* Fortschrittsbalken */}
-        <div className="flex items-center gap-2">
-          <input
-            type="range" min={0} max={100} step={0.1} value={progress}
-            onChange={handleSeek}
-            className="w-full h-2.5 rounded-full appearance-none cursor-pointer"
-            style={{ accentColor: '#00C896' }}
-          />
+        {/* Zone 1: Fortschrittsbalken */}
+        <div className="group px-4 pt-3 pb-1">
+          <div className="relative flex items-center" style={{ height: '20px' }}>
+            {/* Track-Hintergrund */}
+            <div className="absolute inset-0 rounded-full overflow-hidden" style={{ top: '7px', bottom: '7px' }}>
+              <div className="w-full h-full rounded-full" style={{ background: 'rgba(168,216,234,0.12)' }} />
+              {/* Filled portion */}
+              <div
+                className="absolute inset-y-0 left-0 rounded-full transition-none"
+                style={{ width: `${progress}%`, background: 'linear-gradient(90deg, #00C896, #A8D8EA)' }}
+              />
+            </div>
+            {/* Thumb-Punkt */}
+            <div
+              className="absolute pointer-events-none"
+              style={{
+                left: `${progress}%`,
+                top: '50%',
+                transform: 'translate(-50%, -50%)',
+                width: '14px',
+                height: '14px',
+                borderRadius: '50%',
+                background: '#A8D8EA',
+                boxShadow: '0 0 0 3px rgba(168,216,234,0.25)',
+                opacity: 0,
+                transition: 'opacity 0.15s',
+              }}
+            />
+            <input
+              type="range" min={0} max={100} step={0.1} value={progress}
+              onChange={handleSeek}
+              className="absolute inset-0 w-full opacity-0 cursor-pointer"
+              style={{ height: '20px', margin: 0 }}
+            />
+          </div>
+          {/* Zeitmarker unter dem Balken */}
+          <div className="flex justify-between mt-1 px-0.5">
+            <span className="text-xs font-mono tabular-nums" style={{ color: 'rgba(168,216,234,0.45)', fontSize: '11px' }}>
+              {formatTime(currentTime)}
+            </span>
+            <span className="text-xs font-mono tabular-nums" style={{ color: 'rgba(168,216,234,0.30)', fontSize: '11px' }}>
+              {formatTime(duration)}
+            </span>
+          </div>
         </div>
 
-        {/* Buttons */}
-        <div className="flex items-center gap-4">
+        {/* Zone 2: Transport-Controls */}
+        <div className="flex items-center px-4 pb-3 pt-1" style={{ minHeight: '64px', gap: '6px' }}>
+
           {/* ← Frame */}
-          <button onClick={() => stepFrame(-1)} title={t('videoPlayer.prevFrame')}
-            className="text-geysirweiss/70 hover:text-gletscherblau transition-colors text-lg font-mono leading-none select-none">◀◀</button>
+          <button
+            onClick={() => stepFrame(-1)}
+            title={t('videoPlayer.prevFrame')}
+            className="flex items-center justify-center transition-colors select-none rounded-lg hover:bg-white/5"
+            style={{ width: '40px', height: '40px', color: 'rgba(240,244,248,0.55)', fontSize: '15px' }}>
+            ◀◀
+          </button>
 
           {/* Play/Pause */}
-          <button onClick={togglePlay} title={playing ? t('videoPlayer.pause') : t('videoPlayer.play')}
-            className="w-11 h-11 flex items-center justify-center rounded-full bg-nordlicht/20 hover:bg-nordlicht/40 text-nordlicht transition-colors text-xl leading-none select-none">
+          <button
+            onClick={togglePlay}
+            title={playing ? t('videoPlayer.pause') : t('videoPlayer.play')}
+            className="flex items-center justify-center rounded-full transition-all select-none"
+            style={{
+              width: '52px',
+              height: '52px',
+              background: playing ? 'rgba(0,200,150,0.25)' : 'rgba(0,200,150,0.18)',
+              border: '2px solid rgba(0,200,150,0.5)',
+              color: '#00C896',
+              fontSize: '22px',
+              flexShrink: 0,
+            }}>
             {playing ? '⏸' : '▶'}
           </button>
 
           {/* Frame → */}
-          <button onClick={() => stepFrame(1)} title={t('videoPlayer.nextFrame')}
-            className="text-geysirweiss/70 hover:text-gletscherblau transition-colors text-lg font-mono leading-none select-none">▶▶</button>
+          <button
+            onClick={() => stepFrame(1)}
+            title={t('videoPlayer.nextFrame')}
+            className="flex items-center justify-center transition-colors select-none rounded-lg hover:bg-white/5"
+            style={{ width: '40px', height: '40px', color: 'rgba(240,244,248,0.55)', fontSize: '15px' }}>
+            ▶▶
+          </button>
 
-          {/* Zeit */}
-          <span className="text-geysirweiss/60 text-sm font-mono tabular-nums">
-            {formatTime(currentTime)}&nbsp;/&nbsp;{formatTime(duration)}
-          </span>
+          {/* Trennstrich */}
+          <div style={{ width: '1px', height: '28px', background: 'rgba(168,216,234,0.12)', marginLeft: '4px', marginRight: '4px', flexShrink: 0 }} />
 
-          {/* Frame-Nummer */}
-          {editingFrame ? (
-            <input type="number" value={frameInputVal}
-              className="w-16 bg-vulkan text-geysirweiss text-sm font-mono text-center border border-gletscherblau/40 rounded px-1 py-0.5 outline-none"
-              onChange={e => setFrameInputVal(e.target.value)}
-              onBlur={() => {
-                const f = parseInt(frameInputVal, 10)
-                const v = videoRef.current
-                if (!isNaN(f) && v) v.currentTime = Math.max(0, Math.min(v.duration || 0, f / effectiveFps))
-                setEditingFrame(false)
-              }}
-              onKeyDown={e => {
-                if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-                if (e.key === 'Escape') setEditingFrame(false)
-              }}
-              autoFocus />
-          ) : (
-            <span
-              className="text-geysirweiss/40 text-sm font-mono tabular-nums cursor-pointer hover:text-gletscherblau/70 transition-colors select-none"
-              onClick={() => { setFrameInputVal(String(Math.floor(currentTime * effectiveFps))); setEditingFrame(true) }}
-              title={t('videoPlayer.frameJumpHint')}>
-              Fr.{Math.floor(currentTime * effectiveFps)}
+          {/* Zeit-Anzeige */}
+          <div className="flex flex-col justify-center" style={{ lineHeight: 1.2 }}>
+            <span className="font-mono tabular-nums" style={{ color: '#F0F4F8', fontSize: '15px', fontWeight: 600, letterSpacing: '0.02em' }}>
+              {formatTime(currentTime)}&nbsp;<span style={{ color: 'rgba(240,244,248,0.30)', fontWeight: 400 }}>/</span>&nbsp;{formatTime(duration)}
             </span>
-          )}
+            {/* Frame-Nummer */}
+            {editingFrame ? (
+              <input
+                type="number"
+                value={frameInputVal}
+                className="bg-vulkan text-gletscherblau font-mono text-center rounded outline-none border border-gletscherblau/40"
+                style={{ width: '64px', fontSize: '12px', padding: '1px 4px', marginTop: '2px' }}
+                onChange={e => setFrameInputVal(e.target.value)}
+                onBlur={() => {
+                  const f = parseInt(frameInputVal, 10)
+                  const v = videoRef.current
+                  if (!isNaN(f) && v) v.currentTime = Math.max(0, Math.min(v.duration || 0, f / effectiveFps))
+                  setEditingFrame(false)
+                }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+                  if (e.key === 'Escape') setEditingFrame(false)
+                }}
+                autoFocus />
+            ) : (
+              <span
+                className="font-mono tabular-nums cursor-pointer transition-colors select-none"
+                style={{ fontSize: '12px', color: 'rgba(168,216,234,0.40)' }}
+                onClick={() => { setFrameInputVal(String(Math.floor(currentTime * effectiveFps))); setEditingFrame(true) }}
+                title={t('videoPlayer.frameJumpHint')}>
+                Fr.&nbsp;{Math.floor(currentTime * effectiveFps)}
+              </span>
+            )}
+          </div>
+
+          {/* Trennstrich */}
+          <div style={{ width: '1px', height: '28px', background: 'rgba(168,216,234,0.12)', marginLeft: '4px', marginRight: '4px', flexShrink: 0 }} />
 
           {/* Slomo-Dropdown */}
-          <div ref={speedMenuRef} className="relative">
+          <div ref={speedMenuRef} className="relative" style={{ flexShrink: 0 }}>
             <button
               onClick={() => setShowSpeedMenu(v => !v)}
               title="Wiedergabegeschwindigkeit"
-              className={['text-sm px-3 py-1.5 rounded-lg border font-mono tabular-nums transition-colors select-none min-w-[4.5rem] text-center flex items-center gap-1.5 justify-center',
-                playbackRate < 1.0
-                  ? 'border-gletscherblau/70 text-gletscherblau bg-gletscherblau/10'
-                  : 'border-lava/80 text-geysirweiss/50 hover:border-gletscherblau/40 hover:text-geysirweiss/80'].join(' ')}>
+              className="flex items-center gap-2 rounded-lg font-mono tabular-nums transition-colors select-none"
+              style={{
+                height: '44px',
+                padding: '0 14px',
+                fontSize: '14px',
+                border: playbackRate < 1.0
+                  ? '1.5px solid rgba(168,216,234,0.6)'
+                  : '1.5px solid rgba(45,45,58,1)',
+                background: playbackRate < 1.0
+                  ? 'rgba(168,216,234,0.08)'
+                  : 'rgba(45,45,58,0.7)',
+                color: playbackRate < 1.0 ? '#A8D8EA' : 'rgba(240,244,248,0.55)',
+                minWidth: '72px',
+              }}>
               <span>{playbackRate === 1.0 ? '1×' : playbackRate === 0.75 ? '¾×' : playbackRate === 0.5 ? '½×' : '¼×'}</span>
-              <span className="text-xs opacity-60">{showSpeedMenu ? '▲' : '▼'}</span>
+              <span style={{ fontSize: '10px', opacity: 0.55 }}>{showSpeedMenu ? '▲' : '▼'}</span>
             </button>
             {showSpeedMenu && (
-              <div className="absolute bottom-full mb-2 left-0 bg-lava border border-geysirweiss/20 rounded-xl overflow-hidden shadow-xl z-50 min-w-[9rem]">
+              <div
+                className="absolute bg-lava border rounded-xl overflow-hidden shadow-2xl z-50"
+                style={{ bottom: 'calc(100% + 8px)', left: 0, minWidth: '148px', borderColor: 'rgba(168,216,234,0.18)' }}>
                 {([1.0, 0.75, 0.5, 0.25] as const).map(rate => (
                   <button
                     key={rate}
                     onClick={() => { setPlaybackRate(rate); setShowSpeedMenu(false) }}
-                    className={['flex items-center gap-3 w-full text-left px-4 py-2.5 text-sm font-mono transition-colors',
-                      rate === playbackRate
-                        ? 'text-gletscherblau bg-gletscherblau/15'
-                        : 'text-geysirweiss/70 hover:text-geysirweiss hover:bg-geysirweiss/8'].join(' ')}>
-                    <span className="tabular-nums w-6">
+                    className="flex items-center gap-3 w-full text-left transition-colors font-mono"
+                    style={{
+                      height: '44px',
+                      padding: '0 16px',
+                      fontSize: '14px',
+                      color: rate === playbackRate ? '#A8D8EA' : 'rgba(240,244,248,0.65)',
+                      background: rate === playbackRate ? 'rgba(168,216,234,0.12)' : 'transparent',
+                    }}>
+                    <span className="tabular-nums" style={{ width: '28px' }}>
                       {rate === 1.0 ? '1×' : rate === 0.75 ? '¾×' : rate === 0.5 ? '½×' : '¼×'}
                     </span>
-                    <span className="text-geysirweiss/50 text-xs">
+                    <span style={{ color: 'rgba(240,244,248,0.40)', fontSize: '12px' }}>
                       {rate === 1.0 ? 'Normal' : rate === 0.75 ? 'Langsam' : rate === 0.5 ? 'Zeitlupe' : 'Super-SLO'}
                     </span>
                   </button>
@@ -499,33 +585,62 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
           <div className="flex-1" />
 
           {/* Gangart-Toggle */}
-          <button onClick={() => setShowGaitLabel(v => !v)}
+          <button
+            onClick={() => setShowGaitLabel(v => !v)}
             title={showGaitLabel ? t('videoPlayer.gaitLabelHide') : t('videoPlayer.gaitLabelShow')}
-            className={['text-sm px-3 py-1.5 rounded-lg border transition-colors select-none',
-              showGaitLabel ? 'border-nordlicht/60 text-nordlicht bg-nordlicht/10'
-                            : 'border-lava/80 text-geysirweiss/40 hover:border-gletscherblau/40 hover:text-geysirweiss/70'].join(' ')}>
+            className="flex items-center justify-center rounded-lg transition-colors select-none"
+            style={{
+              height: '40px',
+              padding: '0 14px',
+              fontSize: '13px',
+              fontWeight: 500,
+              border: showGaitLabel
+                ? '1.5px solid rgba(0,200,150,0.55)'
+                : '1.5px solid rgba(45,45,58,1)',
+              background: showGaitLabel ? 'rgba(0,200,150,0.10)' : 'rgba(45,45,58,0.7)',
+              color: showGaitLabel ? '#00C896' : 'rgba(240,244,248,0.35)',
+            }}>
             Gangart
           </button>
 
           {/* Keypoints-Toggle */}
-          <button onClick={() => setShowKeypoints(v => !v)}
+          <button
+            onClick={() => setShowKeypoints(v => !v)}
             title={showKeypoints ? t('videoPlayer.keypointsHide') : t('videoPlayer.keypointsShow')}
-            className={['text-sm px-3 py-1.5 rounded-lg border transition-colors select-none',
-              showKeypoints ? 'border-nordlicht/60 text-nordlicht bg-nordlicht/10'
-                            : 'border-lava/80 text-geysirweiss/40 hover:border-gletscherblau/40 hover:text-geysirweiss/70'].join(' ')}>
+            className="flex items-center justify-center rounded-lg transition-colors select-none"
+            style={{
+              height: '40px',
+              padding: '0 14px',
+              fontSize: '13px',
+              fontWeight: 500,
+              border: showKeypoints
+                ? '1.5px solid rgba(0,200,150,0.55)'
+                : '1.5px solid rgba(45,45,58,1)',
+              background: showKeypoints ? 'rgba(0,200,150,0.10)' : 'rgba(45,45,58,0.7)',
+              color: showKeypoints ? '#00C896' : 'rgba(240,244,248,0.35)',
+            }}>
             Keypoints
           </button>
 
+          {/* Trennstrich */}
+          <div style={{ width: '1px', height: '28px', background: 'rgba(168,216,234,0.12)', marginLeft: '2px', marginRight: '2px', flexShrink: 0 }} />
+
           {/* Download */}
-          <a href={src} download={`toeltonaut_${jobId.slice(0, 8)}.mp4`}
+          <a
+            href={src}
+            download={`toeltonaut_${jobId.slice(0, 8)}.mp4`}
             title={t('videoPlayer.download')}
-            className="text-geysirweiss/50 hover:text-gletscherblau transition-colors text-xl leading-none">⬇</a>
+            className="flex items-center justify-center rounded-lg transition-colors"
+            style={{ width: '44px', height: '44px', color: 'rgba(168,216,234,0.45)', fontSize: '22px', textDecoration: 'none' }}>
+            ⬇
+          </a>
 
           {/* Vollbild */}
-          <button onClick={toggleFullscreen}
+          <button
+            onClick={toggleFullscreen}
             title={isFullscreen ? t('videoPlayer.exitFullscreen') : t('videoPlayer.fullscreen')}
-            className="text-geysirweiss/50 hover:text-gletscherblau transition-colors leading-none"
-            style={{ fontSize: '18px' }}>
+            className="flex items-center justify-center rounded-lg transition-colors"
+            style={{ width: '44px', height: '44px', color: 'rgba(168,216,234,0.45)', fontSize: '22px' }}>
             {isFullscreen ? '✕' : '⛶'}
           </button>
         </div>
