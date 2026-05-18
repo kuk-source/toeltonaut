@@ -258,7 +258,9 @@ class GaitDetector:
         Check wird nur durchgeführt wenn BEIDE KPs (Fesselgelenk UND Karpus/Hock) mit
         Konfidenz > 0.1 detektiert wurden.
         """
-        TOLERANCE = 0.02
+        # Tölt: Vorderbein kann in der Schwungphase bis ~15 % der Bildhöhe ÜBER dem Karpus liegen.
+        # Prior nur bei klar unmöglichen Detektionen (>15 % über Referenzgelenk) feuern.
+        TOLERANCE = -0.15
         CONF_MIN = 0.1
 
         def _conf(kp: tuple) -> float:

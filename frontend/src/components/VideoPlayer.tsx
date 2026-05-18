@@ -173,6 +173,8 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
   const [editingFrame,  setEditingFrame]  = useState(false)
   const [frameInputVal, setFrameInputVal] = useState('')
   const [playbackRate,  setPlaybackRate]  = useState(1.0)
+  const [showSpeedMenu, setShowSpeedMenu] = useState(false)
+  const speedMenuRef = useRef<HTMLDivElement>(null)
 
   // Refs mit State/Props synchron halten
   useEffect(() => { horseNameRef.current = horseName }, [horseName])
@@ -182,6 +184,14 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
   useEffect(() => { showKpRef.current = showKeypoints }, [showKeypoints])
   useEffect(() => { showGaitRef.current = showGaitLabel }, [showGaitLabel])
   useEffect(() => { if (videoRef.current) videoRef.current.playbackRate = playbackRate }, [playbackRate])
+  useEffect(() => {
+    if (!showSpeedMenu) return
+    const handler = (e: MouseEvent) => {
+      if (!speedMenuRef.current?.contains(e.target as Node)) setShowSpeedMenu(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [showSpeedMenu])
 
   // Fullscreen-Wechsel erkennen
   useEffect(() => {
@@ -391,39 +401,46 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
 
       {/* Steuerleiste */}
       <div
-        className="flex flex-col gap-2 px-3 py-2.5"
-        style={{ background: 'rgba(45,45,58,0.95)', backdropFilter: 'blur(8px)',
+        className="flex flex-col gap-3 px-4 py-3"
+        style={{ background: 'rgba(45,45,58,0.97)', backdropFilter: 'blur(8px)',
                  ...(isFullscreen ? { flexShrink: 0 } : {}) }}
         onMouseDown={(e) => e.stopPropagation()}
       >
+        {/* Fortschrittsbalken */}
         <div className="flex items-center gap-2">
           <input
             type="range" min={0} max={100} step={0.1} value={progress}
             onChange={handleSeek}
-            className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
+            className="w-full h-2.5 rounded-full appearance-none cursor-pointer"
             style={{ accentColor: '#00C896' }}
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        {/* Buttons */}
+        <div className="flex items-center gap-4">
+          {/* ← Frame */}
           <button onClick={() => stepFrame(-1)} title={t('videoPlayer.prevFrame')}
-            className="text-geysirweiss/60 hover:text-gletscherblau transition-colors text-sm font-mono leading-none select-none">◀◀</button>
+            className="text-geysirweiss/70 hover:text-gletscherblau transition-colors text-lg font-mono leading-none select-none">◀◀</button>
 
+          {/* Play/Pause */}
           <button onClick={togglePlay} title={playing ? t('videoPlayer.pause') : t('videoPlayer.play')}
-            className="w-8 h-8 flex items-center justify-center rounded-full bg-nordlicht/20 hover:bg-nordlicht/40 text-nordlicht transition-colors text-base leading-none select-none">
+            className="w-11 h-11 flex items-center justify-center rounded-full bg-nordlicht/20 hover:bg-nordlicht/40 text-nordlicht transition-colors text-xl leading-none select-none">
             {playing ? '⏸' : '▶'}
           </button>
 
+          {/* Frame → */}
           <button onClick={() => stepFrame(1)} title={t('videoPlayer.nextFrame')}
-            className="text-geysirweiss/60 hover:text-gletscherblau transition-colors text-sm font-mono leading-none select-none">▶▶</button>
+            className="text-geysirweiss/70 hover:text-gletscherblau transition-colors text-lg font-mono leading-none select-none">▶▶</button>
 
-          <span className="text-geysirweiss/50 text-xs font-mono ml-1 tabular-nums">
+          {/* Zeit */}
+          <span className="text-geysirweiss/60 text-sm font-mono tabular-nums">
             {formatTime(currentTime)}&nbsp;/&nbsp;{formatTime(duration)}
           </span>
 
+          {/* Frame-Nummer */}
           {editingFrame ? (
             <input type="number" value={frameInputVal}
-              className="w-14 bg-vulkan text-geysirweiss text-xs font-mono text-center border border-gletscherblau/40 rounded px-1 py-0.5 outline-none"
+              className="w-16 bg-vulkan text-geysirweiss text-sm font-mono text-center border border-gletscherblau/40 rounded px-1 py-0.5 outline-none"
               onChange={e => setFrameInputVal(e.target.value)}
               onBlur={() => {
                 const f = parseInt(frameInputVal, 10)
@@ -438,49 +455,77 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
               autoFocus />
           ) : (
             <span
-              className="text-geysirweiss/30 text-xs font-mono tabular-nums cursor-pointer hover:text-gletscherblau/70 transition-colors select-none"
+              className="text-geysirweiss/40 text-sm font-mono tabular-nums cursor-pointer hover:text-gletscherblau/70 transition-colors select-none"
               onClick={() => { setFrameInputVal(String(Math.floor(currentTime * effectiveFps))); setEditingFrame(true) }}
               title={t('videoPlayer.frameJumpHint')}>
               Fr.{Math.floor(currentTime * effectiveFps)}
             </span>
           )}
 
-          <button
-            onClick={() => setPlaybackRate(r => r === 1.0 ? 0.75 : r === 0.75 ? 0.5 : r === 0.5 ? 0.25 : 1.0)}
-            title="Wiedergabegeschwindigkeit"
-            className={['text-xs px-2 py-1 rounded-lg border font-mono tabular-nums transition-colors select-none min-w-[3rem] text-center',
-              playbackRate < 1.0
-                ? 'border-gletscherblau/60 text-gletscherblau bg-gletscherblau/10'
-                : 'border-lava/80 text-geysirweiss/40 hover:border-gletscherblau/40 hover:text-geysirweiss/70'].join(' ')}>
-            {playbackRate === 1.0 ? '1×' : playbackRate === 0.75 ? '¾×' : playbackRate === 0.5 ? '½×' : '¼×'}
-          </button>
+          {/* Slomo-Dropdown */}
+          <div ref={speedMenuRef} className="relative">
+            <button
+              onClick={() => setShowSpeedMenu(v => !v)}
+              title="Wiedergabegeschwindigkeit"
+              className={['text-sm px-3 py-1.5 rounded-lg border font-mono tabular-nums transition-colors select-none min-w-[4.5rem] text-center flex items-center gap-1.5 justify-center',
+                playbackRate < 1.0
+                  ? 'border-gletscherblau/70 text-gletscherblau bg-gletscherblau/10'
+                  : 'border-lava/80 text-geysirweiss/50 hover:border-gletscherblau/40 hover:text-geysirweiss/80'].join(' ')}>
+              <span>{playbackRate === 1.0 ? '1×' : playbackRate === 0.75 ? '¾×' : playbackRate === 0.5 ? '½×' : '¼×'}</span>
+              <span className="text-xs opacity-60">{showSpeedMenu ? '▲' : '▼'}</span>
+            </button>
+            {showSpeedMenu && (
+              <div className="absolute bottom-full mb-2 left-0 bg-lava border border-geysirweiss/20 rounded-xl overflow-hidden shadow-xl z-50 min-w-[9rem]">
+                {([1.0, 0.75, 0.5, 0.25] as const).map(rate => (
+                  <button
+                    key={rate}
+                    onClick={() => { setPlaybackRate(rate); setShowSpeedMenu(false) }}
+                    className={['flex items-center gap-3 w-full text-left px-4 py-2.5 text-sm font-mono transition-colors',
+                      rate === playbackRate
+                        ? 'text-gletscherblau bg-gletscherblau/15'
+                        : 'text-geysirweiss/70 hover:text-geysirweiss hover:bg-geysirweiss/8'].join(' ')}>
+                    <span className="tabular-nums w-6">
+                      {rate === 1.0 ? '1×' : rate === 0.75 ? '¾×' : rate === 0.5 ? '½×' : '¼×'}
+                    </span>
+                    <span className="text-geysirweiss/50 text-xs">
+                      {rate === 1.0 ? 'Normal' : rate === 0.75 ? 'Langsam' : rate === 0.5 ? 'Zeitlupe' : 'Super-SLO'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="flex-1" />
 
+          {/* Gangart-Toggle */}
           <button onClick={() => setShowGaitLabel(v => !v)}
             title={showGaitLabel ? t('videoPlayer.gaitLabelHide') : t('videoPlayer.gaitLabelShow')}
-            className={['text-xs px-2.5 py-1 rounded-lg border transition-colors select-none',
+            className={['text-sm px-3 py-1.5 rounded-lg border transition-colors select-none',
               showGaitLabel ? 'border-nordlicht/60 text-nordlicht bg-nordlicht/10'
                             : 'border-lava/80 text-geysirweiss/40 hover:border-gletscherblau/40 hover:text-geysirweiss/70'].join(' ')}>
             Gangart
           </button>
 
+          {/* Keypoints-Toggle */}
           <button onClick={() => setShowKeypoints(v => !v)}
             title={showKeypoints ? t('videoPlayer.keypointsHide') : t('videoPlayer.keypointsShow')}
-            className={['text-xs px-2.5 py-1 rounded-lg border transition-colors select-none',
+            className={['text-sm px-3 py-1.5 rounded-lg border transition-colors select-none',
               showKeypoints ? 'border-nordlicht/60 text-nordlicht bg-nordlicht/10'
                             : 'border-lava/80 text-geysirweiss/40 hover:border-gletscherblau/40 hover:text-geysirweiss/70'].join(' ')}>
             Keypoints
           </button>
 
+          {/* Download */}
           <a href={src} download={`toeltonaut_${jobId.slice(0, 8)}.mp4`}
             title={t('videoPlayer.download')}
-            className="text-geysirweiss/40 hover:text-gletscherblau transition-colors text-base leading-none">⬇</a>
+            className="text-geysirweiss/50 hover:text-gletscherblau transition-colors text-xl leading-none">⬇</a>
 
+          {/* Vollbild */}
           <button onClick={toggleFullscreen}
             title={isFullscreen ? t('videoPlayer.exitFullscreen') : t('videoPlayer.fullscreen')}
-            className="text-geysirweiss/40 hover:text-gletscherblau transition-colors leading-none"
-            style={{ fontSize: '15px' }}>
+            className="text-geysirweiss/50 hover:text-gletscherblau transition-colors leading-none"
+            style={{ fontSize: '18px' }}>
             {isFullscreen ? '✕' : '⛶'}
           </button>
         </div>
