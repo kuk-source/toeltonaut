@@ -305,16 +305,21 @@ export default function TaktTimeline({ jobId, currentFrame, onSeek, onFpsDetecte
     const dpr = window.devicePixelRatio || 1
     const cssWidth = container.clientWidth
     const cssHeight = TRACK_KEYS.length * TRACK_HEIGHT
+    const pxW = cssWidth * dpr
+    const pxH = cssHeight * dpr
 
-    canvas.width = cssWidth * dpr
-    canvas.height = cssHeight * dpr
-    canvas.style.width = `${cssWidth}px`
-    canvas.style.height = `${cssHeight}px`
+    // Nur dimensionieren wenn nötig – canvas.width = canvas.width löscht den Backing-Store
+    if (canvas.width !== pxW || canvas.height !== pxH) {
+      canvas.width  = pxW
+      canvas.height = pxH
+      canvas.style.width  = `${cssWidth}px`
+      canvas.style.height = `${cssHeight}px`
+    }
 
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    ctx.clearRect(0, 0, cssWidth * dpr, cssHeight * dpr)
-    ctx.scale(dpr, dpr)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, cssWidth, cssHeight)
 
     if (currentFrame === undefined || data.total_frames <= 1) return
 

@@ -290,7 +290,12 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
   useEffect(() => {
     const v = videoRef.current
     if (!v) return
-    const onTimeupdate     = () => { setCurrentTime(v.currentTime); onTimeUpdate?.(Math.floor(v.currentTime * fpsRef.current)) }
+    let lastReportedFrame = -1
+    const onTimeupdate = () => {
+      setCurrentTime(v.currentTime)
+      const frame = Math.floor(v.currentTime * fpsRef.current)
+      if (frame !== lastReportedFrame) { lastReportedFrame = frame; onTimeUpdate?.(frame) }
+    }
     const onLoadedmetadata = () => { setDuration(v.duration); setCurrentTime(v.currentTime) }
     const onPlay           = () => setPlaying(true)
     const onPause          = () => setPlaying(false)
@@ -375,7 +380,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
           className="w-full h-full block"
           style={{ objectFit: 'contain', background: '#1A1A2E',
                    ...(isFullscreen ? {} : { maxHeight: '900px' }) }}
-          preload="metadata"
+          preload="auto"
           onMouseDown={(e) => { if (e.detail === 2) return; togglePlay() }}
         />
         <canvas
