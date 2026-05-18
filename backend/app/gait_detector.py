@@ -248,7 +248,7 @@ class GaitDetector:
             return None
         return (int(kp[1]) - y1) / h
 
-    def _apply_anatomy_prior(self, kpts: list) -> list:
+    def _apply_anatomy_prior(self, kpts: list, bbox_h: float = 1.0) -> list:
         """Anatomy-Prior: Fesselgelenk muss UNTER Karpalgelenk/Sprunggelenk liegen (y größer).
 
         In Bildkoordinaten ist y=0 oben; ein Fesselgelenk-y MUSS also größer sein als das
@@ -257,14 +257,14 @@ class GaitDetector:
         Verstöße → Confidence des Fesselgelenk-KP auf 0.0 setzen.
         Dadurch liefert _kp_y() None und der KP wird nicht in die Deques geschrieben.
 
-        Toleranz: 0.02 (2 % der normalisierten Frame-Höhe) um Messunschärfe zu erlauben.
+        Toleranz ist BBOX-RELATIV (Pixel × bbox_h), damit sie unabhängig von Bildgröße ist.
+        Vorderbeine: bis 50 % der Bbox-Höhe über dem Karpus erlaubt (Tölt-Ausschlag).
+        Hinterbeine: bis 35 % der Bbox-Höhe über dem Sprunggelenk erlaubt.
         Check wird nur durchgeführt wenn BEIDE KPs (Fesselgelenk UND Karpus/Hock) mit
         Konfidenz > 0.1 detektiert wurden.
         """
-        # Tölt: Vorderbein kann in der Schwungphase bis ~25 % der Bildhöhe ÜBER dem Karpus liegen
-        # (hohes Knie-Heben beim Tölt). Prior nur bei klar unmöglichen Detektionen feuern.
-        # Erhöht von -0.15 auf -0.25 um korrekt angehobene Vorderbeine nicht fälschlich zu verwerfen.
-        TOLERANCE = -0.25
+        TOLERANCE_FRONT = -0.50 * bbox_h   # 50 % bbox: Tölt-Vorderbein kann sehr hoch kommen
+        TOLERANCE_HIND  = -0.35 * bbox_h   # 35 % bbox: Hinterbein weniger Bewegung
         CONF_MIN = 0.1
 
         def _conf(kp: tuple) -> float:
@@ -294,7 +294,7 @@ class GaitDetector:
             if _conf(kp_f) <= CONF_MIN or _conf(kp_c) <= CONF_MIN:
                 continue
             # Fesselgelenk muss tiefer liegen (y größer) als Karpalgelenk
-            if _y(kp_f) <= _y(kp_c) + TOLERANCE:
+            if _y(kp_f) <= _y(kp_c) + TOLERANCE_FRONT:
                 _invalidate(kpts, fetlock_idx)
 
         # Hinterbeine: Fesselgelenk vs. Sprunggelenk (Hock)
@@ -311,7 +311,7 @@ class GaitDetector:
             if _conf(kp_f) <= CONF_MIN or _conf(kp_h) <= CONF_MIN:
                 continue
             # Fesselgelenk muss tiefer liegen (y größer) als Sprunggelenk
-            if _y(kp_f) <= _y(kp_h) + TOLERANCE:
+            if _y(kp_f) <= _y(kp_h) + TOLERANCE_HIND:
                 _invalidate(kpts, fetlock_idx)
 
         return kpts
@@ -328,7 +328,7 @@ class GaitDetector:
         self._is_side_view.append(is_side_view)
         # Anatomy-Prior: Fesselgelenk muss UNTER Karpalgelenk/Sprunggelenk liegen (y größer).
         # Verstöße → KP-Confidence auf 0.0 setzen, wird von _kp_y() mit conf<threshold gefiltert.
-        keypoints = self._apply_anatomy_prior(list(keypoints))
+        keypoints = self._apply_anatomy_prior(list(keypoints), bbox_h=float(h))
         if is_side_view:
             for deq, ground_buf, idx, x_deq in [
                 (self._lf, self._ground_buf_lf, self._idx_lf, None),
@@ -416,7 +416,7 @@ class GaitDetector:
         g = float(max(ground_buf))
         if g < 0.3:
             return None
-        if g < 0.92:  # Huf erreicht nie den unteren Bbox-Rand → Bodenlinie unzuverlässig
+        if g < 0.72:  # 1.25×-Padding: Huf liegt bei ~0.78–0.88 bbox-relativ, nicht 0.92
             return None
         return g
 
@@ -456,7 +456,7 @@ class GaitDetector:
                 estimated_stride_frames = int(round(1.0 / freqs[dominant_idx]))
                 # Nur als Info nutzen; Fensteranpassung geschieht über WINDOW-Parameter
                 # Wenn Stride-Periode > WINDOW/2, ist Klassifikation unzuverlässig → None
-                if estimated_stride_frames > len(lh) * 0.6:
+                if estimated_stride_frames > len(lh) * 0.8:
                     return None  # Fenster zu klein für zuverlässige LAP-Berechnung
 
         lh_s = _smooth(lh, self.smooth_window)
@@ -784,8 +784,8 @@ class GaitDetector:
                                   "Diagonales Muster erkannt (Korrelations-Fallback)")
             if mean_var > 0.008:
                 return GaitResult("Galopp", 0.52, "Hohe Bewegungsdynamik")
-            if mean_var < 0.003:
-                return GaitResult("Schritt", 0.58, "Gleichmäßige Bewegung")
+            if mean_var < 0.003 and lat_sync < 0.30:
+                return GaitResult("Schritt", 0.45, "Gleichmäßige Bewegung (niedrige Konfidenz)")
             return GaitResult("Unbekannt", 0.28, "Muster nicht eindeutig")
 
         # ── Pfad B: Proportionale Keypoints (v0.1) ─────────────────────────
