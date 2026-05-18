@@ -76,17 +76,17 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
   const gaitColor = GAIT_COLOR[gaitKey] ?? 'text-geysirweiss/50'
 
   return (
-    <div className="w-full max-w-2xl mx-auto">
-      <div className="bg-lava rounded-2xl p-6 space-y-4">
+    <div className="w-full">
+      <div className="bg-lava rounded-2xl px-5 py-3 space-y-3">
 
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="text-geysirweiss font-medium truncate">{filename}</div>
-            <div className="text-geysirweiss/40 text-xs font-mono mt-0.5">{jobId.slice(0, 8)}</div>
+        {/* Header – schmale Infoleiste */}
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="min-w-0 flex items-center gap-2">
+            <span className="text-geysirweiss font-semibold truncate text-base">{filename}</span>
+            <span className="text-geysirweiss/30 text-xs font-mono hidden sm:inline">{jobId.slice(0, 8)}</span>
           </div>
           <div className={[
-            'shrink-0 text-sm font-medium px-3 py-1 rounded-full',
+            'shrink-0 text-xs font-medium px-2.5 py-0.5 rounded-full',
             isDone  ? 'bg-nordlicht/20 text-nordlicht' :
             isError ? 'bg-flaggenrot/20 text-flaggenrot' :
                       'bg-islandblau/20 text-gletscherblau',
@@ -195,7 +195,7 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
       </div>
 
       {isDone && (
-        <div className="mt-4 space-y-4">
+        <div className="mt-3 space-y-3">
           <VideoPlayer
             jobId={jobId}
             onTimeUpdate={setCurrentFrame}

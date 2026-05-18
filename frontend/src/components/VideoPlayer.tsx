@@ -383,13 +383,13 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
       {/* Video + Canvas */}
       <div className="relative flex-1"
            style={{ background: '#1A1A2E', overflow: 'hidden', minHeight: 0,
-                    ...(isFullscreen ? {} : { maxHeight: '900px' }) }}>
+                    ...(isFullscreen ? {} : { minHeight: 'min(72vh, 820px)', maxHeight: 'min(72vh, 820px)' }) }}>
         <video
           ref={videoRef}
           src={src}
           className="w-full h-full block"
           style={{ objectFit: 'contain', background: '#1A1A2E',
-                   ...(isFullscreen ? {} : { maxHeight: '900px' }) }}
+                   ...(isFullscreen ? {} : { minHeight: 'min(72vh, 820px)', maxHeight: 'min(72vh, 820px)' }) }}
           preload="auto"
           onMouseDown={(e) => { if (e.detail === 2) return; togglePlay() }}
         />
@@ -408,7 +408,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Zone 1: Fortschrittsbalken */}
-        <div className="group px-4 pt-3 pb-1">
+        <div className="group px-5 pt-4 pb-1.5">
           <div className="relative flex items-center" style={{ height: '20px' }}>
             {/* Track-Hintergrund */}
             <div className="absolute inset-0 rounded-full overflow-hidden" style={{ top: '7px', bottom: '7px' }}>
@@ -454,14 +454,14 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
         </div>
 
         {/* Zone 2: Transport-Controls */}
-        <div className="flex items-center px-4 pb-3 pt-1" style={{ minHeight: '64px', gap: '6px' }}>
+        <div className="flex items-center px-5 pb-4 pt-2" style={{ minHeight: '80px', gap: '8px' }}>
 
           {/* ← Frame */}
           <button
             onClick={() => stepFrame(-1)}
             title={t('videoPlayer.prevFrame')}
             className="flex items-center justify-center transition-colors select-none rounded-lg hover:bg-white/5"
-            style={{ width: '40px', height: '40px', color: 'rgba(240,244,248,0.55)', fontSize: '15px' }}>
+            style={{ width: '48px', height: '48px', color: 'rgba(240,244,248,0.55)', fontSize: '17px' }}>
             ◀◀
           </button>
 
@@ -471,12 +471,12 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
             title={playing ? t('videoPlayer.pause') : t('videoPlayer.play')}
             className="flex items-center justify-center rounded-full transition-all select-none"
             style={{
-              width: '52px',
-              height: '52px',
+              width: '64px',
+              height: '64px',
               background: playing ? 'rgba(0,200,150,0.25)' : 'rgba(0,200,150,0.18)',
               border: '2px solid rgba(0,200,150,0.5)',
               color: '#00C896',
-              fontSize: '22px',
+              fontSize: '26px',
               flexShrink: 0,
             }}>
             {playing ? '⏸' : '▶'}
@@ -487,7 +487,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
             onClick={() => stepFrame(1)}
             title={t('videoPlayer.nextFrame')}
             className="flex items-center justify-center transition-colors select-none rounded-lg hover:bg-white/5"
-            style={{ width: '40px', height: '40px', color: 'rgba(240,244,248,0.55)', fontSize: '15px' }}>
+            style={{ width: '48px', height: '48px', color: 'rgba(240,244,248,0.55)', fontSize: '17px' }}>
             ▶▶
           </button>
 
@@ -496,7 +496,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
 
           {/* Zeit-Anzeige */}
           <div className="flex flex-col justify-center" style={{ lineHeight: 1.2 }}>
-            <span className="font-mono tabular-nums" style={{ color: '#F0F4F8', fontSize: '15px', fontWeight: 600, letterSpacing: '0.02em' }}>
+            <span className="font-mono tabular-nums" style={{ color: '#F0F4F8', fontSize: '18px', fontWeight: 600, letterSpacing: '0.02em' }}>
               {formatTime(currentTime)}&nbsp;<span style={{ color: 'rgba(240,244,248,0.30)', fontWeight: 400 }}>/</span>&nbsp;{formatTime(duration)}
             </span>
             {/* Frame-Nummer */}
@@ -539,9 +539,9 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
               title="Wiedergabegeschwindigkeit"
               className="flex items-center gap-2 rounded-lg font-mono tabular-nums transition-colors select-none"
               style={{
-                height: '44px',
-                padding: '0 14px',
-                fontSize: '14px',
+                height: '52px',
+                padding: '0 18px',
+                fontSize: '15px',
                 border: playbackRate < 1.0
                   ? '1.5px solid rgba(168,216,234,0.6)'
                   : '1.5px solid rgba(45,45,58,1)',
@@ -549,7 +549,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
                   ? 'rgba(168,216,234,0.08)'
                   : 'rgba(45,45,58,0.7)',
                 color: playbackRate < 1.0 ? '#A8D8EA' : 'rgba(240,244,248,0.55)',
-                minWidth: '72px',
+                minWidth: '84px',
               }}>
               <span>{playbackRate === 1.0 ? '1×' : playbackRate === 0.75 ? '¾×' : playbackRate === 0.5 ? '½×' : '¼×'}</span>
               <span style={{ fontSize: '10px', opacity: 0.55 }}>{showSpeedMenu ? '▲' : '▼'}</span>
@@ -590,8 +590,8 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
             title={showGaitLabel ? t('videoPlayer.gaitLabelHide') : t('videoPlayer.gaitLabelShow')}
             className="flex items-center justify-center rounded-lg transition-colors select-none"
             style={{
-              height: '40px',
-              padding: '0 14px',
+              height: '48px',
+              padding: '0 18px',
               fontSize: '13px',
               fontWeight: 500,
               border: showGaitLabel
@@ -609,9 +609,9 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
             title={showKeypoints ? t('videoPlayer.keypointsHide') : t('videoPlayer.keypointsShow')}
             className="flex items-center justify-center rounded-lg transition-colors select-none"
             style={{
-              height: '40px',
-              padding: '0 14px',
-              fontSize: '13px',
+              height: '48px',
+              padding: '0 18px',
+              fontSize: '14px',
               fontWeight: 500,
               border: showKeypoints
                 ? '1.5px solid rgba(0,200,150,0.55)'
@@ -623,7 +623,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
           </button>
 
           {/* Trennstrich */}
-          <div style={{ width: '1px', height: '28px', background: 'rgba(168,216,234,0.12)', marginLeft: '2px', marginRight: '2px', flexShrink: 0 }} />
+          <div style={{ width: '1px', height: '32px', background: 'rgba(168,216,234,0.12)', marginLeft: '4px', marginRight: '4px', flexShrink: 0 }} />
 
           {/* Download */}
           <a
@@ -631,7 +631,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
             download={`toeltonaut_${jobId.slice(0, 8)}.mp4`}
             title={t('videoPlayer.download')}
             className="flex items-center justify-center rounded-lg transition-colors"
-            style={{ width: '44px', height: '44px', color: 'rgba(168,216,234,0.45)', fontSize: '22px', textDecoration: 'none' }}>
+            style={{ width: '50px', height: '50px', color: 'rgba(168,216,234,0.45)', fontSize: '24px', textDecoration: 'none' }}>
             ⬇
           </a>
 
@@ -640,7 +640,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
             onClick={toggleFullscreen}
             title={isFullscreen ? t('videoPlayer.exitFullscreen') : t('videoPlayer.fullscreen')}
             className="flex items-center justify-center rounded-lg transition-colors"
-            style={{ width: '44px', height: '44px', color: 'rgba(168,216,234,0.45)', fontSize: '22px' }}>
+            style={{ width: '50px', height: '50px', color: 'rgba(168,216,234,0.45)', fontSize: '24px' }}>
             {isFullscreen ? '✕' : '⛶'}
           </button>
         </div>
