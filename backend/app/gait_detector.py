@@ -194,6 +194,11 @@ class GaitDetector:
         self._idx_carp_l  = fi.get("l_carpus", None)
         self._idx_carp_r  = fi.get("r_carpus", None)
         self._idx_elbow   = fi.get("elbow",   None)
+        # Huf-Keypoints: anatomisch tiefer als Fesselgelenk → Bodenlinie-Fallback
+        self._idx_lf_foot = fi.get("lf_foot", None)
+        self._idx_rf_foot = fi.get("rf_foot", None)
+        self._idx_lh_foot = fi.get("lh_foot", None)
+        self._idx_rh_foot = fi.get("rh_foot", None)
         # Fesselgelenk Y normiert (bbox-relativ: 0=oben, 1=unten/Boden)
         self._lf: deque[float] = deque(maxlen=self.WINDOW)
         self._rf: deque[float] = deque(maxlen=self.WINDOW)
@@ -230,6 +235,12 @@ class GaitDetector:
         self._ground_buf_rf: deque[float] = deque(maxlen=rolling_window)
         self._ground_buf_lh: deque[float] = deque(maxlen=rolling_window)
         self._ground_buf_rh: deque[float] = deque(maxlen=rolling_window)
+        # Huf-KP ground_bufs: Fallback wenn Fesselgelenk herausgefiltert (Reiter-Okklusion)
+        # NUR für Bodenlinie – NICHT als LAP/DF-Input (Huf liegt tiefer als Fesselgelenk)
+        self._ground_buf_lf_foot: deque[float] = deque(maxlen=rolling_window)
+        self._ground_buf_rf_foot: deque[float] = deque(maxlen=rolling_window)
+        self._ground_buf_lh_foot: deque[float] = deque(maxlen=rolling_window)
+        self._ground_buf_rh_foot: deque[float] = deque(maxlen=rolling_window)
         # LH Fesselgelenk X-Position (absolute Pixel) für Stride-Length-Berechnung
         # Immer synchron mit _lh befüllt → gleiche Indexierung garantiert
         self._lh_x: deque[float] = deque(maxlen=self.WINDOW)
@@ -353,6 +364,19 @@ class GaitDetector:
                 val = self._kp_y(keypoints, self._idx_hock_r, y1, h)
                 if val is not None:
                     self._hock_r_y.append(val)
+            # Huf-KPs: nur ground_buf befüllen (kein LAP/DF-Input)
+            # Bei Bodenkontakt liegen Huf und Fesselgelenk auf gleichem Y-Maximum →
+            # Foot-KP stabilisiert die Bodenlinie auch wenn Fesselgelenk herausgefiltert wird.
+            for foot_idx, ground_buf_foot in [
+                (self._idx_lf_foot, self._ground_buf_lf_foot),
+                (self._idx_rf_foot, self._ground_buf_rf_foot),
+                (self._idx_lh_foot, self._ground_buf_lh_foot),
+                (self._idx_rh_foot, self._ground_buf_rh_foot),
+            ]:
+                if foot_idx is not None:
+                    val = self._kp_y(keypoints, foot_idx, y1, h)
+                    if val is not None:
+                        ground_buf_foot.append(val)
         self._bbox_h.append(float(h))
         bbox_cx = float(x1 + x2) / 2.0
         self._bbox_cx.append(bbox_cx)
@@ -465,10 +489,19 @@ class GaitDetector:
         rf_s = _smooth(rf, self.smooth_window)
 
         # Sprint G1: Bodenlinie pro Bein berechnen
+        # Fallback auf Huf-KP wenn Fesselgelenk herausgefiltert (Reiter-Okklusion, Anatomy-Prior)
         g_lh = self._ground_y(self._ground_buf_lh)
+        if g_lh is None:
+            g_lh = self._ground_y(self._ground_buf_lh_foot)
         g_lf = self._ground_y(self._ground_buf_lf)
+        if g_lf is None:
+            g_lf = self._ground_y(self._ground_buf_lf_foot)
         g_rh = self._ground_y(self._ground_buf_rh)
+        if g_rh is None:
+            g_rh = self._ground_y(self._ground_buf_rh_foot)
         g_rf = self._ground_y(self._ground_buf_rf)
+        if g_rf is None:
+            g_rf = self._ground_y(self._ground_buf_rf_foot)
 
         use_ground_line = g_lh is not None and g_lf is not None
 

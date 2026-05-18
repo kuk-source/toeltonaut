@@ -217,6 +217,11 @@ class OnnxPoseEstimator(BasePoseEstimator):
         "l_carpus": 2,
         "r_carpus": 5,
         "elbow":   10,
+        # Huf-Keypoints (tiefer als Fesselgelenk → Bodenlinie-Fallback)
+        "lf_foot":  4,   # Nearfrontfoot – Huf LF
+        "rf_foot":  7,   # Offfrontfoot  – Huf RF
+        "lh_foot": 15,   # Nearhindfoot  – Huf LH
+        "rh_foot": 20,   # Offhindfoot   – Huf RH
     }
 
     # Padding wie MMPose GetBBoxCenterScale
