@@ -785,7 +785,7 @@ class GaitDetector:
             if mean_var > 0.008:
                 return GaitResult("Galopp", 0.52, "Hohe Bewegungsdynamik")
             if mean_var < 0.003 and lat_sync < 0.30:
-                return GaitResult("Schritt", 0.45, "Gleichmäßige Bewegung (niedrige Konfidenz)")
+                return GaitResult("Nicht erkannt", 0.20, "Bewegungsmuster nicht eindeutig")
             return GaitResult("Unbekannt", 0.28, "Muster nicht eindeutig")
 
         # ── Pfad B: Proportionale Keypoints (v0.1) ─────────────────────────
@@ -802,7 +802,7 @@ class GaitDetector:
             bbox_bounce = float(np.var(cy_arr) / (np.mean(bbox_arr) ** 2 + 1e-9))
 
         if bbox_speed < 0.005 and bbox_bounce < 0.0005:
-            return GaitResult("Schritt", 0.45, "Geringe Bewegung (v0.1)")
+            return GaitResult("Nicht erkannt", 0.20, "Zu wenig Bewegung für Gangartbestimmung")
         if bbox_speed > 0.060:
             if bbox_bounce > 0.0015:
                 return GaitResult("Galopp", 0.42, "Hohe Dynamik erkannt (v0.1)")
@@ -811,4 +811,4 @@ class GaitDetector:
             return GaitResult("Trab", 0.42, "Vertikale Bewegung erkannt (v0.1)")
         if bbox_speed > 0.015:
             return GaitResult("Tölt", 0.42, "Gleichmäßige Vorwärtsbewegung (v0.1)")
-        return GaitResult("Schritt", 0.38, "Geringe Dynamik (v0.1 – proportionale KP)")
+        return GaitResult("Nicht erkannt", 0.20, "Geringe Dynamik, Gangart unbestimmt")

@@ -16,13 +16,14 @@ interface Props {
 }
 
 const GAIT_COLOR: Record<string, string> = {
-  Tölt:      'text-nordlicht',
-  Trab:      'text-gletscherblau',
-  Schritt:   'text-gletscherblau',
-  Galopp:    'text-gletscherblau',
-  Rennpass:  'text-gletscherblau',
-  Unbekannt: 'text-flaggenrot',
-  '---':     'text-geysirweiss/40',
+  Tölt:           'text-nordlicht',
+  Trab:           'text-gletscherblau',
+  Schritt:        'text-gletscherblau',
+  Galopp:         'text-gletscherblau',
+  Rennpass:       'text-gletscherblau',
+  Unbekannt:      'text-flaggenrot',
+  'Nicht erkannt':'text-geysirweiss/40',
+  '---':          'text-geysirweiss/40',
 }
 
 export default function JobProgress({ jobId, filename, onReset }: Props) {
