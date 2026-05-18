@@ -81,12 +81,15 @@ def _smooth(a: np.ndarray, window: int = 5) -> np.ndarray:
     return np.convolve(a, np.ones(window) / window, mode="same")
 
 
-def _clean_trajectory(arr: np.ndarray, max_jump: float = 0.05, max_gap: int = 10) -> np.ndarray:
+def _clean_trajectory(arr: np.ndarray, max_jump: float = 0.05, max_gap: int = 15) -> np.ndarray:
     """Displacement-Filterung + Cubic-Spline-Interpolation für Keypoint-Trajektorien.
 
     max_jump: Maximaler erlaubter Frame-zu-Frame-Sprung (normiert, bbox-relativ).
               > 5% bbox-Höhe in einem Frame = MMPose-Fehldetektion → als NaN markieren.
     max_gap:  Maximale Lückenlänge für Interpolation. Längere Lücken bleiben NaN.
+              Erhöht auf 15 (war 10): im Tölt kann das angehobene Vorderbein über
+              mehrere Frames schlecht detektiert werden – Lücken bis ~0.5 s bei 30 fps
+              werden per Cubic-Spline überbrückt.
     """
     if len(arr) < 3:
         return arr
@@ -258,9 +261,10 @@ class GaitDetector:
         Check wird nur durchgeführt wenn BEIDE KPs (Fesselgelenk UND Karpus/Hock) mit
         Konfidenz > 0.1 detektiert wurden.
         """
-        # Tölt: Vorderbein kann in der Schwungphase bis ~15 % der Bildhöhe ÜBER dem Karpus liegen.
-        # Prior nur bei klar unmöglichen Detektionen (>15 % über Referenzgelenk) feuern.
-        TOLERANCE = -0.15
+        # Tölt: Vorderbein kann in der Schwungphase bis ~25 % der Bildhöhe ÜBER dem Karpus liegen
+        # (hohes Knie-Heben beim Tölt). Prior nur bei klar unmöglichen Detektionen feuern.
+        # Erhöht von -0.15 auf -0.25 um korrekt angehobene Vorderbeine nicht fälschlich zu verwerfen.
+        TOLERANCE = -0.25
         CONF_MIN = 0.1
 
         def _conf(kp: tuple) -> float:

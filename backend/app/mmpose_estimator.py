@@ -107,8 +107,25 @@ class MMPosePoseEstimator(BasePoseEstimator):
         bbox: tuple[int, int, int, int],
         facing_left: bool = True,
     ) -> list[tuple[int, int, float]]:
+        """Schätzt 22 Keypoints via MMPose HRNet-W32.
+
+        facing_left=True:  Pferd schaut nach links → Bild wird horizontal gespiegelt
+                           (Horse-10-Modell erwartet nach-rechts-schauendes Pferd).
+                           x-Koordinaten und Near/Off-Indizes werden danach korrigiert.
+        facing_left=False: Bild wird unverändert übergeben.
+        """
+        import cv2 as _cv2  # lokaler Import damit mmpose-freier Betrieb möglich bleibt
+        frame_h, frame_w = frame.shape[:2]
         x1, y1, x2, y2 = bbox
-        results = self._inference(self._model, frame, bboxes=[[x1, y1, x2, y2]])
+
+        if facing_left:
+            frame_in = _cv2.flip(frame, 1)
+            bbox_in = [frame_w - x2, y1, frame_w - x1, y2]
+        else:
+            frame_in = frame
+            bbox_in = [x1, y1, x2, y2]
+
+        results = self._inference(self._model, frame_in, bboxes=[bbox_in])
         if not results:
             return [(0, 0, 0.0)] * self.NUM_KEYPOINTS
         kps = results[0].pred_instances.keypoints[0]
@@ -117,7 +134,19 @@ class MMPosePoseEstimator(BasePoseEstimator):
             scores = scores[0].tolist()
         else:
             scores = [1.0] * len(kps)
-        return [(int(x), int(y), float(s)) for (x, y), s in zip(kps, scores)]
+        raw = [(int(x), int(y), float(s)) for (x, y), s in zip(kps, scores)]
+
+        if not facing_left:
+            return raw
+
+        # x zurückspiegeln und Near↔Off tauschen (identische Logik wie OnnxPoseEstimator)
+        from .onnx_pose_estimator import _NEAR_OFF_SWAP
+        mirrored = [(frame_w - 1 - x, y, s) for x, y, s in raw]
+        result = list(mirrored)
+        for src, dst in _NEAR_OFF_SWAP.items():
+            if src < len(mirrored) and dst < len(mirrored):
+                result[dst] = mirrored[src]
+        return result
 
     def keypoint_names(self) -> list[str]:
         return self.KEYPOINT_NAMES

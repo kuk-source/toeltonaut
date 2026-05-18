@@ -32,6 +32,17 @@ Horse-10 Keypoint-Schema (22 KP):
  14: Nearhindfetlock   ← LH Fesselgelenk  15: Nearhindfoot
  16: Hip              17: Stifle           18: Offhindhock
  19: Offhindfetlock    ← RH Fesselgelenk  20: Offhindfoot    21: Ischium
+
+Near/Off-Konvention und facing_left-Korrektur:
+  Horse-10 "Near" = linke Körperseite des Pferdes.
+  Das Modell wurde auf Bilder trainiert, bei denen das Pferd nach RECHTS schaut
+  (facing_left=False) – in diesem Fall ist die linke Körperseite ("Near") die
+  dem Betrachter zugewandte Seite.
+
+  Wenn das Pferd nach LINKS schaut (facing_left=True), muss das Crop-Bild
+  horizontal gespiegelt werden, bevor es dem Modell übergeben wird. Danach
+  werden die x-Koordinaten zurückgespiegelt und Near- und Off-Indizes werden
+  getauscht, sodass Near wieder korrekt der linken Körperseite entspricht.
 """
 from __future__ import annotations
 
@@ -46,6 +57,31 @@ _DEFAULT_MODEL = Path("/app/models/horse10_hrnet_w32.onnx")
 
 _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _STD  = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+# Near↔Off-Tausch-Tabelle für horizontale Spiegelung (facing_left=True).
+#
+# Das Horse-10-Modell gibt "Near" (linke Körperseite) und "Off" (rechte Körperseite)
+# aus, bezogen auf das Trainings-Koordinatensystem (Pferd schaut nach rechts).
+# Nach dem horizontalen Flip des Crops muss jedes Near-KP mit seinem Off-Pendant
+# getauscht werden, damit die semantische Zuordnung korrekt bleibt.
+#
+# Nicht aufgeführte Indizes (0 Nose, 1 Eye, 8 Shoulder, 9 Midshoulder, 10 Elbow,
+# 11 Girth, 12 Wither, 16 Hip, 17 Stifle, 21 Ischium) sind mediale/unpaare
+# Punkte und werden NUR x-gespiegelt, aber NICHT getauscht.
+_NEAR_OFF_SWAP: dict[int, int] = {
+    2: 5,   # Nearknee          ↔ Offknee
+    5: 2,
+    3: 6,   # Nearfrontfetlock  ↔ Offfrontfetlock
+    6: 3,
+    4: 7,   # Nearfrontfoot     ↔ Offfrontfoot
+    7: 4,
+    13: 18, # Nearhindhock      ↔ Offhindhock
+    18: 13,
+    14: 19, # Nearhindfetlock   ↔ Offhindfetlock
+    19: 14,
+    15: 20, # Nearhindfoot      ↔ Offhindfoot
+    20: 15,
+}
 
 HORSE10_KEYPOINTS: list[str] = [
     "Nose",              # 0
@@ -223,9 +259,31 @@ class OnnxPoseEstimator(BasePoseEstimator):
         bbox: tuple[int, int, int, int],
         facing_left: bool = True,
     ) -> list[tuple[int, int, float]]:
-        inp, center, scale = self._preprocess(frame, bbox)
-        outputs = self._session.run(None, {self._input_name: inp})
-        return self._postprocess(outputs, center, scale)
+        """Schätzt 22 Keypoints im Original-Frame-Koordinatensystem.
+
+        facing_left=True:  Pferd schaut nach links → Bild wird horizontal gespiegelt,
+                           damit das Modell immer ein nach-rechts-schauendes Pferd sieht.
+                           Anschließend werden x-Koordinaten zurückgespiegelt und
+                           Near/Off-Indizes getauscht (_NEAR_OFF_SWAP).
+        facing_left=False: Pferd schaut nach rechts → Bild wird unverändert übergeben
+                           (entspricht dem Trainings-Setup von Horse-10).
+        """
+        if facing_left:
+            # Bild horizontal spiegeln: Modell erhält stets ein nach-rechts-schauendes Pferd
+            frame_for_model = cv2.flip(frame, 1)
+            frame_w = frame.shape[1]
+            # Bbox in gespiegelten Koordinaten umrechnen
+            x1, y1, x2, y2 = bbox
+            bbox_flipped = (frame_w - x2, y1, frame_w - x1, y2)
+            inp, center, scale = self._preprocess(frame_for_model, bbox_flipped)
+            outputs = self._session.run(None, {self._input_name: inp})
+            raw_result = self._postprocess(outputs, center, scale)
+            # x-Koordinaten zurückspiegeln und Near↔Off-Indizes tauschen
+            return self._apply_flip_correction(raw_result, frame_w)
+        else:
+            inp, center, scale = self._preprocess(frame, bbox)
+            outputs = self._session.run(None, {self._input_name: inp})
+            return self._postprocess(outputs, center, scale)
 
     def keypoint_names(self) -> list[str]:
         return self.KEYPOINT_NAMES
@@ -296,4 +354,26 @@ class OnnxPoseEstimator(BasePoseEstimator):
         ]
         while len(result) < self.NUM_KEYPOINTS:
             result.append((0, 0, 0.0))
+        return result
+
+    def _apply_flip_correction(
+        self,
+        kps: list[tuple[int, int, float]],
+        frame_w: int,
+    ) -> list[tuple[int, int, float]]:
+        """Korrigiert Keypoints nach horizontalem Bild-Flip.
+
+        1. Spiegelt alle x-Koordinaten zurück: x_orig = frame_w - 1 - x_flipped
+        2. Tauscht Near- und Off-Indizes (_NEAR_OFF_SWAP), damit semantische
+           Zuordnung (Near = linke Körperseite) wieder korrekt ist.
+        """
+        # Schritt 1: x zurückspiegeln
+        mirrored: list[tuple[int, int, float]] = [
+            (frame_w - 1 - x, y, s) for x, y, s in kps
+        ]
+        # Schritt 2: Near↔Off tauschen
+        result = list(mirrored)
+        for src, dst in _NEAR_OFF_SWAP.items():
+            if src < len(mirrored) and dst < len(mirrored):
+                result[dst] = mirrored[src]
         return result
