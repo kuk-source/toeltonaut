@@ -92,6 +92,14 @@ RUN pip install --no-cache-dir onnxscript && \
     python /tmp/export_onnx.py && \
     rm /tmp/export_onnx.py
 
+# ── Optionales Fine-Tuning mit Occlusion-Augmentation (Reiter-Robustheit) ──────
+# Auskommentiert: läuft nur wenn Checkpoint von vorherigem Fine-Tuning vorhanden.
+# Aktivieren für v0.3-Build mit gerittenen Pferden:
+# COPY models/finetune_rider_occlusion.py /tmp/
+# RUN python /tmp/finetune_rider_occlusion.py && \
+#     python /tmp/export_onnx_rider.py && \
+#     rm /tmp/finetune_rider_occlusion.py
+
 # ── App-Code (nach Modellen – so wird der Modell-Layer gecacht) ───────────────
 COPY app/ ./app/
 
