@@ -401,12 +401,12 @@ class VideoProcessor:
                     conf = float(b.conf[0])
                     w_bbox = x2 - x1
                     h_bbox = max(1, y2 - y1)
-                    is_side_view = (w_bbox / h_bbox) >= 1.3
+                    is_side_view = (w_bbox / h_bbox) >= 1.0
                     is_analyzable = (
                         is_side_view
                         and h_bbox / out_h >= 0.15          # nicht zu weit weg
-                        and x1 > out_w * 0.03               # nicht links angeschnitten
-                        and x2 < out_w * 0.97               # nicht rechts angeschnitten
+                        and x1 > out_w * 0.01               # nicht links angeschnitten
+                        and x2 < out_w * 0.99               # nicht rechts angeschnitten
                     )
 
                     facing = detect_facing(frame, x1, y1, x2, y2)
