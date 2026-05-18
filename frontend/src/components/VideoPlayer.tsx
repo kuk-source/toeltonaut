@@ -67,38 +67,55 @@ const SKELETON_EDGES: SkeletonEdge[] = [
   ['Offhindfetlock',   'Offhindfoot',      'rgba(120,100,210,0.7)'],
 ]
 
+const KP_CONF_MIN  = 0.15   // unter diesem Wert: nicht zeichnen
+const KP_CONF_FULL = 0.45   // ab diesem Wert: volle Größe und Deckkraft
+
 function drawKeypoints(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, kps: KeypointEntry[]) {
   if (!kps.length) return
   const b = getVideoRenderBounds(video)
   const R = 5
-  const kpMap = new Map<string, { px: number; py: number }>()
-  kps.forEach(kp => kpMap.set(kp.name, { px: b.x + kp.x * b.w, py: b.y + kp.y * b.h }))
+  // Nur Keypoints mit ausreichender Konfidenz in die Map aufnehmen
+  const kpMap = new Map<string, { px: number; py: number; conf: number }>()
+  kps.forEach(kp => {
+    if (kp.confidence >= KP_CONF_MIN)
+      kpMap.set(kp.name, { px: b.x + kp.x * b.w, py: b.y + kp.y * b.h, conf: kp.confidence })
+  })
   ctx.save()
-  ctx.lineWidth = 2.5
   ctx.lineCap = 'round'
+  // Skeleton-Kanten: nur wenn beide Endpunkte ausreichend konfident
   SKELETON_EDGES.forEach(([nameA, nameB, color]) => {
     const a = kpMap.get(nameA)
     const b2 = kpMap.get(nameB)
     if (!a || !b2) return
+    const alpha = Math.min(a.conf, b2.conf)
+    ctx.globalAlpha = Math.min(1, alpha / KP_CONF_FULL) * 0.85
+    ctx.lineWidth = alpha >= KP_CONF_FULL ? 2.5 : 1.5
     ctx.strokeStyle = color
     ctx.beginPath()
     ctx.moveTo(a.px, a.py)
     ctx.lineTo(b2.px, b2.py)
     ctx.stroke()
   })
+  ctx.globalAlpha = 1
   ctx.restore()
+  // Keypoints: Größe + Deckkraft conf-proportional
   kps.forEach(kp => {
+    if (kp.confidence < KP_CONF_MIN) return
     const px = b.x + kp.x * b.w
     const py = b.y + kp.y * b.h
+    const t = Math.min(1, (kp.confidence - KP_CONF_MIN) / (KP_CONF_FULL - KP_CONF_MIN))
+    const r = R * (0.6 + 0.4 * t)
+    ctx.globalAlpha = 0.4 + 0.6 * t
     ctx.beginPath()
-    ctx.arc(px, py, R + 2, 0, Math.PI * 2)
+    ctx.arc(px, py, r + 2, 0, Math.PI * 2)
     ctx.fillStyle = kpOutline(kp.name)
     ctx.fill()
     ctx.beginPath()
-    ctx.arc(px, py, R, 0, Math.PI * 2)
+    ctx.arc(px, py, r, 0, Math.PI * 2)
     ctx.fillStyle = kpColor(kp.name)
     ctx.fill()
   })
+  ctx.globalAlpha = 1
 }
 
 function drawGaitOverlay(
