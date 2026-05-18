@@ -81,7 +81,7 @@ def _smooth(a: np.ndarray, window: int = 5) -> np.ndarray:
     return np.convolve(a, np.ones(window) / window, mode="same")
 
 
-def _clean_trajectory(arr: np.ndarray, max_jump: float = 0.05, max_gap: int = 5) -> np.ndarray:
+def _clean_trajectory(arr: np.ndarray, max_jump: float = 0.05, max_gap: int = 10) -> np.ndarray:
     """Displacement-Filterung + Cubic-Spline-Interpolation für Keypoint-Trajektorien.
 
     max_jump: Maximaler erlaubter Frame-zu-Frame-Sprung (normiert, bbox-relativ).
@@ -172,7 +172,7 @@ class GaitDetector:
         vid_stride: int = 2,
         fetlock_indices: dict[str, int] | None = None,
         smooth_window: int = 5,
-        conf_threshold: float = 0.3,
+        conf_threshold: float = 0.15,
         stockmass_cm: int | None = None,
     ) -> None:
         self.effective_fps = fps / vid_stride
