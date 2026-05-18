@@ -172,6 +172,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
   const [isFullscreen,  setIsFullscreen]  = useState(false)
   const [editingFrame,  setEditingFrame]  = useState(false)
   const [frameInputVal, setFrameInputVal] = useState('')
+  const [playbackRate,  setPlaybackRate]  = useState(1.0)
 
   // Refs mit State/Props synchron halten
   useEffect(() => { horseNameRef.current = horseName }, [horseName])
@@ -180,6 +181,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
   useEffect(() => { fpsRef.current = fps ?? ESTIMATED_FPS }, [fps])
   useEffect(() => { showKpRef.current = showKeypoints }, [showKeypoints])
   useEffect(() => { showGaitRef.current = showGaitLabel }, [showGaitLabel])
+  useEffect(() => { if (videoRef.current) videoRef.current.playbackRate = playbackRate }, [playbackRate])
 
   // Fullscreen-Wechsel erkennen
   useEffect(() => {
@@ -437,6 +439,16 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
               Fr.{Math.floor(currentTime * effectiveFps)}
             </span>
           )}
+
+          <button
+            onClick={() => setPlaybackRate(r => r === 1.0 ? 0.75 : r === 0.75 ? 0.5 : r === 0.5 ? 0.25 : 1.0)}
+            title="Wiedergabegeschwindigkeit"
+            className={['text-xs px-2 py-1 rounded-lg border font-mono tabular-nums transition-colors select-none min-w-[3rem] text-center',
+              playbackRate < 1.0
+                ? 'border-gletscherblau/60 text-gletscherblau bg-gletscherblau/10'
+                : 'border-lava/80 text-geysirweiss/40 hover:border-gletscherblau/40 hover:text-geysirweiss/70'].join(' ')}>
+            {playbackRate === 1.0 ? '1×' : playbackRate === 0.75 ? '¾×' : playbackRate === 0.5 ? '½×' : '¼×'}
+          </button>
 
           <div className="flex-1" />
 
