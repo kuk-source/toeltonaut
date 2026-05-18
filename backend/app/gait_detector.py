@@ -245,6 +245,71 @@ class GaitDetector:
             return None
         return (int(kp[1]) - y1) / h
 
+    def _apply_anatomy_prior(self, kpts: list) -> list:
+        """Anatomy-Prior: Fesselgelenk muss UNTER Karpalgelenk/Sprunggelenk liegen (y größer).
+
+        In Bildkoordinaten ist y=0 oben; ein Fesselgelenk-y MUSS also größer sein als das
+        darüberliegende Karpalgelenk (Vorderbeine) bzw. Sprunggelenk (Hinterbeine).
+
+        Verstöße → Confidence des Fesselgelenk-KP auf 0.0 setzen.
+        Dadurch liefert _kp_y() None und der KP wird nicht in die Deques geschrieben.
+
+        Toleranz: 0.02 (2 % der normalisierten Frame-Höhe) um Messunschärfe zu erlauben.
+        Check wird nur durchgeführt wenn BEIDE KPs (Fesselgelenk UND Karpus/Hock) mit
+        Konfidenz > 0.1 detektiert wurden.
+        """
+        TOLERANCE = 0.02
+        CONF_MIN = 0.1
+
+        def _conf(kp: tuple) -> float:
+            return float(kp[2]) if len(kp) > 2 else 1.0
+
+        def _y(kp: tuple) -> float:
+            return float(kp[1])
+
+        def _invalidate(kps: list, idx: int) -> None:
+            """Setzt confidence auf 0.0 – KP wird danach von _kp_y() gefiltert."""
+            kp = kps[idx]
+            if isinstance(kp, (list, tuple)):
+                kps[idx] = list(kp)
+                kps[idx][2] = 0.0
+
+        # Vorderbeine: Fesselgelenk vs. Karpalgelenk
+        for fetlock_idx, carpus_idx in [
+            (self._idx_lf, self._idx_carp_l),
+            (self._idx_rf, self._idx_carp_r),
+        ]:
+            if carpus_idx is None:
+                continue
+            if fetlock_idx >= len(kpts) or carpus_idx >= len(kpts):
+                continue
+            kp_f = kpts[fetlock_idx]
+            kp_c = kpts[carpus_idx]
+            if _conf(kp_f) <= CONF_MIN or _conf(kp_c) <= CONF_MIN:
+                continue
+            # Fesselgelenk muss tiefer liegen (y größer) als Karpalgelenk
+            if _y(kp_f) <= _y(kp_c) + TOLERANCE:
+                _invalidate(kpts, fetlock_idx)
+
+        # Hinterbeine: Fesselgelenk vs. Sprunggelenk (Hock)
+        for fetlock_idx, hock_idx in [
+            (self._idx_lh, self._idx_hock_l),
+            (self._idx_rh, self._idx_hock_r),
+        ]:
+            if hock_idx is None:
+                continue
+            if fetlock_idx >= len(kpts) or hock_idx >= len(kpts):
+                continue
+            kp_f = kpts[fetlock_idx]
+            kp_h = kpts[hock_idx]
+            if _conf(kp_f) <= CONF_MIN or _conf(kp_h) <= CONF_MIN:
+                continue
+            # Fesselgelenk muss tiefer liegen (y größer) als Sprunggelenk
+            if _y(kp_f) <= _y(kp_h) + TOLERANCE:
+                _invalidate(kpts, fetlock_idx)
+
+        return kpts
+
     def update(
         self,
         keypoints: list[tuple],
@@ -255,6 +320,9 @@ class GaitDetector:
         x1, y1, x2, y2 = bbox
         h = max(1, y2 - y1)
         self._is_side_view.append(is_side_view)
+        # Anatomy-Prior: Fesselgelenk muss UNTER Karpalgelenk/Sprunggelenk liegen (y größer).
+        # Verstöße → KP-Confidence auf 0.0 setzen, wird von _kp_y() mit conf<threshold gefiltert.
+        keypoints = self._apply_anatomy_prior(list(keypoints))
         if is_side_view:
             for deq, ground_buf, idx, x_deq in [
                 (self._lf, self._ground_buf_lf, self._idx_lf, None),
