@@ -259,7 +259,7 @@ class GaitDetector:
             return None
         return (int(kp[1]) - y1) / h
 
-    def _apply_anatomy_prior(self, kpts: list, bbox_h: float = 1.0) -> list:
+    def _apply_anatomy_prior(self, kpts: list, bbox_h: float = 1.0, y_top: float = 0.0) -> list:
         """Anatomy-Prior: Fesselgelenk muss UNTER Karpalgelenk/Sprunggelenk liegen (y größer).
 
         In Bildkoordinaten ist y=0 oben; ein Fesselgelenk-y MUSS also größer sein als das
@@ -271,11 +271,19 @@ class GaitDetector:
         Toleranz ist BBOX-RELATIV (Pixel × bbox_h), damit sie unabhängig von Bildgröße ist.
         Vorderbeine: bis 50 % der Bbox-Höhe über dem Karpus erlaubt (Tölt-Ausschlag).
         Hinterbeine: bis 35 % der Bbox-Höhe über dem Sprunggelenk erlaubt.
-        Check wird nur durchgeführt wenn BEIDE KPs (Fesselgelenk UND Karpus/Hock) mit
-        Konfidenz > 0.1 detektiert wurden.
+
+        Zusätzlicher kinematischer Konsistenz-Check:
+        Wenn Karpus/Hock deutlich angehoben ist (obere 45 % der Bbox) UND das
+        Fesselgelenk trotzdem mehr als 30 % der Bbox-Höhe darunter liegt,
+        halluziniert das Modell das Fesselgelenk auf Bodenebene → verwerfen.
+        Betrifft typisch Tölt-Vorderbein im Ausschlag (Fesselgelenk geht mit hoch).
         """
-        TOLERANCE_FRONT = -0.50 * bbox_h   # 50 % bbox: Tölt-Vorderbein kann sehr hoch kommen
-        TOLERANCE_HIND  = -0.35 * bbox_h   # 35 % bbox: Hinterbein weniger Bewegung
+        TOLERANCE_FRONT = -0.50 * bbox_h
+        TOLERANCE_HIND  = -0.35 * bbox_h
+        # Kinematik: Karpus/Hock gilt als „angehoben" wenn im oberen Bereich der Bbox
+        RAISED_REL_THRESHOLD = 0.45   # obere 45 % der Bbox-Höhe
+        # Erlaubter Abstand Fesselgelenk→Karpus/Hock bei angehobenem Gelenk (bbox-relativ)
+        MAX_RAISED_DELTA     = 0.30
         CONF_MIN = 0.1
 
         def _conf(kp: tuple) -> float:
@@ -284,8 +292,11 @@ class GaitDetector:
         def _y(kp: tuple) -> float:
             return float(kp[1])
 
+        def _y_rel(kp: tuple) -> float:
+            """y-Position relativ zur Bbox-Oberkante, normiert auf Bbox-Höhe (0=oben, 1=unten)."""
+            return (_y(kp) - y_top) / bbox_h
+
         def _invalidate(kps: list, idx: int) -> None:
-            """Setzt confidence auf 0.0 – KP wird danach von _kp_y() gefiltert."""
             kp = kps[idx]
             if isinstance(kp, (list, tuple)):
                 kps[idx] = list(kp)
@@ -304,8 +315,16 @@ class GaitDetector:
             kp_c = kpts[carpus_idx]
             if _conf(kp_f) <= CONF_MIN or _conf(kp_c) <= CONF_MIN:
                 continue
-            # Fesselgelenk muss tiefer liegen (y größer) als Karpalgelenk
+            # Check 1: Fesselgelenk physikalisch zu weit oberhalb des Karpus
             if _y(kp_f) <= _y(kp_c) + TOLERANCE_FRONT:
+                _invalidate(kpts, fetlock_idx)
+                continue
+            # Check 2: Karpus angehoben, Fesselgelenk bleibt trotzdem auf Bodenebene
+            # → Modell halluziniert Fesselgelenk-Position; im Tölt geht das Fesselgelenk
+            # mit dem Karpus hoch (der Abstand bleibt gering)
+            c_rel = _y_rel(kp_c)
+            f_rel = _y_rel(kp_f)
+            if c_rel < RAISED_REL_THRESHOLD and (f_rel - c_rel) > MAX_RAISED_DELTA:
                 _invalidate(kpts, fetlock_idx)
 
         # Hinterbeine: Fesselgelenk vs. Sprunggelenk (Hock)
@@ -321,8 +340,12 @@ class GaitDetector:
             kp_h = kpts[hock_idx]
             if _conf(kp_f) <= CONF_MIN or _conf(kp_h) <= CONF_MIN:
                 continue
-            # Fesselgelenk muss tiefer liegen (y größer) als Sprunggelenk
             if _y(kp_f) <= _y(kp_h) + TOLERANCE_HIND:
+                _invalidate(kpts, fetlock_idx)
+                continue
+            h_rel = _y_rel(kp_h)
+            f_rel = _y_rel(kp_f)
+            if h_rel < RAISED_REL_THRESHOLD and (f_rel - h_rel) > MAX_RAISED_DELTA:
                 _invalidate(kpts, fetlock_idx)
 
         return kpts
@@ -339,7 +362,7 @@ class GaitDetector:
         self._is_side_view.append(is_side_view)
         # Anatomy-Prior: Fesselgelenk muss UNTER Karpalgelenk/Sprunggelenk liegen (y größer).
         # Verstöße → KP-Confidence auf 0.0 setzen, wird von _kp_y() mit conf<threshold gefiltert.
-        keypoints = self._apply_anatomy_prior(list(keypoints), bbox_h=float(h))
+        keypoints = self._apply_anatomy_prior(list(keypoints), bbox_h=float(h), y_top=float(y1))
         if is_side_view:
             for deq, ground_buf, idx, x_deq in [
                 (self._lf, self._ground_buf_lf, self._idx_lf, None),

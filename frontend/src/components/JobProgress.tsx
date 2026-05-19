@@ -77,7 +77,7 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
   const gaitColor = GAIT_COLOR[gaitKey] ?? 'text-geysirweiss/50'
 
   return (
-    <div className="w-full">
+    <div className="w-full max-w-4xl mx-auto">
       <div className="bg-lava rounded-2xl px-5 py-3 space-y-3">
 
         {/* Header – schmale Infoleiste */}
