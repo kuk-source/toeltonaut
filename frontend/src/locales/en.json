@@ -356,7 +356,9 @@
     "armedHint": "＋ {{name}} — Click image to place · Esc to cancel",
     "armedTitle": "Press Escape to cancel",
     "addTitle": "Click → click in image to place",
-    "confCheckHint": "conf 0.30–0.64 – check"
+    "confCheckHint": "conf 0.30–0.64 – check",
+    "copyLowConfWarn": "⚠ Previous frame has low confidence – check keypoints",
+    "ctrlQToast": "{{count}} keypoints marked as uncertain"
   },
   "metadata": {
     "title": "Edit metadata",

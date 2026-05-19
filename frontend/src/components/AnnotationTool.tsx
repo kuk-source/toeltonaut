@@ -183,6 +183,8 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const [savedFlash, setSavedFlash] = useState(false)
   const [copyMsg, setCopyMsg] = useState<string | null>(null)
+  const [copyWarn, setCopyWarn] = useState<string | null>(null)
+  const [occludedMsg, setOccludedMsg] = useState<string | null>(null)
   const [imgNaturalSize, setImgNaturalSize] = useState<{ w: number; h: number } | null>(null)
   const [imgDisplaySize, setImgDisplaySize] = useState<{ w: number; h: number } | null>(null)
   const [imgError, setImgError] = useState(false)
@@ -594,6 +596,27 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
       if (e.ctrlKey && !e.shiftKey && e.key === 'z') { e.preventDefault(); handleUndo(); return }
       if (e.ctrlKey && (e.key === 'y' || (e.shiftKey && e.key === 'z'))) { e.preventDefault(); handleRedo(); return }
 
+      // Ctrl+Q – alle unsicheren KPs (conf < 0.3) als okkludiert markieren
+      // (muss vor inputFocused-Check stehen, damit es auch greift wenn ein Input fokussiert ist)
+      if (e.ctrlKey && (e.key === 'q' || e.key === 'Q')) {
+        e.preventDefault()
+        const uncertainCount = keypoints.filter(
+          kp => kp.confidence < 0.3 && kp.confidence > 0.0
+        ).length
+        if (uncertainCount === 0) return
+        pushUndo([...keypoints])
+        setKeypoints(prev =>
+          prev.map(kp =>
+            kp.confidence < 0.3 && kp.confidence > 0.0
+              ? { ...kp, confidence: 0.0 }
+              : kp
+          )
+        )
+        setOccludedMsg(t('annotation.ctrlQToast', { count: uncertainCount }))
+        setTimeout(() => setOccludedMsg(null), 3000)
+        return
+      }
+
       // Delete aktiven Keypoint
       if ((e.key === 'Delete' || e.key === 'Backspace') && activeKpIndex !== null) {
         e.preventDefault()
@@ -659,6 +682,15 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
             try {
               const data = await getFrameKeypoints(jobId, frameNr - 1)
               if (!data.keypoints || data.keypoints.length === 0) return
+              // Warnung wenn Vorgänger-Frame niedrige Konfidenz hat
+              const realKps = data.keypoints.filter(kp => kp.confidence < 2.0)
+              if (realKps.length > 0) {
+                const avgConf = realKps.reduce((s, kp) => s + kp.confidence, 0) / realKps.length
+                if (avgConf < 0.5) {
+                  setCopyWarn(t('annotation.copyLowConfWarn'))
+                  setTimeout(() => setCopyWarn(null), 3000)
+                }
+              }
               const copied = data.keypoints.map(kp => ({ ...kp, confidence: 0.7 }))
               pushUndo([...keypoints])
               setKeypoints(copied)
@@ -687,7 +719,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeKpIndex, handleUndo, handleRedo, pushUndo, keypoints, frameNr, jobId, goToFrame])
+  }, [activeKpIndex, handleUndo, handleRedo, pushUndo, keypoints, frameNr, jobId, goToFrame, t])
 
   const handleSave = async () => {
     setSaving(true)
@@ -861,6 +893,20 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
             {copyMsg && (
               <div className="absolute top-2 right-3 z-20 bg-islandblau/90 border border-gletscherblau/60 rounded-xl px-4 py-2 text-sm text-gletscherblau shadow-lg pointer-events-none">
                 {copyMsg}
+              </div>
+            )}
+
+            {/* Copy-Warnung: niedriger Konfidenz-Durchschnitt im kopierten Frame */}
+            {copyWarn && (
+              <div className="absolute top-12 right-3 z-20 bg-flaggenrot/90 border border-flaggenrot/60 rounded-xl px-4 py-2 text-sm text-geysirweiss shadow-lg pointer-events-none">
+                {copyWarn}
+              </div>
+            )}
+
+            {/* Ctrl+Q Toast: unsichere KPs als okkludiert markiert */}
+            {occludedMsg && (
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 bg-lava/95 border border-geysirweiss/20 rounded-xl px-4 py-2 text-sm text-geysirweiss/80 shadow-lg pointer-events-none">
+                {occludedMsg}
               </div>
             )}
 
@@ -1084,6 +1130,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
                   ['S', 'Symmetrie an/aus'],
                   ['C', 'KPs vom Vorgänger kopieren'],
                   ['Q', 'Okkludiert togglen'],
+                  ['Ctrl+Q', 'Alle unsicheren KPs okkludieren'],
                   ['Esc', 'Abbrechen'],
                 ].map(([key, desc]) => (
                   <div key={key} className="flex items-center justify-between text-[9px] text-geysirweiss/25">

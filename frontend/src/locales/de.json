@@ -356,7 +356,9 @@
     "armedHint": "＋ {{name}} — Klick ins Bild zum Platzieren · Esc abbr.",
     "armedTitle": "Escape zum Abbrechen",
     "addTitle": "Klicken → ins Bild klicken zum Platzieren",
-    "confCheckHint": "conf 0.30–0.64 – prüfen"
+    "confCheckHint": "conf 0.30–0.64 – prüfen",
+    "copyLowConfWarn": "⚠ Vorheriger Frame hat niedrige Konfidenz – Keypoints prüfen",
+    "ctrlQToast": "{{count}} Keypoints als unsicher markiert"
   },
   "metadata": {
     "title": "Metadaten bearbeiten",
