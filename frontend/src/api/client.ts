@@ -310,3 +310,28 @@ export async function activateModel(jobId: number): Promise<{ activated: string;
   }
   return res.json() as Promise<{ activated: string; job_id: number }>
 }
+
+export interface DatasetImportParams {
+  source?: string
+  category: string
+  max_images: number
+}
+
+export interface DatasetImportResult {
+  import_job_id: string
+  status: string
+  message: string
+}
+
+export async function startDatasetImport(params: DatasetImportParams): Promise<DatasetImportResult> {
+  const res = await fetch(`${BASE}/admin/import-dataset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source: params.source ?? 'wikimedia', ...params }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { detail?: string }
+    throw new Error(err.detail ?? `Dataset-Import fehlgeschlagen: ${res.status}`)
+  }
+  return res.json() as Promise<DatasetImportResult>
+}

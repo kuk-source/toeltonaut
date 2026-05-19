@@ -191,6 +191,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
   const [zoom, setZoom] = useState(1)
   const [pan,  setPan]  = useState({ x: 0, y: 0 })
   const [armedKpName, setArmedKpName] = useState<string | null>(null)
+  const [draggingKp, setDraggingKp] = useState<{ name: string; x: number; y: number; screenX: number; screenY: number } | null>(null)
 
   // Active-Learning: verfolge den unsichersten gesehenen Frame
   const [lowestConfFrame, setLowestConfFrame] = useState<{ nr: number; avg: number } | null>(null)
@@ -489,6 +490,8 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
       setKeypoints(prev =>
         prev.map((kp, i) => i === idx ? { ...kp, x: newX, y: newY, confidence: 2.0 } : kp)
       )
+      const draggedName = keypoints[idx]?.name ?? ''
+      setDraggingKp({ name: draggedName, x: newX, y: newY, screenX: e.clientX, screenY: e.clientY })
     } else {
       const hoverIdx = getCanvasKpIndex(e.clientX, e.clientY)
       setHoverKpIndex(hoverIdx >= 0 ? hoverIdx : null)
@@ -507,6 +510,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
     dragStartRef.current = null
     draggingRef.current = null
     isPanning.current = false
+    setDraggingKp(null)
     if (canvasRef.current) canvasRef.current.style.cursor = 'move'
   }
 
@@ -599,16 +603,26 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
         return
       }
 
-      // Tab → nächster unsicherer Keypoint
+      // Tab → Muss-KPs zuerst (in definierter Reihenfolge), dann andere nach aufsteigender Konfidenz
       if (e.key === 'Tab') {
         e.preventDefault()
-        const lowConf = keypoints
-          .map((kp, i) => ({ kp, i }))
-          .filter(({ kp }) => kp.confidence < 0.5 && kp.confidence < 2.0)
+        // Reihenfolge der Muss-KPs laut KP_MUSS-Definition
+        const KP_MUSS_ORDER = [
+          'Nearfrontfetlock', 'Offfrontfetlock', 'Nearhindfetlock', 'Offhindfetlock',
+          'Nearhindhock', 'Offhindhock',
+          'Nearknee', 'Offknee',
+        ]
+        const withIndex = keypoints.map((kp, i) => ({ kp, i }))
+        const mussEntries = KP_MUSS_ORDER
+          .map(name => withIndex.find(({ kp }) => kp.name === name))
+          .filter((entry): entry is { kp: KeypointEntry; i: number } => entry !== undefined)
+        const otherEntries = withIndex
+          .filter(({ kp }) => !KP_MUSS.has(kp.name) && kp.confidence < 2.0)
           .sort((a, b) => a.kp.confidence - b.kp.confidence)
-        if (!lowConf.length) return
-        const currentPos = lowConf.findIndex(({ i }) => i === activeKpIndex)
-        const next = lowConf[(currentPos + 1) % lowConf.length]
+        const tabOrder = [...mussEntries, ...otherEntries]
+        if (!tabOrder.length) return
+        const currentPos = tabOrder.findIndex(({ i }) => i === activeKpIndex)
+        const next = tabOrder[(currentPos + 1) % tabOrder.length]
         setActiveKpIndex(next.i)
         return
       }
@@ -847,6 +861,20 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
             {copyMsg && (
               <div className="absolute top-2 right-3 z-20 bg-islandblau/90 border border-gletscherblau/60 rounded-xl px-4 py-2 text-sm text-gletscherblau shadow-lg pointer-events-none">
                 {copyMsg}
+              </div>
+            )}
+
+            {/* Live-Koordinaten beim Drag */}
+            {draggingKp !== null && (
+              <div
+                className="fixed z-30 bg-vulkan/95 border border-gletscherblau/50 rounded-lg px-2.5 py-1.5 text-xs text-gletscherblau shadow-lg pointer-events-none font-mono"
+                style={{ left: draggingKp.screenX + 16, top: draggingKp.screenY - 40 }}
+              >
+                <div className="text-geysirweiss/70 font-sans font-semibold text-[10px] mb-0.5">
+                  {KP_LABELS[draggingKp.name] ?? draggingKp.name}
+                </div>
+                <div>x: {draggingKp.x.toFixed(3)}</div>
+                <div>y: {draggingKp.y.toFixed(3)}</div>
               </div>
             )}
 

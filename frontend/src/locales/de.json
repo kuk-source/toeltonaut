@@ -390,7 +390,15 @@
     "deleting": "Lösche…",
     "cancel": "Abbrechen",
     "resultOk": "Erledigt: {{videos}} Videos und {{files}} Dateien gelöscht.",
-    "resultError": "Fehler beim Reset"
+    "resultError": "Fehler beim Reset",
+    "datasetImportTitle": "Dataset-Import",
+    "datasetImportDesc": "Lädt lizenzgeprüfte Bilder von Wikimedia Commons (CC BY / CC BY-SA) herunter und legt sie als annotierbare Frames in der Datenbank an.",
+    "datasetCategory": "Wikimedia-Kategorie",
+    "datasetMaxImages": "Max. Bilder",
+    "datasetImportStart": "Import starten",
+    "datasetImportRunning": "Import läuft…",
+    "datasetImportStarted": "{{message}}",
+    "datasetImportError": "Fehler beim Dataset-Import"
   },
   "videoPlayer": {
     "prevFrame": "Voriger Frame (←)",

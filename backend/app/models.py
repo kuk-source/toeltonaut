@@ -201,3 +201,15 @@ class VideoMetadataUpdate(BaseModel):
     camera_angle: Optional[str] = None
     training_consent: Optional[bool] = None
 
+
+class DatasetImportRequest(BaseModel):
+    source: str = "wikimedia"
+    category: str = "Tolting Icelandic horses"
+    max_images: int = 20
+
+
+class DatasetImportResponse(BaseModel):
+    import_job_id: str
+    status: str
+    message: str
+

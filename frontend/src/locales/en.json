@@ -390,7 +390,15 @@
     "deleting": "Deleting…",
     "cancel": "Cancel",
     "resultOk": "Done: {{videos}} videos and {{files}} files deleted.",
-    "resultError": "Error during reset"
+    "resultError": "Error during reset",
+    "datasetImportTitle": "Dataset Import",
+    "datasetImportDesc": "Downloads license-checked images from Wikimedia Commons (CC BY / CC BY-SA) and stores them as annotatable frames in the database.",
+    "datasetCategory": "Wikimedia category",
+    "datasetMaxImages": "Max. images",
+    "datasetImportStart": "Start import",
+    "datasetImportRunning": "Import running…",
+    "datasetImportStarted": "{{message}}",
+    "datasetImportError": "Dataset import failed"
   },
   "videoPlayer": {
     "prevFrame": "Previous frame (←)",

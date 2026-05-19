@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { adminResetAll, getAdminBackupFullUrl, getAdminBackupLearnedUrl } from '../api/client'
+import { adminResetAll, getAdminBackupFullUrl, getAdminBackupLearnedUrl, startDatasetImport } from '../api/client'
 import LernStatus from './LernStatus'
 import TrainingManager from './TrainingManager'
+
+const WIKIMEDIA_CATEGORIES = [
+  'Tolting Icelandic horses',
+  'Icelandic horse',
+  'Icelandic horses in motion',
+]
 
 interface Props {
   onReset: () => void
@@ -14,6 +20,13 @@ export default function AdminPanel({ onReset }: Props) {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // Dataset-Import-State
+  const [importCategory, setImportCategory] = useState(WIKIMEDIA_CATEGORIES[0])
+  const [importMaxImages, setImportMaxImages] = useState(20)
+  const [importLoading, setImportLoading] = useState(false)
+  const [importResult, setImportResult] = useState<string | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
 
   const handleReset = async () => {
     setLoading(true)
@@ -31,10 +44,85 @@ export default function AdminPanel({ onReset }: Props) {
     }
   }
 
+  const handleDatasetImport = async () => {
+    setImportLoading(true)
+    setImportResult(null)
+    setImportError(null)
+    try {
+      const res = await startDatasetImport({
+        category: importCategory,
+        max_images: importMaxImages,
+      })
+      setImportResult(t('admin.datasetImportStarted', { message: res.message }))
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : t('admin.datasetImportError'))
+    } finally {
+      setImportLoading(false)
+    }
+  }
+
   return (
     <>
       <LernStatus />
       <TrainingManager />
+
+      <hr className="border-lava/40 my-2" />
+
+      {/* Dataset-Import */}
+      <div className="space-y-3">
+        <h3 className="text-geysirweiss/50 text-xs uppercase tracking-widest font-semibold">
+          {t('admin.datasetImportTitle')}
+        </h3>
+        <p className="text-geysirweiss/40 text-xs leading-relaxed">
+          {t('admin.datasetImportDesc')}
+        </p>
+
+        <div className="rounded-xl border border-lava bg-lava/40 px-4 py-4 space-y-3">
+          {/* Kategorie */}
+          <div className="flex flex-col gap-1">
+            <label className="text-geysirweiss/60 text-xs">{t('admin.datasetCategory')}</label>
+            <select
+              value={importCategory}
+              onChange={(e) => setImportCategory(e.target.value)}
+              disabled={importLoading}
+              className="bg-vulkan border border-lava/60 text-geysirweiss text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-gletscherblau/60 disabled:opacity-50"
+            >
+              {WIKIMEDIA_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Max. Bilder */}
+          <div className="flex flex-col gap-1">
+            <label className="text-geysirweiss/60 text-xs">{t('admin.datasetMaxImages')}</label>
+            <input
+              type="number"
+              min={1}
+              max={200}
+              value={importMaxImages}
+              onChange={(e) => setImportMaxImages(Math.max(1, Math.min(200, Number(e.target.value))))}
+              disabled={importLoading}
+              className="bg-vulkan border border-lava/60 text-geysirweiss text-sm rounded-lg px-3 py-2 w-28 focus:outline-none focus:border-gletscherblau/60 disabled:opacity-50"
+            />
+          </div>
+
+          <button
+            onClick={() => void handleDatasetImport()}
+            disabled={importLoading}
+            className="text-xs px-4 py-2 rounded-lg bg-islandblau hover:bg-islandblau/80 disabled:opacity-50 disabled:cursor-not-allowed text-geysirweiss font-medium transition-colors"
+          >
+            {importLoading ? t('admin.datasetImportRunning') : t('admin.datasetImportStart')}
+          </button>
+
+          {importResult && (
+            <p className="text-nordlicht/80 text-xs leading-relaxed">{importResult}</p>
+          )}
+          {importError && (
+            <p className="text-flaggenrot text-xs leading-relaxed">{importError}</p>
+          )}
+        </div>
+      </div>
 
       <hr className="border-lava/40 my-2" />
 

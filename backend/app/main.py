@@ -27,7 +27,8 @@ from .config import CORS_ORIGINS, DATABASE_URL, MAX_UPLOAD_MB, MODELS_DIR, OUTPU
 from .database import get_db, init_db
 from .db_models import Annotation, Frame, Keypoint, TrainingJob, User, Video
 from .models import (
-    AppStats, CreateTrainingJobRequest, FrameKeypoints, GaitSegment, JobState, JobStatus,
+    AppStats, CreateTrainingJobRequest, DatasetImportRequest, DatasetImportResponse,
+    FrameKeypoints, GaitSegment, JobState, JobStatus,
     KeypointEntry, LearningStatus, RegisterRequest, RennpassErrorModel, RennpassScoreResponse,
     TaktTimelineResponse, TaktTrackPoint, ToltErrorModel, ToltScoreResponse, TokenResponse,
     TrainingJobItem, TrainingStatusResponse, UploadResponse, UserMe, VideoListItem, VideoMetadataUpdate,
@@ -1834,6 +1835,76 @@ async def save_annotation(
     await db.commit()
 
     return {"saved": frame_nr}
+
+
+@app.post("/api/admin/import-dataset", response_model=DatasetImportResponse)
+async def admin_import_dataset(
+    req: DatasetImportRequest,
+    background_tasks: BackgroundTasks,
+) -> DatasetImportResponse:
+    """Startet einen asynchronen Wikimedia-Bild-Import.
+
+    Lädt lizenzgeprüfte Bilder (CC BY / CC BY-SA) von Wikimedia Commons herunter
+    und legt für jedes Bild einen Video- und Frame-0-Eintrag in der DB an –
+    bereit zum Annotieren im Annotations-Tool.
+
+    Body:
+        source:     "wikimedia" (derzeit einzige Option)
+        category:   Wikimedia-Kategoriename ohne "Category:"-Präfix
+        max_images: Maximale Anzahl Bilder (1–200)
+
+    Returns:
+        import_job_id: eindeutige ID für diesen Import-Lauf
+        status:        "started"
+        message:       Beschreibung
+    """
+    if req.source != "wikimedia":
+        raise HTTPException(400, f"Unbekannte Quelle: {req.source!r}. Erlaubt: 'wikimedia'")
+    if not (1 <= req.max_images <= 200):
+        raise HTTPException(422, "max_images muss zwischen 1 und 200 liegen.")
+
+    import_job_id = str(uuid.uuid4())
+
+    def _run_import() -> None:
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+        try:
+            from backend.scripts.import_dataset import run_import
+        except ImportError:
+            # Fallback: direkter relativer Import wenn als Package gestartet
+            from scripts.import_dataset import run_import  # type: ignore[no-redef]
+
+        logger.info(
+            "Dataset-Import gestartet: import_job_id=%s category=%r max=%d",
+            import_job_id, req.category, req.max_images,
+        )
+        try:
+            stats = run_import(
+                category=req.category,
+                max_images=req.max_images,
+                output_dir=OUTPUTS_DIR,
+                db_url=_DB_URL_SYNC,
+                dry_run=False,
+            )
+            logger.info(
+                "Dataset-Import abgeschlossen: import_job_id=%s downloaded=%d skipped=%d errors=%d",
+                import_job_id,
+                stats.get("downloaded", 0),
+                stats.get("skipped", 0),
+                stats.get("errors", 0),
+            )
+        except Exception:
+            logger.exception("Dataset-Import fehlgeschlagen: import_job_id=%s", import_job_id)
+
+    background_tasks.add_task(
+        lambda: threading.Thread(target=_run_import, daemon=True, name=f"dataset-import-{import_job_id[:8]}").start()
+    )
+
+    return DatasetImportResponse(
+        import_job_id=import_job_id,
+        status="started",
+        message=f"Import gestartet: Category:{req.category}, max. {req.max_images} Bilder.",
+    )
 
 
 @app.delete("/api/admin/reset", response_model=dict)
