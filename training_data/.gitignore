@@ -1,0 +1,7 @@
+# Bilddateien nicht versionieren (zu groß)
+images/*.jpg
+images/*.jpeg
+images/*.png
+
+# Metadaten und Skripte bleiben versioniert
+!images/metadata.jsonl
