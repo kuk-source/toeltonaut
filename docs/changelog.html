@@ -26,6 +26,7 @@
     <div class="sidebar-section">
       <div class="sidebar-label">Releases</div>
       <a href="#unreleased">Unveröffentlicht</a>
+      <a href="#v1-1">v1.1 – Pose-Robustheit</a>
       <a href="#v1-0">v1.0 – Lernfähig</a>
       <a href="#v0-2x">v0.2.x – 2026-05-02</a>
       <a href="#v0-2">v0.2 – Tölt-Analyse</a>
@@ -50,6 +51,46 @@
     <div class="timeline">
 
       <!-- UNRELEASED -->
+      <div id="v1-1" class="timeline-item section-anchor">
+        <div class="timeline-version">v1.1.0 – Pose-Robustheit + UI-Qualität <span class="version-badge v10">Veröffentlicht</span></div>
+        <div class="timeline-date">2026-05-19</div>
+
+        <h4 class="text-green">Sprint Q – Pose-Robustheit</h4>
+        <ul>
+          <li><strong>Anatomy-Prior bbox-relativ:</strong> Toleranzschwellen für die kinematische Konsistenzprüfung sind jetzt relativ zur Bbox-Höhe (<code>TOLERANCE_FRONT = -0.50 × bbox_h</code>, <code>TOLERANCE_HIND = -0.35 × bbox_h</code>) statt absolut in Pixeln – funktioniert korrekt bei verschiedenen Pferd-Entfernungen.</li>
+          <li><strong>Kinematic Consistency Check – gehobenes Vorderbein:</strong> Neuer Check in <code>_apply_anatomy_prior()</code>: Wenn das Karpus-Gelenk im oberen 45 % der Bbox liegt (angehoben) und der Fesselgelenk-Y-Wert mehr als 30 % der Bbox-Höhe tiefer liegt, wird der Konfidenz-Wert des Fesselgelenks auf 0 gesetzt. Verhindert, dass HRNet das Fesselgelenk bei angehobenem Tölt-Vorderbein am Boden halluziniert.</li>
+          <li><strong>Foot-KP Bodenlinie-Fallback:</strong> Keypoint-Indizes 4/7/15/20 (Nearfrontfoot, Offfrontfoot, Nearhindfoot, Offhindfoot) werden als sekundäre Bodenreferenz in <code>_compute_lap_df()</code> verwendet, wenn die Fesselgelenk-Buffer leer sind.</li>
+          <li><strong><code>_ground_y</code>-Schwelle 0.92→0.72:</strong> Erkennt Bodenkontakt früher, bevor der Huf vollständig am unteren Bbox-Rand ist – verbessert Foot-On-Detektion bei hohen Kamerapositionen.</li>
+          <li><strong>„Nicht erkannt" statt „Schritt":</strong> Gangarten, die nicht zuverlässig klassifiziert werden können, werden als <code>Nicht erkannt</code> ausgegeben statt als Schritt-Fehlklassifikation.</li>
+          <li><strong>Reiter-Maskierungs-Infrastruktur:</strong> <code>rider_masker.py</code> mit YOLOv8n-seg COCO für Reiter-Segmentierung; Safety-Check (>60 % Bbox = verworfen), Median-Fill. Aktuell deaktiviert (<code>rider_masking: false</code>) bis Validierung mit Islandpferd-Crops.</li>
+          <li><strong>Occlusion-Augmentation Training-Infrastruktur:</strong> <code>backend/models/finetune_rider_occlusion.py</code> – <code>SaddleZoneOcclusion</code>-Transform (prob=0,5, maskiert obere Mitte 20–40 % Breite × 15–30 % Höhe), <code>Horse10OcclusionDataset</code>, ONNX-Export (<code>export_onnx_rider.py</code>). Vorbereitung für v0.3 Fine-tuning mit Reiter-Frames.</li>
+        </ul>
+
+        <h4 class="text-green">VideoPlayer – UX-Redesign</h4>
+        <ul>
+          <li><strong>Slomo-Button:</strong> 1× / ¾× / ½× / ¼× Wiedergabegeschwindigkeit im Player via Dropdown. Besonders nützlich für Tölt-Analyse einzelner Schrittzyklen.</li>
+          <li><strong>Größeres Player-Layout:</strong> VideoPlayer-Container auf <code>max-w-4xl</code> erweitert – mehr Pixel für Skelett-Overlay-Details.</li>
+          <li><strong>Canvas-Resize-Fix + onTimeUpdate-Throttle:</strong> ResizeObserver synchronisiert Canvas-Dimensionen mit Video-Element; <code>onTimeUpdate</code> wird gedrosselt um Frame-Flackern zu vermeiden.</li>
+        </ul>
+
+        <h4 class="text-green">UI-Layout-Überarbeitung</h4>
+        <ul>
+          <li><strong>Kognitive Analyse-Reihenfolge:</strong> Video-Detail-Screen und JobProgress-Done-State zeigen jetzt: VideoPlayer → GaitSegmentBar (mt-2) → TaktTimeline (mt-4) → ScoreCard (mt-6). Zusammenfassung kommt nach der Visualisierung, nicht davor.</li>
+          <li><strong>Kompakter Home-Screen:</strong> Hero-Bild verkleinert (h-28→h-20), aktiver Job ohne redundante Titel-Section, VideoLibrary mit Trennlinie wenn Job aktiv ist.</li>
+          <li><strong>Konsistente max-w-4xl-Breite:</strong> Alle Content-Container (Video-Detail, JobProgress, aktiver Job) auf <code>max-w-4xl mx-auto</code> vereinheitlicht.</li>
+        </ul>
+
+        <h4 class="text-green">i18n-Vervollständigung</h4>
+        <ul>
+          <li><strong>ReanalyseModal:</strong> Komplett auf <code>useTranslation</code> umgestellt – war bisher komplett ohne i18n (alle Labels hardcodiert deutsch).</li>
+          <li><strong>VideoPlayer:</strong> „Gangart"-Button-Label via <code>t('videoPlayer.gaitToggle')</code>.</li>
+          <li><strong>MetadataEditModal:</strong> Fehlermeldung <code>'Speichern fehlgeschlagen'</code> via <code>t('metadata.saveError')</code>.</li>
+          <li><strong>VideoActions:</strong> Deutsches <code>aria-label</code> via <code>t('videoActions.downloadMetrics')</code>.</li>
+          <li><strong>AnnotationTool:</strong> 3 UI-Strings (Armed-Hint-Banner, Tooltip-Texte, Konfidenz-Badge) via neue Keys.</li>
+          <li><strong>de.json + en.json:</strong> Neue Schlüssel <code>reanalyse.*</code>, <code>videoPlayer.gaitToggle</code>, <code>annotation.armed*/confCheckHint</code>, <code>metadata.saveError</code>, <code>videoActions.downloadMetrics</code>.</li>
+        </ul>
+      </div>
+
       <div id="unreleased" class="timeline-item section-anchor">
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>

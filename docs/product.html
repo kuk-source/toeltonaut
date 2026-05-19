@@ -51,6 +51,7 @@
       <a href="#sprint-k">Sprint K – Gangart-Multiselect</a>
       <a href="#sprint-l">Sprint L – Training in Admin</a>
       <a href="#sprint-m">Sprint M – Gait-Präzision + Annotation</a>
+      <a href="#sprint-q">Sprint Q – Pose-Robustheit (v1.1)</a>
       <a href="#sprint-bugfixes">Bugfixes &amp; Quick Wins</a>
     </div>
     <div class="sidebar-section">
@@ -838,6 +839,50 @@
           <tr><td>Annotation – Symmetrie-Spiegelung (S-Taste)</td><td>–</td><td>✓ AnnotationTool</td><td>✓ Sprint M</td></tr>
           <tr><td>Doku-Link im App-Header</td><td>–</td><td>✓ Header</td><td>✓ Sprint M</td></tr>
           <tr><td>Neu-analysieren-Dialog (Schnell/Vollständig)</td><td>✓ POST /api/job/{id}/reanalyse</td><td>✓ Modal-Dialog mit Modus-Wahl</td><td>✓ Sprint M</td></tr>
+          <tr><td>Anatomy-Prior bbox-relativ + Kinematic Consistency Check</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint Q</td></tr>
+          <tr><td>Foot-KP Bodenlinie-Fallback (Indizes 4/7/15/20)</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint Q</td></tr>
+          <tr><td>„Nicht erkannt" statt „Schritt" bei unklarer Gangart</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint Q</td></tr>
+          <tr><td>Reiter-Maskierungs-Infrastruktur (rider_masker.py, deaktiviert)</td><td>✓ rider_masker.py</td><td>–</td><td>✓ Sprint Q</td></tr>
+          <tr><td>Occlusion-Augmentation Training-Infrastruktur</td><td>✓ models/finetune_rider_occlusion.py</td><td>–</td><td>✓ Sprint Q</td></tr>
+          <tr><td>VideoPlayer Slomo (1×/¾×/½×/¼×) + UX-Redesign</td><td>–</td><td>✓ VideoPlayer</td><td>✓ Sprint Q</td></tr>
+          <tr><td>UI-Layout Überarbeitung: kognitive Analyse-Reihenfolge</td><td>–</td><td>✓ App.tsx + JobProgress</td><td>✓ Sprint Q+UI</td></tr>
+          <tr><td>i18n-Vervollständigung: 5 Komponenten (ReanalyseModal, VideoPlayer, MetadataEditModal, VideoActions, AnnotationTool)</td><td>–</td><td>✓ de.json + en.json</td><td>✓ Sprint Q+UI</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- SPRINT Q -->
+    <section id="sprint-q" class="section-anchor">
+      <h2>Sprint Q – Pose-Robustheit <span class="status-pill status-done" style="font-size:.75rem;">Abgeschlossen (v1.1)</span></h2>
+      <p>Verbesserungen der Keypoint-Qualität bei schwierigen Aufnahmen: angehobene Vorderbeine im Tölt, Reiter-Okklusion, unsichere Bodenreferenz.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Story</th><th>Beschreibung</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Q1</td>
+            <td><strong>Kinematic Consistency Check:</strong> HRNet halluziniert Fesselgelenk am Boden wenn Karpus angehoben ist (Tölt-Vorderbein). Neuer Check in <code>_apply_anatomy_prior()</code>: carpus_rel &lt; 0.45 AND fetlock_delta &gt; 0.30 → Konfidenz invalidiert.</td>
+            <td><span class="status-pill status-done">✓ Fertig</span></td>
+          </tr>
+          <tr>
+            <td>Q2</td>
+            <td><strong>Foot-KP Fallback:</strong> Indizes 4/7/15/20 (Nearfrontfoot, Offfrontfoot, Nearhindfoot, Offhindfoot) als sekundäre Bodenreferenz wenn Fesselgelenk-Buffer leer.</td>
+            <td><span class="status-pill status-done">✓ Fertig</span></td>
+          </tr>
+          <tr>
+            <td>Q3</td>
+            <td><strong>Reiter-Maskierungs-Infrastruktur:</strong> <code>rider_masker.py</code> (YOLOv8n-seg, Safety-Check, Median-Fill). Aktuell <code>rider_masking: false</code> in config.yaml – zu validieren mit Islandpferd-Crops.</td>
+            <td><span class="status-pill status-progress">⏸ Infrastruktur bereit, deaktiviert</span></td>
+          </tr>
+          <tr>
+            <td>Q4</td>
+            <td><strong>Occlusion-Aug Training:</strong> <code>SaddleZoneOcclusion</code>-Transform + <code>Horse10OcclusionDataset</code> für Fine-tuning mit Reiter-Frames (v0.3). ONNX-Export-Script vorhanden.</td>
+            <td><span class="status-pill status-progress">⏸ Infrastruktur bereit, kein Training ohne Daten</span></td>
+          </tr>
+          <tr>
+            <td>Q5</td>
+            <td><strong>VideoPlayer UX:</strong> Slomo 1×/¾×/½×/¼×, Canvas-Resize-Fix, größeres Layout, onTimeUpdate-Throttle.</td>
+            <td><span class="status-pill status-done">✓ Fertig</span></td>
+          </tr>
         </tbody>
       </table></div>
     </section>

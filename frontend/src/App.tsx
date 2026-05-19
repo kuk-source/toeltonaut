@@ -127,7 +127,7 @@ export default function App() {
               {t('app_screen.navAdmin')}
             </button>
             <LanguageSwitcher />
-            <span className="text-geysirweiss/25 text-xs font-mono">v1.0</span>
+            <span className="text-geysirweiss/25 text-xs font-mono">v1.1</span>
           </div>
         </div>
       </header>
