@@ -457,6 +457,45 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           </tr>
         </tbody>
       </table></div>
+
+      <h3>Admin-Endpunkte</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Methode</th><th>Pfad</th><th>Body / Beschreibung</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="method method-post">POST</span></td>
+            <td><code>/api/admin/import-dataset</code></td>
+            <td>Startet asynchronen Wikimedia-Bild-Import (CC BY / CC BY-SA). Body: <code>{ source, category, max_images }</code>. Response: <code>{ import_job_id, status, message }</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="method method-delete">DELETE</span></td>
+            <td><code>/api/admin/reset</code></td>
+            <td>Löscht alle Videos, Frames, Keypoints, Annotationen und Output-Dateien</td>
+          </tr>
+          <tr>
+            <td><span class="method method-get">GET</span></td>
+            <td><code>/api/admin/backup/full</code></td>
+            <td>ZIP mit allen analysierten Videos + DB-Export als JSON</td>
+          </tr>
+          <tr>
+            <td><span class="method method-get">GET</span></td>
+            <td><code>/api/admin/backup/learned</code></td>
+            <td>ZIP mit Keypoints + Annotationen aller freigegebenen Videos (kein Videomaterial)</td>
+          </tr>
+        </tbody>
+      </table></div>
+
+      <h3><code>POST /api/admin/import-dataset</code> – Body</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Feld</th><th>Typ</th><th>Default</th><th>Beschreibung</th></tr></thead>
+        <tbody>
+          <tr><td><code>source</code></td><td>string</td><td><code>"wikimedia"</code></td><td>Datenquelle (derzeit nur <code>"wikimedia"</code>)</td></tr>
+          <tr><td><code>category</code></td><td>string</td><td><code>"Tolting Icelandic horses"</code></td><td>Wikimedia-Kategoriename ohne <code>Category:</code>-Präfix</td></tr>
+          <tr><td><code>max_images</code></td><td>int</td><td><code>20</code></td><td>Maximale Anzahl Bilder (1–200); Lizenz-Filter wird vorher angewendet</td></tr>
+        </tbody>
+      </table></div>
+      <p>Der Import läuft asynchron im Hintergrund. Jedes heruntergeladene Bild erhält einen eigenen <code>job_id</code> und einen <code>Frame 0</code>-Eintrag in der Datenbank – bereit zum Annotieren im Annotations-Tool. Nur Bilder mit CC BY oder CC BY-SA Lizenz werden gespeichert.</p>
+      <p>Das CLI-Script <code>backend/scripts/import_dataset.py</code> bietet dieselbe Funktionalität direkt aus der Kommandozeile mit <code>--dry-run</code>-Unterstützung.</p>
     </section>
 
     <!-- BACKEND MODULES -->
