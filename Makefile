@@ -1,4 +1,4 @@
-.PHONY: build build-deps test run logs down clean
+.PHONY: build build-deps test run logs down clean import-training
 
 # ── Schneller Deps-Test: nur Python-Abhängigkeiten, kein Modell-Download ──────
 # Dauert ~5 Min (torch-Layer gecacht: <1 Min). Zeigt Fehler bevor der volle
@@ -31,6 +31,10 @@ rebuild:
 # ── Logs folgen ───────────────────────────────────────────────────────────────
 logs:
 	docker compose logs -f backend
+
+# ── Trainingsbilder aus training_data/ in DB registrieren ────────────────────
+import-training:
+	docker compose exec backend python scripts/register_training_images.py
 
 # ── Stoppen ───────────────────────────────────────────────────────────────────
 down:
