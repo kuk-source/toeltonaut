@@ -133,71 +133,72 @@ export default function App() {
       </header>
 
       {/* ── Hauptinhalt ── */}
-      <main id="main-content" className="flex-1 flex flex-col items-center px-6 py-16 gap-12">
+      <main id="main-content" className="flex-1 flex flex-col items-center px-6 pt-8 pb-16 gap-8">
 
         {/* Video-Detail-Screen */}
         {screen === 'video-detail' && selectedVideo && (
           <DetailErrorBoundary>
-          <div className="w-full max-w-4xl mx-auto space-y-6">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={handleBackToLibrary}
-                className="text-gletscherblau/70 hover:text-gletscherblau text-sm transition-colors flex items-center gap-1"
-              >
-                {t('app_screen.backToLibrary')}
-              </button>
-              <span className="text-geysirweiss/30 text-sm">/</span>
-              <span className="text-geysirweiss/60 text-sm truncate max-w-xs">
-                {selectedVideo.horse_name ?? selectedVideo.filename}
-              </span>
-            </div>
+          <div className="w-full max-w-4xl mx-auto">
+            {/* Breadcrumb + Meta: kompakt über dem Player */}
+            <div className="space-y-2 mb-3">
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleBackToLibrary}
+                  className="text-gletscherblau/70 hover:text-gletscherblau text-sm transition-colors flex items-center gap-1"
+                >
+                  {t('app_screen.backToLibrary')}
+                </button>
+                <span className="text-geysirweiss/30 text-sm">/</span>
+                <span className="text-geysirweiss/60 text-sm truncate max-w-xs">
+                  {selectedVideo.horse_name ?? selectedVideo.filename}
+                </span>
+              </div>
 
-            {/* Metadaten-Zeile */}
-            {(selectedVideo.gait_label || selectedVideo.gait_detected || selectedVideo.horse_name) && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-geysirweiss/45">
-                {selectedVideo.horse_name && (
-                  <span className="bg-lava px-2 py-0.5 rounded">{selectedVideo.horse_name}</span>
-                )}
-                {/* Nutzer-Label primär */}
-                {selectedVideo.gait_label
-                  ? selectedVideo.gait_label.split(',').map(g => g.trim()).filter(Boolean).map(g => (
-                      <span key={g} className={[
-                        'px-2 py-0.5 rounded',
-                        g.toLowerCase() === 'tölt' || g.toLowerCase() === 'toelt'
-                          ? 'text-nordlicht bg-nordlicht/10'
-                          : 'bg-lava text-gletscherblau/80',
-                      ].join(' ')}>
-                        {g}
-                      </span>
-                    ))
-                  : selectedVideo.gait_detected && (
-                      <span className="bg-lava px-2 py-0.5 rounded text-gletscherblau/80">
-                        {selectedVideo.gait_detected}
+              {(selectedVideo.gait_label || selectedVideo.gait_detected || selectedVideo.horse_name) && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-geysirweiss/45">
+                  {selectedVideo.horse_name && (
+                    <span className="bg-lava px-2 py-0.5 rounded">{selectedVideo.horse_name}</span>
+                  )}
+                  {selectedVideo.gait_label
+                    ? selectedVideo.gait_label.split(',').map(g => g.trim()).filter(Boolean).map(g => (
+                        <span key={g} className={[
+                          'px-2 py-0.5 rounded',
+                          g.toLowerCase() === 'tölt' || g.toLowerCase() === 'toelt'
+                            ? 'text-nordlicht bg-nordlicht/10'
+                            : 'bg-lava text-gletscherblau/80',
+                        ].join(' ')}>
+                          {g}
+                        </span>
+                      ))
+                    : selectedVideo.gait_detected && (
+                        <span className="bg-lava px-2 py-0.5 rounded text-gletscherblau/80">
+                          {selectedVideo.gait_detected}
+                        </span>
+                      )
+                  }
+                  {(() => {
+                    const label = selectedVideo.gait_label
+                    const det = selectedVideo.gait_detected
+                    if (!label || label.includes(',') || !det || det === 'Unbekannt') return null
+                    if (label.trim().toLowerCase() === det.toLowerCase()) return null
+                    return (
+                      <span
+                        title={t('job.aiMismatchTooltip')}
+                        className="px-2 py-0.5 rounded border border-amber-500/40 text-amber-400/80 text-xs cursor-help"
+                      >
+                        ⚠ {t('job.aiMismatch', { gait: det })}
                       </span>
                     )
-                }
-                {/* KI-Abweichung */}
-                {(() => {
-                  const label = selectedVideo.gait_label
-                  const det = selectedVideo.gait_detected
-                  if (!label || label.includes(',') || !det || det === 'Unbekannt') return null
-                  if (label.trim().toLowerCase() === det.toLowerCase()) return null
-                  return (
-                    <span
-                      title={t('job.aiMismatchTooltip')}
-                      className="px-2 py-0.5 rounded border border-amber-500/40 text-amber-400/80 text-xs cursor-help"
-                    >
-                      ⚠ {t('job.aiMismatch', { gait: det })}
-                    </span>
-                  )
-                })()}
-                {selectedVideo.training_consent && (
-                  <span className="text-nordlicht/70 border border-nordlicht/30 px-2 py-0.5 rounded">✓ Training</span>
-                )}
-                <VideoActions jobId={selectedVideo.job_id} />
-              </div>
-            )}
+                  })()}
+                  {selectedVideo.training_consent && (
+                    <span className="text-nordlicht/70 border border-nordlicht/30 px-2 py-0.5 rounded">✓ Training</span>
+                  )}
+                  <VideoActions jobId={selectedVideo.job_id} />
+                </div>
+              )}
+            </div>
 
+            {/* Player: Hauptfokus */}
             <VideoPlayer
               jobId={selectedVideo.job_id}
               onTimeUpdate={setDetailFrame}
@@ -207,20 +208,29 @@ export default function App() {
               speedMs={selectedVideo.speed_ms}
             />
 
-            <GaitSegmentBar jobId={selectedVideo.job_id} onSeek={doSeek} />
+            {/* Gangartbalken: direkt am Player, visuell verbunden */}
+            <div className="mt-2">
+              <GaitSegmentBar jobId={selectedVideo.job_id} onSeek={doSeek} />
+            </div>
 
-            {(selectedVideo.gait_detected?.toLowerCase() === 'rennpass') ? (
-              <RennpassScoreCard jobId={selectedVideo.job_id} speedMs={selectedVideo.speed_ms ?? null} />
-            ) : (
-              <ToltScoreCard jobId={selectedVideo.job_id} speedMs={selectedVideo.speed_ms ?? null} />
-            )}
+            {/* Takt-Timeline: mittlere Priorität */}
+            <div className="mt-4">
+              <TaktTimeline
+                jobId={selectedVideo.job_id}
+                currentFrame={detailFrame}
+                onSeek={doSeek}
+                onFpsDetected={setDetailFps}
+              />
+            </div>
 
-            <TaktTimeline
-              jobId={selectedVideo.job_id}
-              currentFrame={detailFrame}
-              onSeek={doSeek}
-              onFpsDetected={setDetailFps}
-            />
+            {/* Score-Karte: Zusammenfassung am Ende */}
+            <div className="mt-6">
+              {(selectedVideo.gait_detected?.toLowerCase() === 'rennpass') ? (
+                <RennpassScoreCard jobId={selectedVideo.job_id} speedMs={selectedVideo.speed_ms ?? null} />
+              ) : (
+                <ToltScoreCard jobId={selectedVideo.job_id} speedMs={selectedVideo.speed_ms ?? null} />
+              )}
+            </div>
           </div>
           </DetailErrorBoundary>
         )}
@@ -231,7 +241,7 @@ export default function App() {
             {!activeJob && (
               <>
                 <div className="text-center max-w-xl space-y-4">
-                  <img src={HORSE_SVG} alt={t('app_screen.logoAlt')} className="h-28 mx-auto opacity-80 mb-2" />
+                  <img src={HORSE_SVG} alt={t('app_screen.logoAlt')} className="h-20 mx-auto opacity-80 mb-2" />
                   <h2 className="text-geysirweiss text-3xl font-bold tracking-tight">
                     {t('app_screen.videoAnalyse')}
                   </h2>
@@ -246,28 +256,28 @@ export default function App() {
             )}
 
             {activeJob && (
-              <>
-                <div className="text-center space-y-1">
-                  <h2 className="text-geysirweiss text-2xl font-bold">{t('job.analysingRunning')}</h2>
-                  <p className="text-geysirweiss/45 text-sm">{t('job.analysingHint')}</p>
-                </div>
+              <div className="w-full max-w-4xl mx-auto space-y-3">
                 <JobProgress
                   jobId={activeJob.jobId}
                   filename={activeJob.filename}
                   onReset={handleReset}
                 />
-                <button
-                  onClick={handleReset}
-                  className="text-geysirweiss/25 hover:text-geysirweiss/55 text-sm transition-colors"
-                >
-                  {t('job.newVideo')}
-                </button>
-              </>
+                <div className="flex justify-end">
+                  <button
+                    onClick={handleReset}
+                    className="text-geysirweiss/25 hover:text-geysirweiss/55 text-sm transition-colors"
+                  >
+                    {t('job.newVideo')}
+                  </button>
+                </div>
+              </div>
             )}
 
-            <VideoLibrary
-              onSelect={handleSelectVideo}
-            />
+            <div className={activeJob ? 'w-full mt-4 border-t border-lava/40 pt-8' : 'w-full'}>
+              <VideoLibrary
+                onSelect={handleSelectVideo}
+              />
+            </div>
           </>
         )}
 

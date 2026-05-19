@@ -196,7 +196,7 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
       </div>
 
       {isDone && (
-        <div className="mt-3 space-y-3">
+        <div className="mt-3">
           <VideoPlayer
             jobId={jobId}
             onTimeUpdate={setCurrentFrame}
@@ -204,13 +204,19 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
             speedMs={job.speed_ms}
             fps={job.output_fps ?? undefined}
           />
-          {gaitKey === 'Rennpass' ? (
-            <RennpassScoreCard jobId={jobId} />
-          ) : (
-            <ToltScoreCard jobId={jobId} />
-          )}
-          <GaitSegmentBar jobId={jobId} />
-          <TaktTimeline jobId={jobId} currentFrame={currentFrame} />
+          <div className="mt-2">
+            <GaitSegmentBar jobId={jobId} />
+          </div>
+          <div className="mt-4">
+            <TaktTimeline jobId={jobId} currentFrame={currentFrame} />
+          </div>
+          <div className="mt-5">
+            {gaitKey === 'Rennpass' ? (
+              <RennpassScoreCard jobId={jobId} />
+            ) : (
+              <ToltScoreCard jobId={jobId} />
+            )}
+          </div>
         </div>
       )}
     </div>
