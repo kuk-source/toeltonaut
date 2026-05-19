@@ -166,6 +166,18 @@
     "annotResetRetry": "Nochmal",
     "loadMore": "Mehr laden ({{count}} weitere)"
   },
+  "reanalyse": {
+    "title": "Neu analysieren",
+    "modeQuickTitle": "Schnell",
+    "modeQuickDesc": "Gangart-Erkennung auf gespeicherten Keypoints neu berechnen.",
+    "modeQuickDuration": "~2 Sek.",
+    "modeQuickDetail": "Skelett-Overlay bleibt unverändert. Kein Re-Upload.",
+    "modeFullTitle": "Vollständig",
+    "modeFullDesc": "Video komplett neu verarbeiten: YOLOv8 + MMPose + Re-Encoding.",
+    "modeFullDuration": "Minuten",
+    "modeFullDetail": "Skelett-Overlay wird aktualisiert. Dauert je nach Videolänge.",
+    "start": "Analyse starten"
+  },
   "auth": {
     "login": "Anmelden",
     "register": "Registrieren",
@@ -337,7 +349,11 @@
     "groupMuss": "Muss",
     "groupSoll": "Soll",
     "discardConfirm": "Ungespeicherte Änderungen verwerfen?",
-    "close": "Schließen"
+    "close": "Schließen",
+    "armedHint": "＋ {{name}} — Klick ins Bild zum Platzieren · Esc abbr.",
+    "armedTitle": "Escape zum Abbrechen",
+    "addTitle": "Klicken → ins Bild klicken zum Platzieren",
+    "confCheckHint": "conf 0.30–0.64 – prüfen"
   },
   "metadata": {
     "title": "Metadaten bearbeiten",
@@ -349,7 +365,11 @@
     "save": "Speichern",
     "saving": "…",
     "cancel": "Abbrechen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "saveError": "Speichern fehlgeschlagen"
+  },
+  "videoActions": {
+    "downloadMetrics": "Analyse-Metriken als CSV herunterladen"
   },
   "admin": {
     "dbTitle": "Datenbank",
@@ -381,7 +401,8 @@
     "download": "Video herunterladen",
     "fullscreen": "Vollbild",
     "exitFullscreen": "Vollbild beenden",
-    "frameJumpHint": "Frame-Nummer – klicken zum direkten Springen"
+    "frameJumpHint": "Frame-Nummer – klicken zum direkten Springen",
+    "gaitToggle": "Gangart"
   },
   "app_screen": {
     "videoAnalyse": "Video analysieren",

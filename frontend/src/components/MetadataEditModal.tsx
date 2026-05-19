@@ -60,7 +60,7 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
       onSave(updated)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen')
+      setError(err instanceof Error ? err.message : t('metadata.saveError'))
     } finally {
       setLoading(false)
     }

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 
 type Mode = 'gait-only' | 'full'
 
@@ -7,33 +8,34 @@ interface Props {
   onConfirm: (mode: Mode) => void
 }
 
-const MODES: {
+const MODE_DEFS: {
   id: Mode
-  title: string
-  description: string
-  duration: string
+  titleKey: string
+  descKey: string
+  durationKey: string
   durationColor: string
-  detail: string
+  detailKey: string
 }[] = [
   {
     id: 'gait-only',
-    title: 'Schnell',
-    description: 'Gangart-Erkennung auf gespeicherten Keypoints neu berechnen.',
-    duration: '~2 Sek.',
+    titleKey: 'reanalyse.modeQuickTitle',
+    descKey: 'reanalyse.modeQuickDesc',
+    durationKey: 'reanalyse.modeQuickDuration',
     durationColor: 'text-nordlicht bg-nordlicht/15',
-    detail: 'Skelett-Overlay bleibt unverändert. Kein Re-Upload.',
+    detailKey: 'reanalyse.modeQuickDetail',
   },
   {
     id: 'full',
-    title: 'Vollständig',
-    description: 'Video komplett neu verarbeiten: YOLOv8 + MMPose + Re-Encoding.',
-    duration: 'Minuten',
+    titleKey: 'reanalyse.modeFullTitle',
+    descKey: 'reanalyse.modeFullDesc',
+    durationKey: 'reanalyse.modeFullDuration',
     durationColor: 'text-gletscherblau bg-islandblau/30',
-    detail: 'Skelett-Overlay wird aktualisiert. Dauert je nach Videolänge.',
+    detailKey: 'reanalyse.modeFullDetail',
   },
 ]
 
 export default function ReanalyseModal({ onClose, onConfirm }: Props) {
+  const { t } = useTranslation()
   const [selected, setSelected] = useState<Mode>('gait-only')
 
   useEffect(() => {
@@ -58,12 +60,12 @@ export default function ReanalyseModal({ onClose, onConfirm }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
           <h2 id="reanalyse-title" className="text-geysirweiss font-semibold text-sm">
-            Neu analysieren
+            {t('reanalyse.title')}
           </h2>
           <button
             onClick={onClose}
             className="text-geysirweiss/40 hover:text-geysirweiss/80 transition-colors text-lg leading-none"
-            aria-label="Schließen"
+            aria-label={t('common.close')}
           >
             ×
           </button>
@@ -71,7 +73,7 @@ export default function ReanalyseModal({ onClose, onConfirm }: Props) {
 
         {/* Mode Cards */}
         <div className="p-4 space-y-3">
-          {MODES.map((m) => {
+          {MODE_DEFS.map((m) => {
             const isActive = selected === m.id
             return (
               <button
@@ -86,14 +88,14 @@ export default function ReanalyseModal({ onClose, onConfirm }: Props) {
               >
                 <div className="flex items-center justify-between mb-1">
                   <span className={`font-semibold text-sm ${isActive ? 'text-gletscherblau' : 'text-geysirweiss'}`}>
-                    {m.title}
+                    {t(m.titleKey)}
                   </span>
                   <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${m.durationColor}`}>
-                    {m.duration}
+                    {t(m.durationKey)}
                   </span>
                 </div>
-                <p className="text-geysirweiss/70 text-xs leading-relaxed">{m.description}</p>
-                <p className="text-geysirweiss/35 text-xs mt-1">{m.detail}</p>
+                <p className="text-geysirweiss/70 text-xs leading-relaxed">{t(m.descKey)}</p>
+                <p className="text-geysirweiss/35 text-xs mt-1">{t(m.detailKey)}</p>
               </button>
             )
           })}
@@ -105,13 +107,13 @@ export default function ReanalyseModal({ onClose, onConfirm }: Props) {
             onClick={() => onConfirm(selected)}
             className="flex-1 bg-nordlicht hover:bg-nordlicht/80 text-vulkan font-semibold py-2.5 rounded-lg text-sm transition-colors"
           >
-            Analyse starten
+            {t('reanalyse.start')}
           </button>
           <button
             onClick={onClose}
             className="flex-1 border border-white/10 text-geysirweiss/50 hover:text-geysirweiss/80 hover:border-white/20 py-2.5 rounded-lg text-sm transition-colors"
           >
-            Abbrechen
+            {t('common.cancel')}
           </button>
         </div>
 

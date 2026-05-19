@@ -166,6 +166,18 @@
     "annotResetRetry": "Retry",
     "loadMore": "Load more ({{count}} more)"
   },
+  "reanalyse": {
+    "title": "Re-analyse",
+    "modeQuickTitle": "Quick",
+    "modeQuickDesc": "Recalculate gait detection from stored keypoints.",
+    "modeQuickDuration": "~2 sec.",
+    "modeQuickDetail": "Skeleton overlay unchanged. No re-upload.",
+    "modeFullTitle": "Full",
+    "modeFullDesc": "Reprocess video completely: YOLOv8 + MMPose + Re-Encoding.",
+    "modeFullDuration": "Minutes",
+    "modeFullDetail": "Skeleton overlay will be updated. Duration depends on video length.",
+    "start": "Start analysis"
+  },
   "auth": {
     "login": "Sign in",
     "register": "Register",
@@ -337,7 +349,11 @@
     "groupMuss": "Required",
     "groupSoll": "Optional",
     "discardConfirm": "Discard unsaved changes?",
-    "close": "Close"
+    "close": "Close",
+    "armedHint": "＋ {{name}} — Click image to place · Esc to cancel",
+    "armedTitle": "Press Escape to cancel",
+    "addTitle": "Click → click in image to place",
+    "confCheckHint": "conf 0.30–0.64 – check"
   },
   "metadata": {
     "title": "Edit metadata",
@@ -349,7 +365,11 @@
     "save": "Save",
     "saving": "…",
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "saveError": "Save failed"
+  },
+  "videoActions": {
+    "downloadMetrics": "Download analysis metrics as CSV"
   },
   "admin": {
     "dbTitle": "Database",
@@ -381,7 +401,8 @@
     "download": "Download video",
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit fullscreen",
-    "frameJumpHint": "Frame number – click to jump directly"
+    "frameJumpHint": "Frame number – click to jump directly",
+    "gaitToggle": "Gait"
   },
   "app_screen": {
     "videoAnalyse": "Analyse video",

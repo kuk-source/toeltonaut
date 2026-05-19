@@ -617,7 +617,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
               background: showGaitLabel ? 'rgba(0,200,150,0.10)' : 'rgba(45,45,58,0.7)',
               color: showGaitLabel ? '#00C896' : 'rgba(240,244,248,0.35)',
             }}>
-            Gangart
+            {t('videoPlayer.gaitToggle')}
           </button>
 
           {/* Keypoints-Toggle */}

@@ -786,7 +786,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
             {/* Bewaffneter-Modus-Banner */}
             {armedKpName && (
               <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 bg-islandblau/90 border border-gletscherblau/60 rounded-xl px-4 py-2 text-sm text-gletscherblau shadow-lg pointer-events-none">
-                ＋ {KP_LABELS[armedKpName] ?? armedKpName} — Klick ins Bild zum Platzieren · Esc abbr.
+                {t('annotation.armedHint', { name: KP_LABELS[armedKpName] ?? armedKpName })}
               </div>
             )}
 
@@ -980,7 +980,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
                     <button
                       key={name}
                       onClick={() => setArmedKpName(isArmed ? null : name)}
-                      title={isArmed ? 'Escape zum Abbrechen' : 'Klicken → ins Bild klicken zum Platzieren'}
+                      title={isArmed ? t('annotation.armedTitle') : t('annotation.addTitle')}
                       className={[
                         'w-full flex items-center gap-2 px-2 py-1 rounded-lg text-left transition-all text-xs border',
                         isArmed
@@ -1030,7 +1030,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
               </div>
               <div className="flex items-center gap-1.5 text-[10px] text-geysirweiss/50">
                 <span className="w-2 h-2 rounded-full inline-block shrink-0" style={{ backgroundColor: '#F5A623' }} />
-                <span>conf 0.30–0.64 – prüfen</span>
+                <span>{t('annotation.confCheckHint')}</span>
               </div>
               <div className="flex items-center gap-1.5 text-[10px] text-geysirweiss/50">
                 <span className="w-2 h-2 rounded-full inline-block shrink-0" style={{ backgroundColor: '#C8102E' }} />
