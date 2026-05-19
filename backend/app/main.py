@@ -57,7 +57,7 @@ _DOCS_CANDIDATES = [
 ]
 _DOCS_DIR = next((p for p in _DOCS_CANDIDATES if p and p.is_dir()), None)
 if _DOCS_DIR:
-    app.mount("/docs", StaticFiles(directory=str(_DOCS_DIR)), name="docs")
+    app.mount("/docs", StaticFiles(directory=str(_DOCS_DIR), html=True), name="docs")
 
 jobs: dict[str, JobState] = {}
 _lock = threading.Lock()
