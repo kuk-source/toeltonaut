@@ -6,6 +6,7 @@ import StatsDashboard from './StatsDashboard'
 import AnnotationTool from './AnnotationTool'
 import MetadataEditModal from './MetadataEditModal'
 import ReanalyseModal from './ReanalyseModal'
+import { gaitTranslationKey } from '../utils/gait'
 
 const POLL_INTERVAL = 30_000
 
@@ -364,11 +365,13 @@ export default function VideoLibrary({ onSelect }: Props) {
                             ? 'text-nordlicht bg-nordlicht/10'
                             : 'text-gletscherblau bg-islandblau/15',
                         ].join(' ')}>
-                          {g}
+                          {gaitTranslationKey(g) ? t(gaitTranslationKey(g)!) : g}
                         </span>
                       ))
                     : entry.gait_detected && entry.gait_detected !== 'Unbekannt' && (
-                        <span className="text-xs text-gletscherblau/60">{entry.gait_detected}</span>
+                        <span className="text-xs text-gletscherblau/60">
+                          {gaitTranslationKey(entry.gait_detected) ? t(gaitTranslationKey(entry.gait_detected)!) : entry.gait_detected}
+                        </span>
                       )
                   }
 

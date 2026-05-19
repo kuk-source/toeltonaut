@@ -52,7 +52,10 @@
     "schritt": "Walk",
     "trab": "Trot",
     "galopp": "Canter",
-    "rennpass": "Flying Pace"
+    "rennpass": "Flying Pace",
+    "gemischt": "Mixed",
+    "nichtErkannt": "Not detected",
+    "unbekannt": "Unknown"
   },
   "job": {
     "analysing": "Analysis running",

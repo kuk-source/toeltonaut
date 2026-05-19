@@ -52,7 +52,10 @@
     "schritt": "Schritt",
     "trab": "Trab",
     "galopp": "Galopp",
-    "rennpass": "Rennpass"
+    "rennpass": "Rennpass",
+    "gemischt": "Gemischt",
+    "nichtErkannt": "Nicht erkannt",
+    "unbekannt": "Unbekannt"
   },
   "job": {
     "analysing": "Analyse läuft",

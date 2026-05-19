@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { VideoEntry } from '../types'
+import { gaitTranslationKey } from '../utils/gait'
 
 interface Props {
   videos: VideoEntry[]
@@ -62,7 +63,9 @@ export default function StatsDashboard({ videos }: Props) {
       valueClass: 'text-geysirweiss',
     },
     {
-      value: stats.topGait ?? '–',
+      value: stats.topGait
+        ? (gaitTranslationKey(stats.topGait) ? t(gaitTranslationKey(stats.topGait)!) : stats.topGait)
+        : '–',
       label: t('stats.topGait'),
       valueClass: stats.topGait
         ? isToelt(stats.topGait)
@@ -96,7 +99,9 @@ export default function StatsDashboard({ videos }: Props) {
         <div className="bg-lava rounded-xl px-4 py-3 space-y-2">
           {stats.gaitRows.map(row => (
             <div key={row.gait} className="flex items-center gap-3">
-              <span className="text-geysirweiss/55 text-xs w-20 shrink-0 truncate">{row.gait}</span>
+              <span className="text-geysirweiss/55 text-xs w-20 shrink-0 truncate">
+                {gaitTranslationKey(row.gait) ? t(gaitTranslationKey(row.gait)!) : row.gait}
+              </span>
               <div className="flex-1 bg-lava/60 rounded-full h-1.5 overflow-hidden">
                 <div
                   className={['h-full rounded-full transition-all', row.isToelt ? 'bg-nordlicht' : 'bg-gletscherblau/40'].join(' ')}
