@@ -217,12 +217,19 @@ class ToltScorer:
 
         all_events.sort(key=lambda x: x[0])
 
+        # Fehlererkennung: Jedes Ereignis nur EINMAL pro Paar prüfen.
+        # Verhindert kombinatorische Explosion (100 Events → 10.000 Vergleiche).
+        # Nur das erste signifikante Paar pro Frame-Bereich erfassen.
+        seen_pairs: set[frozenset] = set()
         for i, (frame_a, leg_a) in enumerate(all_events):
             for j in range(i + 1, len(all_events)):
                 frame_b, leg_b = all_events[j]
                 if frame_b - frame_a > _SIMULTANEOUS_FRAMES:
                     break
                 pair = frozenset({leg_a, leg_b})
+                if pair in seen_pairs:
+                    continue
+                seen_pairs.add(pair)
                 if pair in _DIAGONAL_PAIRS:
                     errors.append(ToltError(
                         type="trabeinlage",
