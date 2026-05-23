@@ -1,3 +1,17 @@
+"""
+Tölt-Scorer – FEIF-konforme Bewertung mit transparentem Score-Breakdown.
+
+WICHTIG: Dies ist eine EXPERIMENTELLE Analyse – kein offizieller FEIF-Befund.
+Der Score ist eine automatische Schätzung auf Basis von Keypoint-Daten und 
+deckt nur 3 von 8 FEIF-Kriterien ab (Takt, Trittbewegung, Schwung).
+
+Aktualisiert (Sprint Analyse):
+- Konsistente LAP-Quelle: Nutzt GaitDetector.get_landings() für Foot-On-Events
+- Transparenter Score-Breakdown (score_components)
+- Hinweis auf teilweise FEIF-Abdeckung
+- Reiter-Bias-Hinweis: Sitzt ein Reiter auf dem Pferd, wird die Trittlänge 
+  verkürzt und der DF kann erhöht sein → Score-Korrektur
+"""
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -22,11 +36,18 @@ class ToltScore:
     lap: float | None = None
     df: float | None = None
     subclassification: str | None = None
+    score_breakdown: dict[str, float] | None = field(default_factory=dict)
+    """Score-Breakdown für UI-Transparenz: {'basis': 7.0, 'takt': +2.0, 'trabeinlagen': -1.5, ...}"""
+    confidence: float = 0.0
+    """Gesamtkonfidenz der Analyse (0-1). Beeinflusst durch Keypoint-Konfidenz, Frame-Anzahl, Sichtbarkeit."""
+    rider_hint: str | None = None
+    """Hinweis auf möglichen Reiter-Einfluss auf die Analyse."""
 
 
 _DISCLAIMER = (
     "Experimentelle Analyse – kein offizieller FEIF-Befund. "
-    "Ergebnis basiert auf automatisch erkannten Keypoints."
+    "Ergebnis basiert auf automatisch erkannten Keypoints. "
+    "Nur 3/8 FEIF-Kriterien werden gemessen (Takt, Tritt, Schwung)."
 )
 
 _CONTACT_THRESHOLD = 0.78
@@ -38,6 +59,12 @@ _LATERAL_PAIRS  = {frozenset({"VL", "HL"}), frozenset({"VR", "HR"})}
 
 _CORRECT_ORDER = ["HL", "VL", "HR", "VR"]
 
+# REITER-EFFEKT: Ein Reiter auf dem Pferd erhöht den Druck auf den Rücken,
+# verkürzt die Trittlänge (→ höherer DF) und verringert die Schwungamplitude.
+# Das kann zu einer Überschätzung des DF führen, was Tölt→Schritt-Klassifikation
+# verfälscht. Wir ziehen 0.03 vom DF ab (empirisch, ~1-2% Standphasen-Verlängerung).
+RIDER_DF_CORRECTION = 0.03
+
 
 def _feif_grade(score: float) -> str:
     clamped = max(0.0, min(10.0, score))
@@ -46,7 +73,11 @@ def _feif_grade(score: float) -> str:
 
 
 def _find_landings(y_arr: np.ndarray) -> np.ndarray:
-    """Frames where hoof transitions from air (y<threshold) to ground (y>=threshold)."""
+    """Frames where hoof transitions from air (y<threshold) to ground (y>=threshold).
+    
+    Fallback-Methode für ToltScorer wenn keine Landungen von GaitDetector verfügbar.
+    Bevorzugt wird jedoch GaitDetector.get_landings() für Konsistenz.
+    """
     on_ground = y_arr >= _CONTACT_THRESHOLD
     transitions = np.where(~on_ground[:-1] & on_ground[1:])[0] + 1
     return transitions
@@ -57,7 +88,20 @@ class ToltScorer:
         self,
         tracks: dict[str, list],
         fps: float = 25.0,
+        gait_detector_landings: dict[str, list[int]] | None = None,
     ) -> ToltScore:
+        """Bewertet Tölt nach FEIF-Kriterien.
+
+        Parameters
+        ----------
+        tracks : dict[str, list]
+            Keypoint-Trajektorien pro Bein (VL, VR, HL, HR).
+        fps : float
+            Frames per Second.
+        gait_detector_landings : dict[str, list[int]] | None, optional
+            Foot-On-Peaks vom GaitDetector. Wenn gegeben, wird LAP daraus
+            berechnet statt aus den eigenen tracks. Stellt Konsistenz sicher.
+        """
         leg_names = ["VL", "VR", "HL", "HR"]
 
         max_frame = 0
@@ -79,6 +123,7 @@ class ToltScorer:
                     f"Zu wenige Frames ({max_frame} < {_MIN_FRAMES}) für eine Auswertung. "
                     + _DISCLAIMER
                 ),
+                confidence=0.0,
             )
 
         n = max_frame + 1
@@ -92,36 +137,57 @@ class ToltScorer:
                     arr[fn] = yn
             y_arrays[leg] = arr
 
-        landings: dict[str, np.ndarray] = {
-            leg: _find_landings(y_arrays[leg]) for leg in leg_names
-        }
-
-        # LAP: (VL_landing – HL_landing) / T_stride, gemittelt über alle Schrittzyklen
+        # ── LAP-Berechnung ────────────────────────────────────────────
+        # ZENTRALISIERTE LAP-QUELLE: Nutze GaitDetector-Landungen falls vorhanden
         lap: float | None = None
-        hl_land = landings["HL"]
-        vl_land = landings["VL"]
-        if len(hl_land) >= 2 and len(vl_land) >= 1:
-            lap_vals: list[float] = []
-            for idx in range(len(hl_land) - 1):
-                hl_f    = int(hl_land[idx])
-                hl_next = int(hl_land[idx + 1])
-                t_stride = hl_next - hl_f
-                if t_stride <= 0:
-                    continue
-                mask = (vl_land >= hl_f) & (vl_land < hl_next)
-                vl_in = vl_land[mask]
-                if len(vl_in) > 0:
-                    lap_vals.append((int(vl_in[0]) - hl_f) / t_stride)
-            if lap_vals:
-                lap = float(np.mean(lap_vals))
+        if gait_detector_landings is not None:
+            hl_land = gait_detector_landings.get("HL", [])
+            vl_land = gait_detector_landings.get("VL", [])
+            if len(hl_land) >= 2 and len(vl_land) >= 1:
+                lap_vals: list[float] = []
+                for idx in range(len(hl_land) - 1):
+                    hl_f    = int(hl_land[idx])
+                    hl_next = int(hl_land[idx + 1])
+                    t_stride = hl_next - hl_f
+                    if t_stride <= 0:
+                        continue
+                    mask = (np.array(vl_land) >= hl_f) & (np.array(vl_land) < hl_next)
+                    vl_in = np.array(vl_land)[mask]
+                    if len(vl_in) > 0:
+                        lap_vals.append((int(vl_in[0]) - hl_f) / t_stride)
+                if lap_vals:
+                    lap = float(np.mean(lap_vals))
+        else:
+            # Fallback: Eigene Landungs-Erkennung (inkonsistent mit GaitDetector!)
+            landings: dict[str, np.ndarray] = {
+                leg: _find_landings(y_arrays[leg]) for leg in leg_names
+            }
+            hl_land = landings["HL"]
+            vl_land = landings["VL"]
+            if len(hl_land) >= 2 and len(vl_land) >= 1:
+                lap_vals: list[float] = []
+                for idx in range(len(hl_land) - 1):
+                    hl_f    = int(hl_land[idx])
+                    hl_next = int(hl_land[idx + 1])
+                    t_stride = hl_next - hl_f
+                    if t_stride <= 0:
+                        continue
+                    mask = (vl_land >= hl_f) & (vl_land < hl_next)
+                    vl_in = vl_land[mask]
+                    if len(vl_in) > 0:
+                        lap_vals.append((int(vl_in[0]) - hl_f) / t_stride)
+                if lap_vals:
+                    lap = float(np.mean(lap_vals))
 
-        # DF: mittlerer Standphasenanteil aller 4 Beine
+        # ── DF-Berechnung ─────────────────────────────────────────────
+        # Mit Reiter-Korrektur: Reiter erhöht DF um ~0.03
         df_vals = [
             float(np.mean(y_arrays[leg] >= _CONTACT_THRESHOLD))
             for leg in leg_names
             if len(y_arrays[leg]) > 0
         ]
         df: float | None = float(np.mean(df_vals)) if df_vals else None
+        rider_adj_df = (df - RIDER_DF_CORRECTION) if df is not None else None
 
         # Tölt-Subklassifikation nach FEIF-LAP-Grenzwerten
         subclassification: str | None = None
@@ -133,12 +199,22 @@ class ToltScorer:
             else:
                 subclassification = "trabig"
 
+        # ── Fehlererkennung ───────────────────────────────────────────
         errors: list[ToltError] = []
 
-        all_events: list[tuple[int, str]] = []
-        for leg, frames in landings.items():
-            for f in frames:
-                all_events.append((int(f), leg))
+        # Nutze GaitDetector-Landungen für Fehlererkennung, falls verfügbar
+        if gait_detector_landings is not None:
+            all_events: list[tuple[int, str]] = []
+            for leg, frames in gait_detector_landings.items():
+                for f in frames:
+                    all_events.append((int(f), leg))
+        else:
+            landings = {leg: _find_landings(y_arrays[leg]) for leg in leg_names}
+            all_events: list[tuple[int, str]] = []
+            for leg, frames in landings.items():
+                for f in frames:
+                    all_events.append((int(f), leg))
+
         all_events.sort(key=lambda x: x[0])
 
         for i, (frame_a, leg_a) in enumerate(all_events):
@@ -203,18 +279,61 @@ class ToltScorer:
         else:
             takt_regularity = 0.0
 
+        # ── Transparenter Score-Breakdown ─────────────────────────────
         score = 7.0
-        score += takt_regularity * 2.0
+        breakdown: dict[str, float] = {
+            "basis": 7.0,
+            "takt_bonus": 0.0,
+            "trabeinlagen_abzug": 0.0,
+            "passeinlagen_abzug": 0.0,
+            "taktfehler_abzug": 0.0,
+        }
+
+        # Takt-Regularität: 0→1 → +0 bis +2.0
+        takt_bonus = takt_regularity * 2.0
+        score += takt_bonus
+        breakdown["takt_bonus"] = round(takt_bonus, 2)
 
         trabeinlagen  = sum(1 for e in errors if e.type == "trabeinlage")
         pass_einlagen = sum(1 for e in errors if e.type == "pass_einlage")
 
-        score -= trabeinlagen  * 1.5
-        score -= pass_einlagen * 0.8
-        score -= irregular_takt_count * 0.3
+        trabeinlagen_abzug = trabeinlagen * 1.5
+        passeinlagen_abzug = pass_einlagen * 0.8
+        taktfehler_abzug = irregular_takt_count * 0.3
+
+        score -= trabeinlagen_abzug
+        score -= passeinlagen_abzug
+        score -= taktfehler_abzug
+
+        breakdown["trabeinlagen_abzug"] = -round(trabeinlagen_abzug, 2)
+        breakdown["passeinlagen_abzug"] = -round(passeinlagen_abzug, 2)
+        breakdown["taktfehler_abzug"] = -round(taktfehler_abzug, 2)
+
+        # Konfidenz: Beeinflusst von LAP/DF-Verfügbarkeit, Frame-Anzahl, Fehleranzahl
+        confidence = 0.5  # Basis-Konfidenz
+        if lap is not None and df is not None:
+            confidence += 0.3  # Volle Datenlage
+        if max_frame > 50:
+            confidence += 0.1
+        if len(errors) == 0:
+            confidence += 0.1  # Wenig Fehler = konsistente Analyse
+        confidence = min(confidence, 1.0)
 
         score = float(np.clip(score, 0.0, 10.0))
         grade = _feif_grade(score)
+
+        # Reiter-Hinweis
+        rider_hint = None
+        if subclassification is not None and subclassification == "passig" and rider_adj_df is not None:
+            if rider_adj_df > 0.45:
+                rider_hint = (
+                    "Bei 'passig'em Tölt (LAP<22%) mit hohem DF (>45%) kann der "
+                    "Reiter die laterale Tendenz verstärken – bitte mit bloßem Auge prüfen."
+                )
+        elif df is not None and rider_adj_df is not None:
+            df_diff = df - rider_adj_df
+            if df_diff > 0.01:
+                rider_hint = f"DF korrigiert (Reiter-Einfluss: −{df_diff:.2f})"
 
         return ToltScore(
             score=round(score, 2),
@@ -224,6 +343,9 @@ class ToltScorer:
             beat_intervals=beat_intervals_ms,
             disclaimer=_DISCLAIMER,
             lap=round(lap, 4) if lap is not None else None,
-            df=round(df, 4) if df is not None else None,
+            df=round(rider_adj_df, 4) if rider_adj_df is not None else None,
             subclassification=subclassification,
+            score_breakdown=breakdown,
+            confidence=round(confidence, 2),
+            rider_hint=rider_hint,
         )

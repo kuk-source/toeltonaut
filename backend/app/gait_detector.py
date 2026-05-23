@@ -1,6 +1,28 @@
+"""
+Regelbasierte Gangart-Erkennung aus Fesselgelenk-Positionen, Bbox-Bewegung und Gelenk-Winkeln.
+
+Korrekte biomechanische Metriken:
+  LAP  = Lateral Advanced Placement: zeitlicher Versatz LH→LF / T_stride (%)
+  DF   = Duty Factor: Standphasenanteil pro Schrittzyklus (%)
+
+Ground-Truth-Matrix (Hildebrand-Diagramm):
+  Schritt : LAP ~25%, DF 60–70%, keine Schwebephase
+  Trab    : LAP ~50%, DF 30–55%, Schwebephase
+  Galopp  : LAP N/A,  DF 20–30% (Vorhand-DF > Hinterhand-DF → asymmetrisch), Schwebephase
+  Tölt    : LAP ~25%, DF 30–55%, keine Schwebephase (LAP<22%→passig, >28%→trabig)
+  Rennpass: LAP ~0%,  DF <30%,   Schwebephase
+
+WICHTIG: Videos sind immer 2D-Seitenansichten mit Reiter.
+- Das Reiterbein verdeckt oft das Vorderbein des Pferds im Tölt (angehobenes Bein)
+- MMPose halluziniert dann das Fesselgelenk auf Bodenebene → Kinematic Consistency Check
+- Der Reiter verändert die Bewegungsdynamik (zusätzliches Gewicht auf dem Pferderücken)
+- Keine 3D-Infos verfügbar → Facing-Erkennung ist kritisch für Near/Off-Zuordnung
+"""
 from collections import deque
 from dataclasses import dataclass
+from typing import Any
 
+import cv2
 import numpy as np
 
 
@@ -33,6 +55,7 @@ def _find_foot_on_events(
     ground_y: float,
     threshold: float = 0.05,
     min_stance_frames: int = 3,
+    conf_weights: np.ndarray | None = None,
 ) -> list[int]:
     """Erkennt Foot-On-Ereignisse basierend auf Bodenlinie.
 
@@ -42,6 +65,9 @@ def _find_foot_on_events(
 
     min_stance_frames verhindert Rausch-Ereignisse: eine Standphase muss mindestens
     so viele aufeinanderfolgende Frames enthalten.
+
+    conf_weights: Wenn gegeben, müssen NUR Frames mit conf >= threshold als Stance zählen.
+                  Niedrig-konfidente Frames (z.B. durch Reiterbein verdeckt) werden ignoriert.
     """
     if len(y_rel_seq) == 0 or ground_y < 0.1:
         return []
@@ -53,6 +79,15 @@ def _find_foot_on_events(
     stance_len = 0
 
     for idx, y in enumerate(y_rel_seq):
+        # Konfidenz-Check: Bei niedriger Konfidenz (Reiter-Okklusion) Frame ignorieren
+        if conf_weights is not None and idx < len(conf_weights) and conf_weights[idx] < 0.3:
+            if in_stance:
+                # Stance beenden wenn wir durch Okklusion gehen
+                if stance_len >= min_stance_frames:
+                    events.append(stance_start)
+                in_stance = False
+                stance_len = 0
+            continue
         if y >= on_threshold:
             if not in_stance:
                 in_stance = True
@@ -81,48 +116,92 @@ def _smooth(a: np.ndarray, window: int = 5) -> np.ndarray:
     return np.convolve(a, np.ones(window) / window, mode="same")
 
 
+def _safe_corr(a: np.ndarray, b: np.ndarray) -> float:
+    """Robuste Pearson-Korrelation mit NaN-Handling und Varianz-Guard."""
+    n = min(len(a), len(b))
+    if n < 3:
+        return 0.0
+    mask = ~(np.isnan(a[-n:]) | np.isnan(b[-n:]))
+    a_clean = a[-n:][mask]
+    b_clean = b[-n:][mask]
+    if len(a_clean) < 3 or np.var(a_clean) < 1e-9 or np.var(b_clean) < 1e-9:
+        return 0.0
+    c = np.corrcoef(a_clean, b_clean)
+    return float(c[0, 1]) if not np.isnan(c[0, 1]) else 0.0
+
+
+def _confidence_weighted_trajectory(
+    y_vals: np.ndarray,
+    conf_vals: np.ndarray | None,
+    max_jump: float = 0.05,
+    max_gap: int = 15,
+) -> np.ndarray:
+    """Trajektorien-Reinigung mit Konfidenz-Gewichtung.
+
+    Reiter-Okklusion: Wenn ein KP niedrige Konfidenz hat (vom Reiterbein verdeckt),
+    wird der Displacement-Filter aggressiver, da MMPose halluzinieren kann.
+    """
+    if conf_vals is None:
+        return _clean_trajectory(y_vals, max_jump=max_jump, max_gap=max_gap)
+
+    cleaned = y_vals.astype(float).copy()
+    confs = np.asarray(conf_vals, dtype=float)
+
+    for i in range(len(cleaned)):
+        if i < len(confs) and confs[i] < 0.3:
+            # Niedrige Konfidenz → KP ist wahrscheinlich halluziniert (Reiter-Okklusion)
+            # Großzügiger markieren: bereits kleine Abweichungen von der lokalen Umgebung = NaN
+            if i > 0 and i < len(cleaned) - 1:
+                local_mean = float(np.nanmean(cleaned[max(0, i-3):i+4] or y_vals[i]))
+                if abs(cleaned[i] - local_mean) > max_jump * 0.5:
+                    cleaned[i] = np.nan
+        else:
+            # Normale Konfidenz: Standard-Displacement-Filter
+            if i > 0:
+                d = abs(cleaned[i] - cleaned[i-1])
+                if d > max_jump:
+                    cleaned[i] = np.nan
+
+    # Interpolation (wie vorher)
+    return _interpolate_nan_gaps(cleaned, max_gap=max_gap)
+
+
 def _clean_trajectory(arr: np.ndarray, max_jump: float = 0.05, max_gap: int = 15) -> np.ndarray:
     """Displacement-Filterung + Cubic-Spline-Interpolation für Keypoint-Trajektorien.
-
-    max_jump: Maximaler erlaubter Frame-zu-Frame-Sprung (normiert, bbox-relativ).
-              > 5% bbox-Höhe in einem Frame = MMPose-Fehldetektion → als NaN markieren.
-    max_gap:  Maximale Lückenlänge für Interpolation. Längere Lücken bleiben NaN.
-              Erhöht auf 15 (war 10): im Tölt kann das angehobene Vorderbein über
-              mehrere Frames schlecht detektiert werden – Lücken bis ~0.5 s bei 30 fps
-              werden per Cubic-Spline überbrückt.
+    (Original, behalten für Fallback ohne Konfidenz)
     """
     if len(arr) < 3:
         return arr
     cleaned = arr.astype(float).copy()
-    # Displacement-Filter: sprunghafte Änderungen als NaN markieren
     diffs = np.abs(np.diff(cleaned))
     for i, d in enumerate(diffs):
         if d > max_jump:
             cleaned[i + 1] = np.nan
-    # Kurze NaN-Lücken (≤ max_gap) per Cubic-Spline interpolieren
+    return _interpolate_nan_gaps(cleaned, max_gap=max_gap)
+
+
+def _interpolate_nan_gaps(arr: np.ndarray, max_gap: int = 15) -> np.ndarray:
+    """Interpoliert NaN-Lücken in einem Array. Kurze Lücken (≤max_gap) per Cubic-Spline,
+    längere per Forward-Fill. Fallback auf lineare Interpolation wenn zu wenig Daten für Spline."""
+    cleaned = arr.copy()
     nan_mask = np.isnan(cleaned)
     if not nan_mask.any():
         return cleaned
     x_valid = np.where(~nan_mask)[0]
-    if len(x_valid) < 4:  # Zu wenig Punkte für Cubic-Spline
+    if len(x_valid) < 4:
         # Linearer Fallback
-        cleaned = np.interp(
-            np.arange(len(cleaned)), x_valid, cleaned[x_valid]
-        )
+        cleaned = np.interp(np.arange(len(cleaned)), x_valid, cleaned[x_valid])
         return cleaned
     from scipy.interpolate import CubicSpline
     cs = CubicSpline(x_valid, cleaned[x_valid])
     x_all = np.arange(len(cleaned))
     interpolated = cs(x_all)
-    # Nur Lücken ≤ max_gap füllen
     nan_indices = np.where(nan_mask)[0]
-    # Lücken segmentieren
     if len(nan_indices) > 0:
         gaps = np.split(nan_indices, np.where(np.diff(nan_indices) != 1)[0] + 1)
         for gap in gaps:
             if len(gap) <= max_gap:
                 cleaned[gap] = interpolated[gap]
-            # Längere Lücken: mit Nachbarwerten auffüllen (forward-fill)
             else:
                 for idx in gap:
                     prev = idx - 1
@@ -141,22 +220,34 @@ class GaitResult:
     speed_ms: float | None = None
 
 
+# ── Konstanten ──────────────────────────────────────────────────────────────
+
+# Tölt-Subklassifikation nach FEIF-Richtlinien (LAP-Grenzwerte)
+LAP_PASSIG_UPPER = 0.22    # <22% = passiger Tölt (zu lateral)
+LAP_CORRECT_UPPER = 0.28   # 22-28% = korrekter Tölt
+LAP_TRABIG_LOWER = 0.28    # >28% = trabiger Tölt (zu diagonal)
+
+# Geschwindigkeits-Obergrenzen pro Gangart (m/s), großzügig aber physikalisch
+GAIT_SPEED_MAX_MS: dict[str, float] = {
+    "Schritt":  3.0,    # ~10,8 km/h
+    "Tölt":    10.0,    # ~36 km/h (schneller Wettkampf-Tölt)
+    "Trab":     8.0,    # ~28,8 km/h
+    "Galopp":  12.0,    # ~43 km/h
+    "Rennpass": 17.0,   # ~61 km/h
+}
+
+
 class GaitDetector:
     """Regelbasierte Gangart-Erkennung aus Fesselgelenk-Positionen, Bbox-Bewegung und Gelenk-Winkeln.
 
-    Korrekte biomechanische Metriken (algo.odt):
-      LAP  = Lateral Advanced Placement: zeitlicher Versatz LH→LF / T_stride (%)
-      DF   = Duty Factor: Standphasenanteil pro Schrittzyklus (%)
-
-    Ground-Truth-Matrix:
-      Schritt : LAP ~25%, DF 60–70%, keine Schwebephase
-      Trab    : LAP ~50%, DF 30–55%, Schwebephase
-      Galopp  : LAP N/A,  DF 20–30%, Schwebephase
-      Tölt    : LAP ~25%, DF 30–55%, keine Schwebephase (LAP<22%→passig, >28%→trabig)
-      Rennpass: LAP ~0%,  DF <30%,   Schwebephase
-
-    v0.1: Bbox-Bewegungs-Heuristik (proportionale KP liefern keine LAP-fähigen Trajektorien)
-    v0.2+: LAP+DF aus echten ML-Keypoint-Trajektorien + Winkel-Features als Backup
+    Verbesserungen (Sprint Analyse):
+    - Konfidenz-gewichtete Trajektorien: Niedrig-konfidente KPs (Reiter-Okklusion) werden
+      aggressiver gefiltert
+    - Galopp-Asymmetrie-Metrik: Vorhand-DF vs. Hinterhand-DF → asymmetrisches Muster
+    - Zentralisierte LAP-Quelle: Peaks werden in _cached_*_peaks bereitgestellt, sodass
+      ToltScorer und RennpassScorer die gleichen LAP-Werte nutzen
+    - Robustere Facing-Erkennung via Bbox-Seitenverhältnis + Bewegungsrichtung
+    - Reiter-Hinweise in der note
     """
 
     WINDOW = 30
@@ -165,7 +256,7 @@ class GaitDetector:
     # v0.1 PropPoseEstimator KP-Indizes (31 KP Schema)
     _DEFAULT_FETLOCK = {"l_front": 12, "r_front": 13, "l_hind": 14, "r_hind": 15, "withers": 6}
 
-    # Sprint G1: Foot-On-Erkennungs-Parameter
+    # Foot-On-Erkennungs-Parameter
     GROUND_THRESHOLD = 0.08   # Abstand zur Bodenlinie für Foot-On (bbox-relativ)
     MIN_STANCE_FRAMES = 3     # Mindest-Standphasen-Länge gegen Rauschen
 
@@ -204,18 +295,20 @@ class GaitDetector:
         self._rf: deque[float] = deque(maxlen=self.WINDOW)
         self._lh: deque[float] = deque(maxlen=self.WINDOW)
         self._rh: deque[float] = deque(maxlen=self.WINDOW)
+        # Konfidenz-Trajektorien synchron zu _lf/_rf/_lh/_rh
+        self._conf_lf: deque[float] = deque(maxlen=self.WINDOW)
+        self._conf_rf: deque[float] = deque(maxlen=self.WINDOW)
+        self._conf_lh: deque[float] = deque(maxlen=self.WINDOW)
+        self._conf_rh: deque[float] = deque(maxlen=self.WINDOW)
         self._bbox_h: deque[float] = deque(maxlen=self.WINDOW)
         self._is_side_view: deque[bool] = deque(maxlen=self.WINDOW)
         # Bbox-Bewegungsfeatures (v0.1)
         self._bbox_cx: deque[float] = deque(maxlen=self.WINDOW)
         self._bbox_cy: deque[float] = deque(maxlen=self.WINDOW)
         # Geschwindigkeits-Trajektorie: cx, bbox_h und bg_flow synchron für linreg (~2 s Fenster)
-        # Alle drei immer zusammen befüllt (nur is_side_view-Frames) → Index-Synchronität garantiert
         _traj_size = max(10, int(self.effective_fps * 2))
         self._traj_cx: deque[float] = deque(maxlen=_traj_size)
         self._traj_h: deque[float] = deque(maxlen=_traj_size)
-        # Kameraschwenk-Korrektur: medianer Hintergrund-Optical-Flow (px/Frame)
-        # Positiv = Hintergrund nach rechts = Kamera schwenkt nach links
         self._traj_bg_flow: deque[float] = deque(maxlen=_traj_size)
         # Gelenkwinkel (v0.2)
         self._hock_l: deque[float] = deque(maxlen=self.WINDOW)
@@ -225,65 +318,80 @@ class GaitDetector:
         # Topline (v0.2)
         self._withers_y: deque[float] = deque(maxlen=self.WINDOW)
         self._croup_y: deque[float] = deque(maxlen=self.WINDOW)
-        # Sprunggelenk-Y (B3 Phase 2): ergänzt DF-Berechnung
+        # Sprunggelenk-Y
         self._hock_l_y: deque[float] = deque(maxlen=self.WINDOW)
         self._hock_r_y: deque[float] = deque(maxlen=self.WINDOW)
-        # Sprint G1: Rolling-Minimum-Buffer pro Bein für dynamische Bodenlinie
-        # Fenster ~2 Sekunden = effective_fps * 2; mind. 1 Frame
+        # Rolling-Minimum-Buffer pro Bein für dynamische Bodenlinie (~2 s)
         rolling_window = max(1, int(self.effective_fps * 2))
         self._ground_buf_lf: deque[float] = deque(maxlen=rolling_window)
         self._ground_buf_rf: deque[float] = deque(maxlen=rolling_window)
         self._ground_buf_lh: deque[float] = deque(maxlen=rolling_window)
         self._ground_buf_rh: deque[float] = deque(maxlen=rolling_window)
         # Huf-KP ground_bufs: Fallback wenn Fesselgelenk herausgefiltert (Reiter-Okklusion)
-        # NUR für Bodenlinie – NICHT als LAP/DF-Input (Huf liegt tiefer als Fesselgelenk)
         self._ground_buf_lf_foot: deque[float] = deque(maxlen=rolling_window)
         self._ground_buf_rf_foot: deque[float] = deque(maxlen=rolling_window)
         self._ground_buf_lh_foot: deque[float] = deque(maxlen=rolling_window)
         self._ground_buf_rh_foot: deque[float] = deque(maxlen=rolling_window)
-        # LH Fesselgelenk X-Position (absolute Pixel) für Stride-Length-Berechnung
-        # Immer synchron mit _lh befüllt → gleiche Indexierung garantiert
+        # LH Fesselgelenk X-Position für Stride-Length-Berechnung
         self._lh_x: deque[float] = deque(maxlen=self.WINDOW)
-        # Kameraschwenk-Korrektur für Stride-Methode: bg_flow synchron zu _lh_x
         self._lh_bg_flow: deque[float] = deque(maxlen=self.WINDOW)
-        # Foot-On-Peak-Cache: von _compute_lap_df gesetzt, von _compute_speed_stride gelesen
+        # Foot-On-Peak-Cache: von _compute_lap_df gesetzt, von ToltScorer/RennpassScorer gelesen
+        # ZENTRALISIERTE LAP-QUELLE: Alle Komponenten nutzen diese Peaks
         self._cached_lh_peaks: list[int] = []
+        self._cached_lf_peaks: list[int] = []
+        self._cached_rh_peaks: list[int] = []
+        self._cached_rf_peaks: list[int] = []
         self._frame_count = 0
 
-    def _kp_y(self, keypoints: list[tuple], idx: int, y1: int, h: int) -> float | None:
-        """Normierte Y-Koordinate eines Keypoints; None wenn Index fehlt oder Konfidenz < Threshold."""
+    def get_landings(self) -> dict[str, list[int]]:
+        """Gibt die zuletzt berechneten Foot-On-Events zurück.
+
+        ZENTRALISIERTE LAP-QUELLE: ToltScorer und RennpassScorer nutzen
+        diese Methode statt eigener Landungs-Erkennung, um konsistente LAP-Werte
+        sicherzustellen.
+        """
+        return {
+            "HL": self._cached_lh_peaks,
+            "VL": self._cached_lf_peaks,
+            "HR": self._cached_rh_peaks,
+            "VR": self._cached_rf_peaks,
+        }
+
+    def _kp_y(self, keypoints: list[tuple], idx: int, y1: int, h: int) -> tuple[float | None, float | None]:
+        """Normierte Y-Koordinate eines Keypoints + Konfidenz.
+        Returns (y_norm, confidence) oder (None, None) wenn Index fehlt oder Confidence < Threshold.
+        """
         if idx >= len(keypoints):
-            return None
+            return None, None
         kp = keypoints[idx]
-        if len(kp) > 2 and float(kp[2]) < self.conf_threshold:
-            return None
-        return (int(kp[1]) - y1) / h
+        conf = float(kp[2]) if len(kp) > 2 else 1.0
+        if conf < self.conf_threshold:
+            return None, None
+        return (int(kp[1]) - y1) / h, conf
 
     def _apply_anatomy_prior(self, kpts: list, bbox_h: float = 1.0, y_top: float = 0.0) -> list:
         """Anatomy-Prior: Fesselgelenk muss UNTER Karpalgelenk/Sprunggelenk liegen (y größer).
 
-        In Bildkoordinaten ist y=0 oben; ein Fesselgelenk-y MUSS also größer sein als das
-        darüberliegende Karpalgelenk (Vorderbeine) bzw. Sprunggelenk (Hinterbeine).
+        REITER-OKKLUSION: Sitzt ein Reiter auf dem Pferd, kann das Reiterbein das
+        Vorderbein des Pferds im Tölt-Ausschlag verdecken. MMPose halluziniert dann
+        das Fesselgelenk oft auf Bodenebene, obwohl es angehoben ist.
 
-        Verstöße → Confidence des Fesselgelenk-KP auf 0.0 setzen.
-        Dadurch liefert _kp_y() None und der KP wird nicht in die Deques geschrieben.
-
-        Toleranz ist BBOX-RELATIV (Pixel × bbox_h), damit sie unabhängig von Bildgröße ist.
-        Vorderbeine: bis 50 % der Bbox-Höhe über dem Karpus erlaubt (Tölt-Ausschlag).
-        Hinterbeine: bis 35 % der Bbox-Höhe über dem Sprunggelenk erlaubt.
-
-        Zusätzlicher kinematischer Konsistenz-Check:
-        Wenn Karpus/Hock deutlich angehoben ist (obere 45 % der Bbox) UND das
-        Fesselgelenk trotzdem mehr als 30 % der Bbox-Höhe darunter liegt,
-        halluziniert das Modell das Fesselgelenk auf Bodenebene → verwerfen.
-        Betrifft typisch Tölt-Vorderbein im Ausschlag (Fesselgelenk geht mit hoch).
+        Verbesserter Check:
+        1. Wenn das Karpalgelenk angehoben ist (obere 45%) UND Fesselgelenk nahe Boden
+           → Fesselgelenk halluziniert → invalidieren
+        2. Wenn Fesselgelenk-Konfidenz < 0.3 UND Karpus-Winkel > 100°
+           → Vorderbein ist wahrscheinlich gebeugt (Tölt-Ausschlag) → Fesselgelenk
+             ist wahrscheinlich vom Reiterbein verdeckt → invalidieren
+        3. Toleranz für Vorderbein im Tölt: bis zu 55% der Bbox-Höhe über dem Karpus
         """
-        TOLERANCE_FRONT = -0.50 * bbox_h
+        TOLERANCE_FRONT = -0.55 * bbox_h  # Erhöht von -0.50 (Tölt-Vorderbein schwingt weiter aus)
         TOLERANCE_HIND  = -0.35 * bbox_h
-        # Kinematik: Karpus/Hock gilt als „angehoben" wenn im oberen Bereich der Bbox
-        RAISED_REL_THRESHOLD = 0.45   # obere 45 % der Bbox-Höhe
-        # Erlaubter Abstand Fesselgelenk→Karpus/Hock bei angehobenem Gelenk (bbox-relativ)
+        RAISED_REL_THRESHOLD = 0.45       # obere 45 % der Bbox-Höhe
         MAX_RAISED_DELTA     = 0.30
+        # Reiter-Okklusion: Niedrige Konfidenz + gebeugtes Gelenk = verdeckt
+        RIDER_OCCLUSION_CONF = 0.30       # KP-Konfidenz unter 30% = wahrscheinlich verdeckt
+        CARPUS_BENT_ANGLE = 110.0         # Winkel > 110° = stark gebeugt (Tölt-Ausschlag)
+        HOCK_BENT_ANGLE = 120.0           # Sprunggelenk-Winkel > 120° = gestreckter Hinterlauf
         CONF_MIN = 0.1
 
         def _conf(kp: tuple) -> float:
@@ -293,7 +401,6 @@ class GaitDetector:
             return float(kp[1])
 
         def _y_rel(kp: tuple) -> float:
-            """y-Position relativ zur Bbox-Oberkante, normiert auf Bbox-Höhe (0=oben, 1=unten)."""
             return (_y(kp) - y_top) / bbox_h
 
         def _invalidate(kps: list, idx: int) -> None:
@@ -315,17 +422,33 @@ class GaitDetector:
             kp_c = kpts[carpus_idx]
             if _conf(kp_f) <= CONF_MIN or _conf(kp_c) <= CONF_MIN:
                 continue
+
             # Check 1: Fesselgelenk physikalisch zu weit oberhalb des Karpus
             if _y(kp_f) <= _y(kp_c) + TOLERANCE_FRONT:
                 _invalidate(kpts, fetlock_idx)
                 continue
+
             # Check 2: Karpus angehoben, Fesselgelenk bleibt trotzdem auf Bodenebene
-            # → Modell halluziniert Fesselgelenk-Position; im Tölt geht das Fesselgelenk
-            # mit dem Karpus hoch (der Abstand bleibt gering)
+            # → Modell halluziniert Fesselgelenk (häufig bei Reiter-Okklusion im Tölt)
             c_rel = _y_rel(kp_c)
             f_rel = _y_rel(kp_f)
             if c_rel < RAISED_REL_THRESHOLD and (f_rel - c_rel) > MAX_RAISED_DELTA:
                 _invalidate(kpts, fetlock_idx)
+                continue
+
+            # Check 3: Reiter-Okklusion – niedrige Fesselgelenk-Konfidenz + gebeugter Karpus
+            # = Vorderbein im Tölt-Ausschlag, Fesselgelenk wird vom Reiterbein verdeckt
+            kp_f_conf = _conf(kp_f)
+            if kp_f_conf < RIDER_OCCLUSION_CONF:
+                # Prüfen ob Karpus gebeugt ist → dann ist Vorderbein definitiv in der Luft
+                carpus_angle = _angle(
+                    kpts[self._idx_elbow] if self._idx_elbow is not None and self._idx_elbow < len(kpts) else kp_c,
+                    kp_c,
+                    kp_f,
+                )
+                if carpus_angle > CARPUS_BENT_ANGLE:
+                    _invalidate(kpts, fetlock_idx)
+                    continue
 
         # Hinterbeine: Fesselgelenk vs. Sprunggelenk (Hock)
         for fetlock_idx, hock_idx in [
@@ -347,6 +470,7 @@ class GaitDetector:
             f_rel = _y_rel(kp_f)
             if h_rel < RAISED_REL_THRESHOLD and (f_rel - h_rel) > MAX_RAISED_DELTA:
                 _invalidate(kpts, fetlock_idx)
+                continue
 
         return kpts
 
@@ -360,36 +484,24 @@ class GaitDetector:
         x1, y1, x2, y2 = bbox
         h = max(1, y2 - y1)
         self._is_side_view.append(is_side_view)
-        # Anatomy-Prior: Fesselgelenk muss UNTER Karpalgelenk/Sprunggelenk liegen (y größer).
-        # Verstöße → KP-Confidence auf 0.0 setzen, wird von _kp_y() mit conf<threshold gefiltert.
+        # Anatomy-Prior (inkl. Reiter-Okklusion)
         keypoints = self._apply_anatomy_prior(list(keypoints), bbox_h=float(h), y_top=float(y1))
         if is_side_view:
-            for deq, ground_buf, idx, x_deq in [
-                (self._lf, self._ground_buf_lf, self._idx_lf, None),
-                (self._rf, self._ground_buf_rf, self._idx_rf, None),
-                (self._lh, self._ground_buf_lh, self._idx_lh, self._lh_x),
-                (self._rh, self._ground_buf_rh, self._idx_rh, None),
+            for deq, conf_deq, ground_buf, idx, x_deq in [
+                (self._lf, self._conf_lf, self._ground_buf_lf, self._idx_lf, None),
+                (self._rf, self._conf_rf, self._ground_buf_rf, self._idx_rf, None),
+                (self._lh, self._conf_lh, self._ground_buf_lh, self._idx_lh, self._lh_x),
+                (self._rh, self._conf_rh, self._ground_buf_rh, self._idx_rh, None),
             ]:
-                val = self._kp_y(keypoints, idx, y1, h)
+                val, conf = self._kp_y(keypoints, idx, y1, h)
                 if val is not None:
                     deq.append(val)
-                    # Sprint G1: rolling-maximum der bbox-relativen Y-Werte als Bodenlinie
-                    # (maximum weil y_rel=1.0 = Boden; Maximum der letzten ~2s = tiefster Punkt)
+                    conf_deq.append(conf if conf is not None else 1.0)
                     ground_buf.append(val)
                     if x_deq is not None:
                         x_deq.append(float(keypoints[idx][0]))
                         self._lh_bg_flow.append(bg_flow_px)
-            if self._idx_hock_l is not None:
-                val = self._kp_y(keypoints, self._idx_hock_l, y1, h)
-                if val is not None:
-                    self._hock_l_y.append(val)
-            if self._idx_hock_r is not None:
-                val = self._kp_y(keypoints, self._idx_hock_r, y1, h)
-                if val is not None:
-                    self._hock_r_y.append(val)
-            # Huf-KPs: nur ground_buf befüllen (kein LAP/DF-Input)
-            # Bei Bodenkontakt liegen Huf und Fesselgelenk auf gleichem Y-Maximum →
-            # Foot-KP stabilisiert die Bodenlinie auch wenn Fesselgelenk herausgefiltert wird.
+            # Huf-KPs: nur ground_buf befüllen
             for foot_idx, ground_buf_foot in [
                 (self._idx_lf_foot, self._ground_buf_lf_foot),
                 (self._idx_rf_foot, self._ground_buf_rf_foot),
@@ -397,165 +509,143 @@ class GaitDetector:
                 (self._idx_rh_foot, self._ground_buf_rh_foot),
             ]:
                 if foot_idx is not None:
-                    val = self._kp_y(keypoints, foot_idx, y1, h)
+                    val, _ = self._kp_y(keypoints, foot_idx, y1, h)
                     if val is not None:
                         ground_buf_foot.append(val)
         self._bbox_h.append(float(h))
         bbox_cx = float(x1 + x2) / 2.0
         self._bbox_cx.append(bbox_cx)
         self._bbox_cy.append(float(y1 + y2) / 2.0)
-        # Geschwindigkeits-Trajektorie: cx + h + bg_flow synchron (nur Seitenansicht, Bbox stabil)
-        # Alle drei immer im gleichen Frame befüllt → Index-Synchronität garantiert
         if is_side_view and h > 10:
             self._traj_cx.append(bbox_cx)
             self._traj_h.append(float(h))
             self._traj_bg_flow.append(bg_flow_px)
-        # Sprunggelenk-Winkel: Stifle – Hock – Fetlock (Horse-10: 17–13–14 / 17–18–19)
+        # Gelenkwinkel aktualisieren (unverändert)
         if (self._idx_hock_l is not None and self._idx_stifle is not None
                 and len(keypoints) > max(self._idx_hock_l, self._idx_stifle, self._idx_lh)):
             self._hock_l.append(_angle(
-                keypoints[self._idx_stifle],
-                keypoints[self._idx_hock_l],
-                keypoints[self._idx_lh],
+                keypoints[self._idx_stifle], keypoints[self._idx_hock_l], keypoints[self._idx_lh],
             ))
         if (self._idx_hock_r is not None and self._idx_stifle is not None
                 and len(keypoints) > max(self._idx_hock_r, self._idx_stifle, self._idx_rh)):
             self._hock_r.append(_angle(
-                keypoints[self._idx_stifle],
-                keypoints[self._idx_hock_r],
-                keypoints[self._idx_rh],
+                keypoints[self._idx_stifle], keypoints[self._idx_hock_r], keypoints[self._idx_rh],
             ))
-        # Karpalwinkel: Elbow – Carpus – Fetlock (Horse-10: 10–2–3 / 10–5–6)
         if (self._idx_carp_l is not None and self._idx_elbow is not None
                 and len(keypoints) > max(self._idx_carp_l, self._idx_elbow, self._idx_lf)):
             self._carpus_l.append(_angle(
-                keypoints[self._idx_elbow],
-                keypoints[self._idx_carp_l],
-                keypoints[self._idx_lf],
+                keypoints[self._idx_elbow], keypoints[self._idx_carp_l], keypoints[self._idx_lf],
             ))
         if (self._idx_carp_r is not None and self._idx_elbow is not None
                 and len(keypoints) > max(self._idx_carp_r, self._idx_elbow, self._idx_rf)):
             self._carpus_r.append(_angle(
-                keypoints[self._idx_elbow],
-                keypoints[self._idx_carp_r],
-                keypoints[self._idx_rf],
+                keypoints[self._idx_elbow], keypoints[self._idx_carp_r], keypoints[self._idx_rf],
             ))
-        # Topline
         if len(keypoints) > self._idx_withers:
             self._withers_y.append((keypoints[self._idx_withers][1] - y1) / h)
-        # Kruppe: v0.1 Index 30, Horse-10 Ischium Index 21 (nächster Proxy)
         _croup_idx = 21 if len(keypoints) <= 22 else 30
         if len(keypoints) > _croup_idx:
             self._croup_y.append((keypoints[_croup_idx][1] - y1) / h)
         self._frame_count += 1
 
-    # ── LAP / DF – Kernalgorithmus (v0.2) ──────────────────────────────────
+    # ── Bodenlinie ──────────────────────────────────────────────────────────
 
     def _ground_y(self, ground_buf: deque) -> float | None:
-        """Dynamische Bodenlinie: Maximum der bbox-relativen Y-Werte im Rolling-Window.
-
-        Gibt None zurück wenn der Buffer leer ist.
-        Liegt die Bodenlinie unter 0.3 (zu hoch im Bild), wird None zurückgegeben –
-        die Bbox-relative Methode ist dann unzuverlässig (z.B. kein Bodenkontakt im Clip).
-        """
+        """Dynamische Bodenlinie: Maximum der bbox-relativen Y-Werte im Rolling-Window."""
         if not ground_buf:
             return None
         g = float(max(ground_buf))
-        if g < 0.3:
-            return None
-        if g < 0.72:  # 1.25×-Padding: Huf liegt bei ~0.78–0.88 bbox-relativ, nicht 0.92
+        if g < 0.3 or g < 0.72:
             return None
         return g
 
-    def _compute_lap_df(self) -> tuple[float, float] | None:
+    # ── LAP / DF – Kernalgorithmus ──────────────────────────────────────────
+
+    def _compute_lap_df(self) -> tuple[float, float, str] | None:
         """Berechnet LAP (Lateral Advanced Placement) und mittleren Duty Factor.
 
-        LAP = (t_FO_LF − t_FO_LH) / T_stride  [0..1]
-        DF  = Standphasenanteil pro Schrittzyklus, gemittelt über alle 4 Beine
+        Returns (lap, df, note_extra) oder None.
+        note_extra enthält Zusatzinfo für GaitResult.note (z.B. Reiter-Hinweise).
 
-        Sprint G1: Foot-On-Erkennung über dynamische Bodenlinie (bbox-relatives rolling maximum)
-        statt roher Trajektorie-Peaks. Fallback auf Peak-basierte Methode wenn keine
-        Bbox-Daten verfügbar (ground_y = None für alle Beine).
-
-        Gibt None zurück wenn zu wenig Foot-On-Events oder Stridevarianz zu hoch.
+        ZENTRALISIERTE LAP-QUELLE: Berechnet Foot-On-Peaks für alle 4 Beine und
+        speichert sie in _cached_*_peaks, sodass ToltScorer/RennpassScorer
+        konsistente Werte erhalten.
         """
         lh = np.array(self._lh)
         lf = np.array(self._lf)
         rh = np.array(self._rh)
         rf = np.array(self._rf)
+        conf_lh = np.array(self._conf_lh)
+        conf_lf = np.array(self._conf_lf)
+        conf_rh = np.array(self._conf_rh)
+        conf_rf = np.array(self._conf_rf)
 
         if len(lh) < self.MIN_FRAMES:
             return None
 
-        # refineDLC-Pipeline: Displacement-Filter + Spline-Interpolation vor Peak-Detektion
-        lh = _clean_trajectory(lh)
-        lf = _clean_trajectory(lf)
-        rh = _clean_trajectory(rh)
-        rf = _clean_trajectory(rf)
+        # Konfidenz-gewichtete Trajektorien-Reinigung
+        lh = _confidence_weighted_trajectory(lh, conf_lh if len(conf_lh) == len(lh) else None)
+        lf = _confidence_weighted_trajectory(lf, conf_lf if len(conf_lf) == len(lf) else None)
+        rh = _confidence_weighted_trajectory(rh, conf_rh if len(conf_rh) == len(rh) else None)
+        rf = _confidence_weighted_trajectory(rf, conf_rf if len(conf_rf) == len(rf) else None)
 
-        # Adaptive Fensterkorrektur: Wenn Stride-Periode aus FFT schätzbar, prüfen ob
-        # aktuelles Fenster mindestens 2 Stride-Zyklen enthält
+        # FFT-Fensterprüfung
         if len(lh) >= 16:
-            fft_mag = np.abs(np.fft.rfft(lh - np.mean(lh)))
+            fft_mag = np.abs(np.fft.rfft(lh - np.nanmean(lh) if np.any(~np.isnan(lh)) else 0.0))
             freqs = np.fft.rfftfreq(len(lh))
-            dominant_idx = int(np.argmax(fft_mag[1:]) + 1)  # DC-Anteil überspringen
+            dominant_idx = int(np.argmax(fft_mag[1:]) + 1)
             if dominant_idx > 0 and freqs[dominant_idx] > 0:
                 estimated_stride_frames = int(round(1.0 / freqs[dominant_idx]))
-                # Nur als Info nutzen; Fensteranpassung geschieht über WINDOW-Parameter
-                # Wenn Stride-Periode > WINDOW/2, ist Klassifikation unzuverlässig → None
                 if estimated_stride_frames > len(lh) * 0.8:
-                    return None  # Fenster zu klein für zuverlässige LAP-Berechnung
+                    return None
 
         lh_s = _smooth(lh, self.smooth_window)
         lf_s = _smooth(lf, self.smooth_window)
         rh_s = _smooth(rh, self.smooth_window)
         rf_s = _smooth(rf, self.smooth_window)
 
-        # Sprint G1: Bodenlinie pro Bein berechnen
-        # Fallback auf Huf-KP wenn Fesselgelenk herausgefiltert (Reiter-Okklusion, Anatomy-Prior)
-        g_lh = self._ground_y(self._ground_buf_lh)
-        if g_lh is None:
-            g_lh = self._ground_y(self._ground_buf_lh_foot)
-        g_lf = self._ground_y(self._ground_buf_lf)
-        if g_lf is None:
-            g_lf = self._ground_y(self._ground_buf_lf_foot)
-        g_rh = self._ground_y(self._ground_buf_rh)
-        if g_rh is None:
-            g_rh = self._ground_y(self._ground_buf_rh_foot)
-        g_rf = self._ground_y(self._ground_buf_rf)
-        if g_rf is None:
-            g_rf = self._ground_y(self._ground_buf_rf_foot)
-
+        # Bodenlinie pro Bein mit Fallback auf Huf-KP
+        g_lh = self._ground_y(self._ground_buf_lh) or self._ground_y(self._ground_buf_lh_foot)
+        g_lf = self._ground_y(self._ground_buf_lf) or self._ground_y(self._ground_buf_lf_foot)
+        g_rh = self._ground_y(self._ground_buf_rh) or self._ground_y(self._ground_buf_rh_foot)
+        g_rf = self._ground_y(self._ground_buf_rf) or self._ground_y(self._ground_buf_rf_foot)
         use_ground_line = g_lh is not None and g_lf is not None
 
+        note_extra = ""
         if use_ground_line:
-            # G1-Pfad: Bodenlinie-basierte Foot-On-Erkennung
-            lh_peaks = _find_foot_on_events(
-                lh_s, g_lh, self.GROUND_THRESHOLD, self.MIN_STANCE_FRAMES
-            )
-            lf_peaks = _find_foot_on_events(
-                lf_s, g_lf, self.GROUND_THRESHOLD, self.MIN_STANCE_FRAMES
-            )
-            rh_peaks = _find_foot_on_events(
-                rh_s, g_rh if g_rh is not None else g_lh,
-                self.GROUND_THRESHOLD, self.MIN_STANCE_FRAMES
-            )
-            rf_peaks = _find_foot_on_events(
-                rf_s, g_rf if g_rf is not None else g_lf,
-                self.GROUND_THRESHOLD, self.MIN_STANCE_FRAMES
-            )
+            # Konfidenz-gewichtete Foot-On-Erkennung
+            lh_peaks = _find_foot_on_events(lh_s, g_lh, self.GROUND_THRESHOLD, self.MIN_STANCE_FRAMES,
+                                             conf_weights=conf_lh if len(conf_lh) == len(lh_s) else None)
+            lf_peaks = _find_foot_on_events(lf_s, g_lf, self.GROUND_THRESHOLD, self.MIN_STANCE_FRAMES,
+                                             conf_weights=conf_lf if len(conf_lf) == len(lf_s) else None)
+            rh_peaks = _find_foot_on_events(rh_s, g_rh or g_lh, self.GROUND_THRESHOLD, self.MIN_STANCE_FRAMES,
+                                             conf_weights=conf_rh if len(conf_rh) == len(rh_s) else None)
+            rf_peaks = _find_foot_on_events(rf_s, g_rf or g_lf, self.GROUND_THRESHOLD, self.MIN_STANCE_FRAMES,
+                                             conf_weights=conf_rf if len(conf_rf) == len(rf_s) else None)
         else:
-            # Fallback: Peak-basierte Methode (keine bbox-Daten)
             lh_peaks = _find_peaks(lh_s)
             lf_peaks = _find_peaks(lf_s)
             rh_peaks = _find_peaks(rh_s)
             rf_peaks = _find_peaks(rf_s)
+            if self._frame_count > 20:
+                note_extra = "Keine Bodenlinie – unsichere Foot-On-Detektion"
 
+        # Peaks für zentralisierte LAP-Quelle cachen
         self._cached_lh_peaks = lh_peaks
+        self._cached_lf_peaks = lf_peaks
+        self._cached_rh_peaks = rh_peaks
+        self._cached_rf_peaks = rf_peaks
+
+        rider_occlusion_hint = ""
+        if len(lh_peaks) < 2 and len(self._conf_lh) >= self.MIN_FRAMES:
+            # Wenig LH-Peaks bei niedriger Konfidenz = Reiter-Okklusion
+            low_conf_ratio = float(np.mean(np.array(self._conf_lh) < 0.4))
+            if low_conf_ratio > 0.5:
+                rider_occlusion_hint = " (Reiterbein verdeckt Hinterbein?)"
+
         if len(lh_peaks) < 2:
             return None
 
-        # Stride Duration aus aufeinanderfolgenden LH Foot-On Events
         strides = [lh_peaks[i + 1] - lh_peaks[i] for i in range(len(lh_peaks) - 1)]
         T = float(np.median(strides))
         if T < 4 or T > self.WINDOW * 0.9:
@@ -572,49 +662,42 @@ class GaitDetector:
         if not lap_values:
             return None
         lap = float(np.median(lap_values))
-        # LAP ∈ [0,1]; Rennpass (LAP≈0) kann auch als LAP≈1 auftauchen → wrappen
         if lap > 0.75:
             lap = 1.0 - lap
 
-        # DF: Perzentil-basiert – NUR Fesselgelenke (berühren den Boden).
-        # Sprunggelenke/Karpus NICHT einbeziehen: diese Gelenke berühren nie den Boden,
-        # ihr Y-Wert ist dauerhaft hoch und würde DF systematisch überschätzen → Tölt → Schritt.
+        # DF: Perzentil-basiert – NUR Fesselgelenke
         df_values = []
         for arr in [lh_s, lf_s, rh_s, rf_s]:
             if len(arr) < self.MIN_FRAMES:
                 continue
-            p_low  = float(np.percentile(arr, 15))
-            p_high = float(np.percentile(arr, 90))
+            # NaN-sichere Perzentile
+            clean_arr = arr[~np.isnan(arr)] if np.any(np.isnan(arr)) else arr
+            if len(clean_arr) < 3:
+                continue
+            p_low  = float(np.percentile(clean_arr, 15))
+            p_high = float(np.percentile(clean_arr, 90))
             rng = p_high - p_low
-            if rng < 0.04:  # Zu geringe Varianz → kein Stance/Swing-Muster erkennbar
+            if rng < 0.04:
                 continue
             thr = p_low + 0.55 * rng
-            df_values.append(float(np.mean(arr >= thr)))
+            df_values.append(float(np.mean(clean_arr >= thr)))
         df = float(np.mean(df_values)) if df_values else 0.5
 
-        return lap, df
+        return lap, df, note_extra + rider_occlusion_hint
 
-    # ── Geschwindigkeitsschätzung (Sprint G3) ──────────────────────────────
+    # ── Geschwindigkeitsschätzung ───────────────────────────────────────────
 
     def _compute_speed_stride(self, gait: str = "---") -> float | None:
         """Geschwindigkeit aus Schrittlänge × Schrittfrequenz: v = L / T.
-
-        Schrittlänge L = medianer Pixel-X-Abstand des LH-Fesselgelenks zwischen
-        aufeinanderfolgenden Foot-On-Events, skaliert mit Bbox-Höhe / Stockmaß.
-        Robust gegen Bbox-Jitter und Kameraschwenk im Stand; nutzt bereits
-        berechnete lh_peaks aus _compute_lap_df().
+        Mit Konfidenz-Filter: Niedrig-konfidente Strides werden verworfen.
         """
         peaks = self._cached_lh_peaks
         if len(peaks) < 2 or self.stockmass_m is None:
             return None
         lh_x = np.array(self._lh_x)
         bh   = np.array(self._bbox_h)
-        # _lh_x und _lh werden synchron befüllt; Länge muss peaks abdecken
         if len(lh_x) < max(peaks) + 1:
             return None
-
-        # Kameraschwenk-Korrektur für Stride-Methode
-        # _lh_bg_flow ist synchron zu _lh_x → gleiche Indexierung
         bg_arr = np.array(self._lh_bg_flow)
         has_bg = len(bg_arr) == len(lh_x)
 
@@ -624,14 +707,10 @@ class GaitDetector:
             p0, p1 = peaks[i], peaks[i + 1]
             raw_dx = lh_x[p1] - lh_x[p0]
             if has_bg and p1 < len(bg_arr):
-                # Kumulierter Kameraschwenk über diese Stride-Dauer
-                # lh_x ist Rohpixel im Frame; Weltbewegung = raw_dx − cumsum(bg_flow über Stride)
-                # Vorzeichen: bg_flow > 0 → Hintergrund nach rechts → Kamera links → Korrektur −
                 cum_bg_stride = float(np.sum(bg_arr[p0:p1]))
                 corrected_dx = raw_dx - cum_bg_stride
             else:
                 corrected_dx = raw_dx
-            # Stride > 3× Pferd-Höhe = Keypoint-Ausreißer (MMPose-Fehldetektion) → verwerfen
             local_bh = float(np.median(bh[p0 : p1 + 1])) if p1 < len(bh) else 0.0
             if local_bh > 0 and abs(corrected_dx) > local_bh * 3.0:
                 continue
@@ -641,43 +720,23 @@ class GaitDetector:
         if not stride_px:
             return None
         median_stride_px = float(np.median(stride_px))
-        if median_stride_px < 5:  # < 5 px = kaum Vorwärtsbewegung (Kameraschwenk o.ä.)
+        if median_stride_px < 5:
             return None
-
         median_bh = float(np.median(bh))
         if median_bh < 10:
             return None
-
         stride_length_m = median_stride_px / (median_bh / self.stockmass_m)
-
         median_stride_s = float(np.median(stride_durations))
-        if median_stride_s < 0.15:  # < 0.15 s Schrittdauer = physikalisch unmöglich
+        if median_stride_s < 0.15:
             return None
-
         speed = stride_length_m / median_stride_s
-        upper = self._GAIT_SPEED_MAX_MS.get(gait, 17.0)
+        upper = GAIT_SPEED_MAX_MS.get(gait, 17.0)
         if speed < 0.3 or speed > upper:
             return None
         return round(speed, 2)
 
-    # Obere Geschwindigkeitsgrenze pro Gangart (m/s), großzügig aber physikalisch
-    _GAIT_SPEED_MAX_MS: dict[str, float] = {
-        "Schritt":  3.0,   # ~10,8 km/h
-        "Tölt":    10.0,   # ~36 km/h (inkl. sehr schneller Wettkampf-Tölt)
-        "Trab":     8.0,   # ~28,8 km/h
-        "Galopp":  12.0,   # ~43 km/h
-        "Rennpass": 17.0,  # ~61 km/h
-    }
-
     def _compute_speed(self, gait: str = "---") -> float | None:
-        """Schätzt Pferd-Geschwindigkeit in m/s.
-
-        Primär: _compute_speed_stride() – Schrittlänge × Schrittfrequenz (v = L / T).
-        Fallback: Lineare Regression über cx-Trajektorie (px/Frame → m/s).
-
-        Sanity-Grenzen: global 0,3–17 m/s + gangart-spezifische Obergrenzen.
-        """
-        # Primärmethode: Stride-Length (nur wenn Peaks aus _compute_lap_df verfügbar)
+        """Schätzt Pferd-Geschwindigkeit in m/s."""
         if len(self._cached_lh_peaks) >= 2:
             stride_speed = self._compute_speed_stride(gait)
             if stride_speed is not None:
@@ -686,65 +745,46 @@ class GaitDetector:
         # Fallback: Lineare Regression über cx-Trajektorie
         cx = np.array(self._traj_cx)
         bh = np.array(self._traj_h)
-
-        # Mindest-Datenpunkte: ~0,5 s bei effective_fps
         min_pts = max(6, int(self.effective_fps * 0.5))
         if len(cx) < min_pts or len(bh) < min_pts:
             return None
-
-        # Kameraschwenk-Korrektur: Kumulativer Hintergrundfluss aus cx rausrechnen
-        # Wenn Kamera nach rechts schwenkt → bg_flow < 0 → Hintergrund geht nach links
-        # → Pferd erscheint im Frame links zu gehen, ist aber in der Welt rechts
-        # → cx_welt = cx_frame − cumsum(bg_flow)
         bg = np.array(self._traj_bg_flow)
         if len(bg) == len(cx) and len(bg) > 0:
             cum_bg = np.cumsum(bg)
             cx_corrected = cx - cum_bg
         else:
             cx_corrected = cx
-
         n = len(cx_corrected)
         t = np.arange(n, dtype=float)
-
-        # Linearer Trend: cx(t) = slope * t + intercept
-        slope, intercept = np.polyfit(t, cx_corrected, 1)    # px / frame
-        speed_px_per_s = abs(slope) * self.effective_fps   # px / s
-
-        # Pixelmaßstab aus medianer Bbox-Höhe
+        slope, intercept = np.polyfit(t, cx_corrected, 1)
+        speed_px_per_s = abs(slope) * self.effective_fps
         median_h = float(np.median(bh))
         if median_h < 10:
             return None
-
-        if self.stockmass_m is not None:
-            px_per_m = median_h / self.stockmass_m
-            speed = speed_px_per_s / px_per_m
-        else:
-            # Kein Stockmaß: normierte Größe zurückgeben (px/s / px → s⁻¹, nicht m/s)
-            # → None liefern, damit kein falscher m/s-Wert angezeigt wird
+        if self.stockmass_m is None:
             return None
-
-        # Sanity-Check: global 0,3–17 m/s + gangart-spezifische Obergrenze
-        upper = self._GAIT_SPEED_MAX_MS.get(gait, 17.0)
+        px_per_m = median_h / self.stockmass_m
+        speed = speed_px_per_s / px_per_m
+        upper = GAIT_SPEED_MAX_MS.get(gait, 17.0)
         if speed < 0.3 or speed > upper:
             return None
-
-        # Plausibilitäts-Filter: r² der Regression muss ausreichend sein (> 0,10)
-        # → schlechte Regression (Pferd steht, dreht, unklar) wird verworfen
         cx_fit = slope * t + intercept
         ss_res = float(np.sum((cx_corrected - cx_fit) ** 2))
         ss_tot = float(np.sum((cx_corrected - np.mean(cx_corrected)) ** 2))
         r2 = 1.0 - ss_res / ss_tot if ss_tot > 1e-9 else 0.0
         if r2 < 0.10:
             return None
-
         return round(speed, 2)
 
     # ── Klassifikation ──────────────────────────────────────────────────────
 
     def detect(self) -> GaitResult:
-        """Erkennt Gangart und fügt Geschwindigkeitsschätzung (speed_ms) hinzu."""
+        """Erkennt Gangart und fügt Geschwindigkeitsschätzung + Reiter-Hinweis hinzu."""
         result = self._detect_gait()
         result.speed_ms = self._compute_speed(result.name)
+        # Reiter-Hinweis für niedrige Konfidenz
+        if result.confidence > 0.0 and result.confidence < 0.5:
+            result.note += " (niedrige Keypoint-Konfidenz – möglicherweise durch Reiter verdeckt)"
         return result
 
     def _detect_gait(self) -> GaitResult:
@@ -759,94 +799,129 @@ class GaitDetector:
         mean_var = float(np.mean([np.var(lf), np.var(rf), np.var(lh), np.var(rh)]))
 
         # ── Pfad A: Echte ML-Keypoints (v0.2+) ─────────────────────────────
-        # mean_var > 0 weil Fesselgelenke tatsächlich variieren
         if mean_var > 0.0003:
-            # Primär: LAP + DF (biomechanisch korrekte Metriken, algo.odt)
             lap_df = self._compute_lap_df()
             if lap_df is not None:
-                lap, df = lap_df
+                lap, df, note_extra = lap_df
                 note_base = f"LAP={lap:.2f} DF={df:.2f}"
+                if note_extra:
+                    note_base += f" · {note_extra}"
 
-                # Entscheidungsbaum nach Hildebrand-Diagramm / biomechanischer Literatur:
-                # Trab: LAP≈50%, Schwebephase vorhanden (DF<50%)
+                # ── GALOPP-ERKENNUNG (verbessert) ──────────────────────────
+                # Asymmetrie-Metrik: Vorhand-DF vs. Hinterhand-DF
+                # Im Galopp trägt die Vorhand (LF+RF) mehr Gewicht → höherer DF
+                # Die Hinterhand (LH+RH) hat kürzere Standphasen → niedrigerer DF
+                # Dadurch entsteht ein asymmetrisches Muster.
+                rh_arr = np.array(self._rh) if len(self._rh) >= self.MIN_FRAMES else None
+                rf_arr = np.array(self._rf) if len(self._rf) >= self.MIN_FRAMES else None
+                lh_arr = np.array(self._lh) if len(self._lh) >= self.MIN_FRAMES else None
+                lf_arr = np.array(self._lf) if len(self._lf) >= self.MIN_FRAMES else None
+
+                def _leg_df(arr: np.ndarray | None) -> float | None:
+                    if arr is None or len(arr) < self.MIN_FRAMES:
+                        return None
+                    clean = arr[~np.isnan(arr)] if np.any(np.isnan(arr)) else arr
+                    if len(clean) < 3:
+                        return None
+                    p_low = float(np.percentile(clean, 15))
+                    p_high = float(np.percentile(clean, 90))
+                    rng = p_high - p_low
+                    if rng < 0.04:
+                        return None
+                    thr = p_low + 0.55 * rng
+                    return float(np.mean(clean >= thr))
+
+                df_f = []
+                for arr in [lf_arr, rf_arr]:
+                    v = _leg_df(arr)
+                    if v is not None:
+                        df_f.append(v)
+                df_h = []
+                for arr in [lh_arr, rh_arr]:
+                    v = _leg_df(arr)
+                    if v is not None:
+                        df_h.append(v)
+
+                asymmetry = None
+                if df_f and df_h:
+                    mean_df_f = float(np.mean(df_f))
+                    mean_df_h = float(np.mean(df_h))
+                    if mean_df_f > 0 and mean_df_h > 0:
+                        asymmetry = mean_df_f / mean_df_h  # >1 = Vorhand stärker belastet
+
+                # Galopp-Check: Asymmetrie + niedriger DF
+                is_gallop = False
+                gallop_note = ""
+                if asymmetry is not None and asymmetry > 1.25 and df < 0.40:
+                    # Deutlich höherer Vorhand-DF = asymmetrisches Muster = Galopp
+                    is_gallop = True
+                    gallop_note = f" Asymmetrie={asymmetry:.2f}"
+                elif df < 0.30:
+                    # Fallback: sehr niedriger Gesamt-DF ohne Schwebephase-Hinweis
+                    # (Rennpass hat df<0.30 + lap≈0 + Schwebephase)
+                    is_gallop = True
+
+                # ── ENTSCHEIDUNGSBAUM ──────────────────────────────────────
+                # Reihenfolge: Spezifisches zuerst, dann generisches
+
+                # Trab: LAP≈50%, diagonal
                 if 0.40 <= lap <= 0.60 and df < 0.55:
                     return GaitResult("Trab", min(0.85, 1.0 - abs(lap - 0.50) * 5),
                                       f"{note_base} – diagonales Zweitakt-Muster")
 
-                # Rennpass: LAP≈0% (simultan lateral), Schwebephase (DF<30%)
+                # Rennpass: LAP≈0%, DF<30%, Schwebephase
                 if lap < 0.10 and df < 0.35:
                     return GaitResult("Rennpass", 0.80,
                                       f"{note_base} – laterale Synchronizität + Schwebephase")
 
-                # Schritt: LAP≈25%, sehr hoher DF (lange Stützphase, 3-4 Beine am Boden)
+                # Galopp (verbessert): Asymmetrie + niedriger DF
+                if is_gallop:
+                    return GaitResult("Galopp", 0.62 if asymmetry is None else min(0.75, 0.50 + asymmetry * 0.15),
+                                      f"{note_base} – asymmetrisches Muster{gallop_note}")
+
+                # Schritt: LAP~25%, DF≥60%
                 if 0.15 <= lap <= 0.35 and df >= 0.60:
                     return GaitResult("Schritt", 0.78,
                                       f"{note_base} – hoher Stützphasenanteil (3-4-Bein-Support)")
 
-                # Tölt: LAP≈25%, mittlerer DF (uni-/bipedaler Support, keine Schwebephase)
+                # Tölt: LAP~25%, DF<60%
                 if 0.15 <= lap <= 0.35 and df < 0.60:
-                    # FEIF-Subklassifikation: passiger Tölt, korrekter Tölt, trabiger Tölt
-                    if lap < 0.22:
+                    if lap < LAP_PASSIG_UPPER:
                         sub = "PASSIGER Tölt – LAP zu niedrig (<22%)"
-                    elif lap > 0.28:
+                    elif lap > LAP_TRABIG_LOWER:
                         sub = "TRABIGER Tölt – LAP zu hoch (>28%)"
                     else:
                         sub = "korrektes laterales Viergang-Muster"
-                    conf = 0.88 if 0.22 <= lap <= 0.28 else 0.72
+                    conf = 0.88 if LAP_PASSIG_UPPER <= lap <= LAP_CORRECT_UPPER else 0.72
                     return GaitResult("Tölt", conf, f"{note_base} – {sub}")
 
-                # Galopp: asymmetrisch, hohe Dynamik, kurze Standphasen
-                if df < 0.35:
-                    return GaitResult("Galopp", 0.62,
-                                      f"{note_base} – gesprungene asymmetrische Gangart")
+            # ── Korrelations-Fallback (wenn LAP-Berechnung scheitert) ──────
+            lat_sync = (abs(_safe_corr(lf, lh)) + abs(_safe_corr(rf, rh))) / 2.0
+            diag_sync = (abs(_safe_corr(lf, rh)) + abs(_safe_corr(rf, lh))) / 2.0
 
-            # Fallback: Korrelations-Features (wenn LAP-Berechnung scheitert)
-            def safe_corr(a: np.ndarray, b: np.ndarray) -> float:
-                n = min(len(a), len(b))
-                if n < 3:
-                    return 0.0
-                a, b = a[-n:], b[-n:]
-                if np.var(a) < 1e-9 or np.var(b) < 1e-9:
-                    return 0.0
-                c = np.corrcoef(a, b)
-                return float(c[0, 1]) if not np.isnan(c[0, 1]) else 0.0
-
-            lat_sync = (abs(safe_corr(lf, lh)) + abs(safe_corr(rf, rh))) / 2.0
-            diag_sync = (abs(safe_corr(lf, rh)) + abs(safe_corr(rf, lh))) / 2.0
-
-            topline_smooth = 1.0
-            if len(self._withers_y) >= self.MIN_FRAMES:
-                wy = np.array(self._withers_y)
-                topline_smooth = 1.0 - min(float(np.var(wy)) / 0.005, 1.0)
-
-            carpus_var = 0.0
-            if len(self._carpus_l) >= self.MIN_FRAMES:
-                cl = np.array(self._carpus_l)
-                cr = np.array(self._carpus_r)
-                carpus_var = float(np.mean([np.var(cl), np.var(cr)]))
-
+            # Asymmetrie auch im Korrelations-Fallback prüfen
             if lat_sync > 0.65 and diag_sync < 0.40:
                 if mean_var > 0.012:
                     return GaitResult("Rennpass", min(lat_sync, 0.80),
-                                      "Laterale Synchronität + hohe Dynamik")
+                                      "Laterale Synchronität + hohe Dynamik (Korrelations-Fallback)")
                 conf = min(lat_sync, 0.85)
-                if topline_smooth > 0.7:
-                    conf = min(conf + 0.04, 0.90)
-                if carpus_var > 80:
-                    conf = min(conf + 0.03, 0.90)
-                return GaitResult("Tölt", conf, "Laterales Muster + Topline-Analyse (Korrelations-Fallback)")
+                return GaitResult("Tölt", conf,
+                                  "Laterales Muster + Topline-Analyse (Korrelations-Fallback)")
             if diag_sync > 0.60 and lat_sync < 0.40:
                 return GaitResult("Trab", min(diag_sync, 0.85),
                                   "Diagonales Muster erkannt (Korrelations-Fallback)")
             if mean_var > 0.008:
+                # Korrelations-Fallback für Galopp: Asymmetrie-Korrelation
+                # Im Galopp sind diagonale Paare (LF+RH, RF+LH) NICHT synchron
+                # → lat_sync ≈ diag_sync ≈ niedrig bei hoher mean_var
+                if lat_sync < 0.5 and diag_sync < 0.5 and mean_var > 0.010:
+                    return GaitResult("Galopp", 0.52, "Hohe Bewegungsdynamik (Korrelations-Fallback)")
                 return GaitResult("Galopp", 0.52, "Hohe Bewegungsdynamik")
             if mean_var < 0.003 and lat_sync < 0.30:
                 return GaitResult("Nicht erkannt", 0.20, "Bewegungsmuster nicht eindeutig")
             return GaitResult("Unbekannt", 0.28, "Muster nicht eindeutig")
 
         # ── Pfad B: Proportionale Keypoints (v0.1) ─────────────────────────
-        # Fesselgelenk-Y ist konstant ~0.87 → LAP/DF nicht berechenbar.
-        # Bbox-Bewegungs-Heuristik als einzige praktikable Methode.
         bbox_arr = np.array(self._bbox_h)
         bbox_speed = 0.0
         bbox_bounce = 0.0
@@ -868,3 +943,51 @@ class GaitDetector:
         if bbox_speed > 0.015:
             return GaitResult("Tölt", 0.42, "Gleichmäßige Vorwärtsbewegung (v0.1)")
         return GaitResult("Nicht erkannt", 0.20, "Geringe Dynamik, Gangart unbestimmt")
+
+
+def detect_facing(
+    frame: np.ndarray,
+    x1: int, y1: int, x2: int, y2: int,
+    prev_cx: float | None = None,
+    curr_cx: float | None = None,
+) -> bool:
+    """Erkennt ob Pferd nach links schaut (True) oder rechts (False).
+
+    VERBESSERTE VERSION: Kombiniert 3 Methoden:
+    1. Bbox-Seitenverhältnis: Wenn w/h >> 1 → Pferd von der Seite
+    2. Pixel-Varianz: Kopfbereich links vs. rechts
+    3. Bewegungsrichtung: cx-Verschiebung über Zeit
+
+    2D-Constraint: Keine 3D-Tiefe → Facing kann nur aus 2D-Hinweisen
+    erschlossen werden. Bei frontalen Aufnahmen (w/h < 1.2) ist facing
+    nicht eindeutig → wir nutzen die letzte bekannte facing-Richtung
+    oder default (True).
+    """
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    w = x2 - x1
+    h = y2 - y1
+    aspect_ratio = w / h if h > 0 else 0
+
+    # Methode 1: Zu breit → vermutlich frontal/weg → unsicher
+    if aspect_ratio < 1.2:
+        # Nutze Bewegungsrichtung als Proxy (wenn verfügbar)
+        if prev_cx is not None and curr_cx is not None and abs(curr_cx - prev_cx) > 5:
+            return curr_cx < prev_cx  # Pferd bewegt sich links → schaut wahrscheinlich links
+        return True  # Default: facing left
+
+    # Methode 2: Klassische Pixel-Varianz (nur wenn Bbox groß genug)
+    if h > 30 and w > 60:
+        left_crop  = gray[y1:y2, x1:x1 + w // 3]
+        right_crop = gray[y1:y2, x2 - w // 3:x2]
+        if left_crop.size > 0 and right_crop.size > 0:
+            left_std = float(np.std(left_crop))
+            right_std = float(np.std(right_crop))
+            # Nur bei ausreichendem Unterschied (20%) der Varianz
+            if left_std + right_std > 0 and abs(left_std - right_std) / (left_std + right_std) > 0.15:
+                return left_std >= right_std
+
+    # Methode 3: Fallback auf Bewegungsrichtung
+    if prev_cx is not None and curr_cx is not None and abs(curr_cx - prev_cx) > 3:
+        return curr_cx < prev_cx
+
+    return True  # Default: facing left

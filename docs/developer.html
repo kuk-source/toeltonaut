@@ -265,8 +265,26 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
   "errors": [
     {"type": "Trabeinlage", "frame": 42, "severity": "schwer", "description": "..."}
   ],
-  "disclaimer": "Kein offizieller FEIF-Befund."
+  "disclaimer": "Kein offizieller FEIF-Befund.",
+  "lap": 0.24,
+  "df": 0.43,
+  "subclassification": "correct",
+  "score_breakdown": {
+    "basis": 7.0,
+    "takt_bonus": 1.66,
+    "trabeinlagen_abzug": -1.5,
+    "passeinlagen_abzug": -0.8,
+    "taktfehler_abzug": -0.6
+  },
+  "confidence": 0.8,
+  "rider_hint": "Bei 'passig'em Tölt (LAP<22%) mit hohem DF kann der Reiter die laterale Tendenz verstärken."
 }</code></pre>
+      <p><strong>Neue Felder (seit Sprint Analyse):</strong></p>
+      <ul>
+        <li><code>score_breakdown</code> – Transparenter Breakdown: Basis (7.0) + Takt-Bonus (0–2.0) − Trabeinlagen (je 1.5) − Pass-Einlagen (je 0.8) − Taktfehler (je 0.3).</li>
+        <li><code>confidence</code> – Gesamtkonfidenz der Analyse (0–1). Basis 0.5, boost bei voller LAP/DF-Datenlage (+0.3), Frames >50 (+0.1), keine Fehler (+0.1).</li>
+        <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss auf die Analyse (z. B. DF-Korrektur um −0.03 für den Reiter-Effekt).</li>
+      </ul>
 
       <h3>Rennpass-Score</h3>
       <div class="table-wrap"><table>
@@ -281,8 +299,23 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
   "suspension_detected": true,
   "stride_count": 31,
   "errors": [...],
-  "disclaimer": "..."
+  "disclaimer": "...",
+  "score_breakdown": {
+    "basis": 7.0,
+    "sync_bonus": 2.3,
+    "suspension_bonus": 0.5,
+    "versatz_abzug": -0.8,
+    "sequenz_abzug": 0.0
+  },
+  "confidence": 0.9,
+  "rider_hint": "Keine Schwebephase erkannt – kann am Reitergewicht liegen."
 }</code></pre>
+      <p><strong>Neue Felder (seit Sprint Analyse):</strong></p>
+      <ul>
+        <li><code>score_breakdown</code> – Transparenter Breakdown: Basis (7.0) + Lateral-Sync-Bonus (0–2.5) + Suspension-Bonus (0.5) − Versatz (je 0.8) − Sequenzfehler (je 1.5).</li>
+        <li><code>confidence</code> – Gesamtkonfidenz der Analyse (0–1).</li>
+        <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss (z. B. Suspension-Bonus +0.05 für Reiter-Effekt).</li>
+      </ul>
 
     </section>
 

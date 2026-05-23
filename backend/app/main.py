@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 _DB_URL_SYNC = DATABASE_URL.replace("postgresql+psycopg://", "postgresql://", 1)
 
-app = FastAPI(title="Töltonaut API", version="0.1.0")
+app = FastAPI(title="Töltonaut API", version="0.1.0", docs_url="/api/docs", redoc_url="/api/redoc")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -731,6 +731,9 @@ async def get_toelt_score(
         lap=result.lap,
         df=result.df,
         subclassification=result.subclassification,
+        score_breakdown=result.score_breakdown,
+        confidence=result.confidence,
+        rider_hint=result.rider_hint,
     )
 
 
@@ -791,6 +794,9 @@ async def get_rennpass_score(
         suspension_detected=result.suspension_detected,
         stride_count=result.stride_count,
         disclaimer=result.disclaimer,
+        score_breakdown=result.score_breakdown,
+        confidence=result.confidence,
+        rider_hint=result.rider_hint,
     )
 
 

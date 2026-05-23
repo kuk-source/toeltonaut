@@ -9,8 +9,7 @@ import numpy as np
 from ultralytics import YOLO
 
 from .config import DATABASE_URL, YOLO_MODEL, YOLO_CONF, YOLO_IMGSZ, VID_STRIDE, MAX_OUTPUT_WIDTH, RIDER_MASKING
-from .gait_detector import GaitDetector
-from .pose_estimator import detect_facing
+from .gait_detector import GaitDetector, detect_facing
 from .pose_factory import get_pose_estimator
 
 HORSE_CLASS_ID = 17
@@ -417,7 +416,12 @@ class VideoProcessor:
                         and x2 < out_w * 0.99               # nicht rechts angeschnitten
                     )
 
-                    facing = detect_facing(frame, x1, y1, x2, y2)
+                    # Facing-Erkennung mit Bbox-Bewegungsrichtung (für Front-/Rückansicht-Fallback)
+                    prev_cx_val = last_known_box[0] + (last_known_box[2] - last_known_box[0]) / 2.0 if last_known_box else None
+                    curr_cx_val = x1 + w_bbox / 2.0
+                    facing = detect_facing(frame, x1, y1, x2, y2,
+                                           prev_cx=prev_cx_val,
+                                           curr_cx=curr_cx_val)
                     if facing:
                         facing_left_frames += 1
                     else:

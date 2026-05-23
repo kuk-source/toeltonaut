@@ -95,6 +95,12 @@ class ToltScoreResponse(BaseModel):
     lap: Optional[float] = None
     df: Optional[float] = None
     subclassification: Optional[str] = None
+    score_breakdown: Optional[Dict[str, float]] = None
+    """Transparenter Score-Breakdown: {'basis': 7.0, 'takt_bonus': +2.0, 'trabeinlagen_abzug': -1.5, ...}"""
+    confidence: float = 0.0
+    """Gesamtkonfidenz der Analyse (0-1)."""
+    rider_hint: Optional[str] = None
+    """Hinweis auf möglichen Reiter-Einfluss auf die Analyse."""
 
 
 class RennpassErrorModel(BaseModel):
@@ -113,6 +119,12 @@ class RennpassScoreResponse(BaseModel):
     suspension_detected: bool
     stride_count: int
     disclaimer: str
+    score_breakdown: Optional[Dict[str, float]] = None
+    """Transparenter Score-Breakdown: {'basis': 7.0, 'sync_bonus': +2.0, ...}"""
+    confidence: float = 0.0
+    """Gesamtkonfidenz der Analyse (0-1)."""
+    rider_hint: Optional[str] = None
+    """Hinweis auf möglichen Reiter-Einfluss."""
 
 
 class RegisterRequest(BaseModel):

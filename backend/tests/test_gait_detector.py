@@ -6,13 +6,16 @@ from app.gait_detector import GaitDetector
 BBOX = (0, 0, 200, 300)  # x1, y1, x2, y2 — bbox height = 300
 
 
-def _make_keypoints(y11: int, y13: int, y15: int, y16: int) -> list[tuple[int, int]]:
-    """Build a minimal 17-keypoint list with the four fetlock positions set."""
-    kpts = [(100, 100)] * 17
-    kpts[11] = (100, y11)
-    kpts[13] = (100, y13)
-    kpts[15] = (100, y15)
-    kpts[16] = (100, y16)
+def _make_keypoints(lf_y: int, rf_y: int, lh_y: int, rh_y: int) -> list[tuple[int, int, float]]:
+    """Build a minimal 17-keypoint list with the four fetlock positions set.
+    Returns (x, y, confidence) tuples.
+    v0.1 schema: indices 11=LF, 13=RF, 15=LH, 16=RH (old 31KP).
+    v0.2 schema would use 3,6,14,19 – not tested here."""
+    kpts = [(100, 100, 1.0)] * 17
+    kpts[11] = (100, lf_y, 0.95)
+    kpts[13] = (100, rf_y, 0.95)
+    kpts[15] = (100, lh_y, 0.95)
+    kpts[16] = (100, rh_y, 0.95)
     return kpts
 
 

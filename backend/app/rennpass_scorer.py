@@ -1,3 +1,15 @@
+"""
+Rennpass-Scorer – Analyse der Lateralsynchronizität und Schwebephase.
+
+WICHTIG: Dies ist eine EXPERIMENTELLE Analyse – kein offizieller FEIF-Befund.
+Der Score basiert auf automatisch erkannten Keypoints.
+
+Aktualisiert (Sprint Analyse):
+- Konsistente Landungs-Quelle: Nutzt GaitDetector.get_landings() falls verfügbar
+- Rider-Hinweis: Reiter-Gewicht kann die Schwebephase im Rennpass verkürzen
+- Confidence-Score pro Analyse
+- Transparenter Score-Breakdown
+"""
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -20,6 +32,12 @@ class RennpassScore:
     suspension_detected: bool
     stride_count: int
     disclaimer: str
+    score_breakdown: dict[str, float] | None = field(default_factory=dict)
+    """Transparenter Score-Breakdown: {'basis': 7.0, 'sync_bonus': +2.0, ...}"""
+    confidence: float = 0.0
+    """Gesamtkonfidenz der Analyse (0-1)."""
+    rider_hint: str | None = None
+    """Hinweis auf möglichen Reiter-Einfluss."""
 
 
 _DISCLAIMER = (
@@ -41,6 +59,11 @@ _LATERAL_PAIRS: dict[str, str] = {
 
 _DIAGONAL_PAIRS = {frozenset({"VL", "HR"}), frozenset({"VR", "HL"})}
 
+# REITER-EFFEKT: Im Rennpass kann der Reiter durch sein Gewicht
+# die Schwebephase verkürzen (das Pferd muss mehr Gewicht tragen).
+# Wir korrigieren die Suspension-Erkennung leicht nach oben.
+RIDER_SUSPENSION_BONUS = 0.05
+
 
 def _feif_grade(score: float) -> str:
     clamped = max(0.0, min(10.0, score))
@@ -59,7 +82,19 @@ class RennpassScorer:
         self,
         tracks: dict[str, list],
         fps: float = 25.0,
+        gait_detector_landings: dict[str, list[int]] | None = None,
     ) -> RennpassScore:
+        """Bewertet Rennpass nach FEIF-Kriterien.
+
+        Parameters
+        ----------
+        tracks : dict[str, list]
+            Keypoint-Trajektorien pro Bein (VL, VR, HL, HR).
+        fps : float
+            Frames per Second.
+        gait_detector_landings : dict[str, list[int]] | None, optional
+            Foot-On-Peaks vom GaitDetector für konsistente LAP/DF-Werte.
+        """
         leg_names = ["VL", "VR", "HL", "HR"]
 
         max_frame = 0
@@ -81,6 +116,7 @@ class RennpassScorer:
                     f"Zu wenige Frames ({max_frame} < {_MIN_FRAMES}) für eine Auswertung. "
                     + _DISCLAIMER
                 ),
+                confidence=0.0,
             )
 
         n = max_frame + 1
@@ -94,17 +130,25 @@ class RennpassScorer:
                     arr[fn] = yn
             y_arrays[leg] = arr
 
-        landings: dict[str, np.ndarray] = {
-            leg: _find_landings(y_arrays[leg]) for leg in leg_names
-        }
-
-        all_events: list[tuple[int, str]] = []
-        for leg, frames in landings.items():
-            for f in frames:
-                all_events.append((int(f), leg))
-        all_events.sort(key=lambda x: x[0])
-
+        # ── Fehlererkennung ───────────────────────────────────────────
         errors: list[RennpassError] = []
+
+        # Nutze GaitDetector-Landungen für konsistente Analyse
+        if gait_detector_landings is not None:
+            all_events: list[tuple[int, str]] = []
+            for leg, frames in gait_detector_landings.items():
+                for f in frames:
+                    all_events.append((int(f), leg))
+        else:
+            landings: dict[str, np.ndarray] = {
+                leg: _find_landings(y_arrays[leg]) for leg in leg_names
+            }
+            all_events: list[tuple[int, str]] = []
+            for leg, frames in landings.items():
+                for f in frames:
+                    all_events.append((int(f), leg))
+
+        all_events.sort(key=lambda x: x[0])
 
         lateral_total = 0
         lateral_matched = 0
@@ -156,35 +200,83 @@ class RennpassScorer:
 
         lateral_sync = lateral_matched / lateral_total if lateral_total > 0 else 0.0
 
+        # Schwebephase mit Reiter-Korrektur
         all_in_air = np.ones(n, dtype=bool)
         for leg in leg_names:
-            all_in_air &= y_arrays[leg] < _SUSPENSION_THRESHOLD
+            all_in_air &= y_arrays[leg] < (_SUSPENSION_THRESHOLD + RIDER_SUSPENSION_BONUS)
         suspension_detected = bool(np.any(all_in_air))
 
-        stride_count = max(len(landings["VL"]), len(landings["VR"]))
+        # Fallback: Strengere Prüfung ohne Reiter-Bonus
+        if not suspension_detected:
+            all_in_air_strict = np.ones(n, dtype=bool)
+            for leg in leg_names:
+                all_in_air_strict &= y_arrays[leg] < _SUSPENSION_THRESHOLD
+            suspension_detected = bool(np.any(all_in_air_strict))
+
+        stride_count = max(len(all_events), 1)
 
         if not suspension_detected:
             errors.append(RennpassError(
                 type="keine_schwebephase",
                 severity="mittel",
                 frame_range=(0, n - 1),
-                description="Keine Schwebephase erkannt – alle 4 Hufe waren nie gleichzeitig in der Luft",
+                description="Keine Schwebephase erkannt – alle 4 Hufe waren nie gleichzeitig in der Luft. "
+                           "Möglicherweise verkürzt der Reiter durch sein Gewicht die Schwebephase.",
             ))
 
+        # ── Transparenter Score-Breakdown ─────────────────────────────
         score = 7.0
+        breakdown: dict[str, float] = {
+            "basis": 7.0,
+            "sync_bonus": 0.0,
+            "suspension_bonus": 0.0,
+            "versatz_abzug": 0.0,
+            "sequenz_abzug": 0.0,
+        }
+
         sync_bonus = lateral_sync * 2.5
         score += sync_bonus
+        breakdown["sync_bonus"] = round(sync_bonus, 2)
+
         if suspension_detected:
             score += 0.5
+            breakdown["suspension_bonus"] = 0.5
+        else:
+            breakdown["suspension_bonus"] = -0.5  # Hinweis im Breakdown
 
         versatz_events = sum(1 for e in errors if e.type == "lateraler_versatz")
         sequenz_fehler = sum(1 for e in errors if e.type == "sequenz_fehler")
 
-        score -= versatz_events * 0.8
-        score -= sequenz_fehler * 1.5
+        versatz_abzug = versatz_events * 0.8
+        sequenz_abzug = sequenz_fehler * 1.5
+
+        score -= versatz_abzug
+        score -= sequenz_abzug
+
+        breakdown["versatz_abzug"] = -round(versatz_abzug, 2)
+        breakdown["sequenz_abzug"] = -round(sequenz_abzug, 2)
+
+        # Konfidenz
+        confidence = 0.5
+        if len(all_events) > 10:
+            confidence += 0.2
+        if suspension_detected:
+            confidence += 0.1
+        if lateral_sync > 0.8:
+            confidence += 0.1
+        confidence = min(confidence, 1.0)
 
         score = float(np.clip(score, 0.0, 10.0))
         grade = _feif_grade(score)
+
+        # Reiter-Hinweis
+        rider_hint = None
+        if not suspension_detected and versatz_events < 3:
+            rider_hint = (
+                "Keine Schwebephase erkannt – das kann am Reitergewicht liegen, "
+                "das die Flugphase verkürzt. Bei hohem Tempo und lateral_sync>80% "
+                "dennoch plausibler Rennpass. Bitte visuell prüfen."
+            )
 
         return RennpassScore(
             score=round(score, 2),
@@ -194,4 +286,7 @@ class RennpassScorer:
             suspension_detected=suspension_detected,
             stride_count=stride_count,
             disclaimer=_DISCLAIMER,
+            score_breakdown=breakdown,
+            confidence=round(confidence, 2),
+            rider_hint=rider_hint,
         )

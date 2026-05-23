@@ -911,21 +911,21 @@
         <li><strong>Richter:</strong> 5 Richter bei WM, FEIF-lizenziert Level 1–3</li>
         <li><strong>Disziplinen:</strong> Tölt T1–T5, Fünfgang F1–F3, Track-Rennen V1/V2/P1/P2</li>
       </ul>
-      <h4>Tölt-Bewertungskriterien</h4>
-      <ol>
-        <li>Takt (→ direkt aus LAP/DF messbar)</li>
-        <li>Tempo-Breite</li>
-        <li>Schwung (→ über Huf-Hub messbar)</li>
-        <li>Hals- und Kopfhaltung</li>
-        <li>Losgelassenheit</li>
-        <li>Tritt (→ Fesselgelenk-Winkel)</li>
-        <li>Raumgriff</li>
-        <li>Gesamteindruck</li>
-      </ol>
-      <div class="callout callout-info">
-        <strong>Töltonaut deckt ab:</strong> Takt (LAP/DF), Schwung (Huf-Hub), Tritt (Fesselgelenk-Winkel).
-        Losgelassenheit und Gesamteindruck bleiben subjektiv – v0.3+.
-      </div>
+      <h4>Tölt-Bewertungskriterien – FEIF-Abdeckung</h4>
+      <p>FEIF bewertet Tölt nach 8 Kriterien. Aktuell abgedeckt: <strong>3/8</strong>. Die restlichen 5 sind nicht automatisiert messbar.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>#</th><th>Kriterium</th><th>Status</th><th>Metrik</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><strong>Takt</strong></td><td class="text-green">✅ Implementiert</td><td>Takt-Regularität aus Beat-Intervallen, Trabeinlagen-Erkennung, Versatz-Analyse</td></tr>
+          <tr><td>2</td><td><strong>Tempo-Breite</strong></td><td style="color:var(--muted)">❌ Nicht umgesetzt</td><td>Kein 3D-Setup verfügbar; Tempo-Breite nur aus Video-Seitenansicht nicht bestimmbar</td></tr>
+          <tr><td>3</td><td><strong>Schwung</strong></td><td class="text-green">✅ Teilweise</td><td>Duty-Faktor als Proxy für Schwung; echter Schwung (Rückenbewegung) nicht messbar</td></tr>
+          <tr><td>4</td><td><strong>Hals/Kopf-Haltung</strong></td><td style="color:var(--muted)">❌ Nicht umgesetzt</td><td>Kopf-Hals-Winkel aus Keypoints prinzipiell berechenbar, aber kein FEIF-Referenzrahmen</td></tr>
+          <tr><td>5</td><td><strong>Losgelassenheit</strong></td><td style="color:var(--muted)">❌ Nicht umgesetzt</td><td>Subjektives Kriterium; nicht automatisiert messbar</td></tr>
+          <tr><td>6</td><td><strong>Tritt</strong></td><td class="text-green">✅ Teilweise</td><td>LAP als Proxy für Hinterhand-Aktivität; echter Tritt (Huf-Überritt) nur bei Seitenansicht sichtbar</td></tr>
+          <tr><td>7</td><td><strong>Raumgriff</strong></td><td style="color:var(--muted)">❌ Nicht umgesetzt</td><td>Stride-Länge aus Geschwindigkeitsschätzung grob ableitbar; kein präziser Raumgriff</td></tr>
+          <tr><td>8</td><td><strong>Gesamteindruck</strong></td><td style="color:var(--muted)">❌ Nicht umgesetzt</td><td>Subjektives Gesamturteil; nicht automatisiert</td></tr>
+        </tbody>
+      </table></div>
     </section>
 
     <!-- TOLT CRITERIA -->

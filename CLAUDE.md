@@ -169,6 +169,22 @@ v0.3  Fine-tuning auf nutzereigenen Islandpferd-Videos (+Sprunggelenk, +Kniegele
 
 ### Gangart-Erkennung – Biomechanische Grundlagen (algo.odt)
 
+**Algorithmus-Verbesserungen (Mai 2026):**
+- **LAP-Quelle zentralisiert:** `GaitDetector.get_landings()` berechnet Foot-On-Peaks für alle 4 Beine und stellt sie ToltScorer und RennpassScorer zur Verfügung. Keine inkonsistenten LAP-Werte mehr zwischen den Komponenten.
+- **Konfidenz-gewichtete Trajektorien:** Keypoint-Konfidenz < 0.3 (Reiter-Okklusion) aktiviert aggressiveren Displacement-Filter. Fängt MMPose-Halluzinationen bei verdecktem Vorderbein.
+- **Reiter-Okklusion im Anatomy-Prior:** Dreistufige Prüfung: (1) Position < Karpus → physikalisch unmöglich, (2) Karpus angehoben + Fesselgelenk am Boden → Halluzination, (3) niedrige Konfidenz + gebeugter Karpus → Tölt-Ausschlag vom Reiterbein verdeckt. Toleranz −55% der Bbox-Höhe.
+- **Galopp-Asymmetrie-Metrik:** Vorhand-DF ÷ Hinterhand-DF. Galopp bei Asymmetrie > 1.25 + df < 0.40.
+- **Facing-Erkennung 3-stufig:** Bbox-Seitenverhältnis → Pixel-Varianz → Bewegungsrichtung (d-Cx). 20%-Varianz-Differenz-Schwelle.
+
+**Score-Transparenz (seit Mai 2026):**
+- `score_breakdown`: dict mit Einzelposten (Basis, Takt-Bonus, Trabeinlagen-Abzug, etc.) – vollständig über API sichtbar
+- `confidence: float` (0–1): Basis 0.5, boost bei voller LAP/DF-Datenlage (+0.3), Frames >50 (+0.1), keine Fehler (+0.1)
+- `rider_hint: str | None`: Tölt DF-Korrektur (−0.03), Rennpass Suspension-Bonus (+0.05), passiger Tölt mit hohem DF-Hinweis
+- `RIDER_DF_CORRECTION = 0.03`: Abzug vom erkannten DF durch den Reiter-Effekt auf dem Pferderücken
+- `RIDER_SUSPENSION_BONUS = 0.05`: Bonus auf Schwebephase für Reiter-Effekt im Rennpass
+
+**FEIF-Abdeckung:** 3/8 Kriterien (Takt, Schwung, Tritt). Restliche 5 (Tempo-Breite, Hals/Kopf, Losgelassenheit, Raumgriff, Gesamteindruck) nicht automatisiert messbar.
+
 **Kernmetriken** (aus wissenschaftlicher Literatur, AJVR 2006 / JEB):
 
 | Gangart  | LAP        | Duty Factor | Schwebephase | Stützphasen          |

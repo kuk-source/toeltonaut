@@ -95,6 +95,22 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Algorithmus-Verbesserungen (Sprint Analyse)</h4>
+        <ul>
+          <li><strong>LAP-Quelle zentralisiert:</strong> <code>GaitDetector.get_landings()</code> berechnet Foot-On-Peaks für alle 4 Beine und stellt sie ToltScorer und RennpassScorer zur Verfügung. Keine inkonsistenten LAP-Werte mehr zwischen den Komponenten.</li>
+          <li><strong>Konfidenz-gewichtete Trajektorien:</strong> <code>_confidence_weighted_trajectory()</code> verwendet Keypoint-Konfidenz aus MMPose; Frames mit Konfidenz < 0.3 (Reiter-Okklusion) erhalten aggressiveren Displacement-Filter, um Halluzinationen zu unterdrücken.</li>
+          <li><strong>Reiter-Okklusion im Anatomy-Prior:</strong> Dreistufige Prüfung in <code>_apply_anatomy_prior()</code>: Position < Karpus, angehobener Karpus + Fesselgelenk am Boden, niedrige Konfidenz + gebeugter Karpus (Tölt-Ausschlag). Toleranz auf −55% der Bbox-Höhe erhöht.</li>
+          <li><strong>Galopp-Asymmetrie-Metrik:</strong> Vorhand-DF ÷ Hinterhand-DF als Asymmetriekennzahl; Galopp erkannt bei Asymmetrie > 1.25 + df < 0.40. Konfidenz proportional zur Asymmetrie.</li>
+          <li><strong>Facing-Erkennung 3-stufig:</strong> Bbox-Seitenverhältnis (Front/Rück-Erkennung) → Pixel-Varianz (klassisch) → Bewegungsrichtung (d-Cx-Proxy). 20%-Varianz-Differenz-Schwelle statt simplen "≥"-Vergleich.</li>
+        </ul>
+
+        <h4 class="text-green">Score-Transparenz (ToltScorer + RennpassScorer)</h4>
+        <ul>
+          <li><strong>Score-Breakdown:</strong> <code>score_breakdown</code> als Dict mit Einzelposten: <code>{"basis": 7.0, "takt_bonus": +2.0, "trabeinlagen_abzug": -1.5, …}</code>. Vollständig über API sichtbar.</li>
+          <li><strong>Confidence-Score:</strong> <code>confidence: float</code> (0–1) pro Analyse. Basis 0.5, boost bei voller LAP/DF-Datenlage (+0.3), Frames >50 (+0.1), keine Fehler (+0.1).</li>
+          <li><strong>Reiter-Hinweise:</strong> <code>rider_hint: str | None</code> – Tölt DF-Korrektur (−0.03 für Reiter-Effekt), Rennpass Suspension-Bonus (+0.05), passiger Tölt mit hohem DF-Hinweis.</li>
+        </ul>
+
         <h4 class="text-green">Gangartanalyse – refineDLC-Pipeline + robuste Peak-Detektion</h4>
         <ul>
           <li><strong>refineDLC-Pipeline:</strong> Displacement-Filter (Sprünge > Schwellwert werden maskiert) + Cubic-Spline-Interpolation für Keypoint-Trajektorien – reduziert Rauschen durch MMPose-Jitter und kurze Okklusionen.</li>
