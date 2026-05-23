@@ -152,7 +152,11 @@ def _confidence_weighted_trajectory(
             # Niedrige Konfidenz → KP ist wahrscheinlich halluziniert (Reiter-Okklusion)
             # Großzügiger markieren: bereits kleine Abweichungen von der lokalen Umgebung = NaN
             if i > 0 and i < len(cleaned) - 1:
-                local_mean = float(np.nanmean(cleaned[max(0, i-3):i+4] or y_vals[i]))
+                window = cleaned[max(0, i-3):i+4]
+                if len(window) == 0 or np.all(np.isnan(window)):
+                    local_mean = float(y_vals[i])
+                else:
+                    local_mean = float(np.nanmean(window))
                 if abs(cleaned[i] - local_mean) > max_jump * 0.5:
                     cleaned[i] = np.nan
         else:
