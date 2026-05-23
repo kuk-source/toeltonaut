@@ -228,6 +228,19 @@ Korrelations-Features als Backup falls Peak-Detektion scheitert.
 - AutoGaitA: Schrittzyklusnormierung, Feature-Extraktion
 - PFERD-Dataset (2024): 3D-Mocap-Daten Pferde, CC BY, GitHub
 
+### Keypoint-Infrastruktur – Aktuell & geplant
+
+**Aktuell:** MMPose HRNet-W32 Horse-10 (22 KP) via ONNX-Runtime oder MMPose-Fallback.
+**Reiter-Maskierung:** `rider_masker.py` via YOLOv8n-seg – seit Mai 2026 aktiviert (`rider_masking: true`). Maskiert den Reiter vor Horse-10-Inferenz für robustere Keypoints.
+
+**Recherche Mai 2026 – Bessere Libs für Pferd+Reiter?**
+- **DeepLabCut Horse Dataset** (NarimanNiknejad, CC BY): 8 KP, nur Schritt – zu wenig für Tölt/Rennpass.
+- **easy_ViTPose** (JunkyByte, ★1.3k, MIT): Transformer-basiert, 17 KP animal – kein Pferd-Spezialtraining, aber vielversprechend für Zukunft.
+- **SuperAnimal** (DLC 2.x, LGPL): 39 KP, 40k+ Vierbeiner – aber ohne Reiter trainiert.
+- **Self-Finetuning** (Empfohlen): Unsere `finetune_rider_occlusion.py` (571 LOC) mit SaddleZoneOcclusion + Horse-10 + eigenen Islandpferd-Frames. Pipeline ist fertig, es fehlen ~50–100 annotierte Frames.
+
+**Entscheidung:** Aktuellen Stack behalten + rider_masker aktiviert lassen. Mittelfristig Self-Finetuning mit Occlusion-Augmentation auf eigenen Daten.
+
 ### Keypoint-Abdeckung Horse-10 (22 KP)
 
 Abgedeckt: Fesselgelenk ×4, Karpalgelenk ×2, Hüfte ×2, Schulter ×2, Ellbogen ×2, Widerrist, Kruppe, Poll  

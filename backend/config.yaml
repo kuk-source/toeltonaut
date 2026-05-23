@@ -15,7 +15,7 @@ ai:
   yolo_imgsz: 640
   vid_stride: 2
   max_output_width: 1920
-  rider_masking: false  # YOLOv8n-seg Reiter-Maskierung – deaktiviert bis Validierung mit Islandpferd-Crops
+  rider_masking: true   # YOLOv8n-seg Reiter-Maskierung – aktiviert für robustere Keypoints bei Reiter-Okklusion
 
 upload:
   ttl_hours: 0    # 0 = sofort löschen nach Verarbeitung; >0 = Stunden behalten (Re-Analyse)
