@@ -56,6 +56,7 @@
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Backlog</div>
+      <a href="#revival">Wiederbelebung 2026/27</a>
       <a href="#roadmap">Release-Roadmap</a>
       <a href="#epics">Alle Epics</a>
       <a href="#feature-status">Feature-Status</a>
@@ -645,6 +646,63 @@
       </div>
     </section>
 
+    <!-- WIEDERBELEBUNG 12/2026 -->
+    <section id="revival" class="section-anchor">
+      <h2>Wiederbelebung 2026/27 <span class="status-pill status-wip" style="font-size:.75rem;">Aktiv</span></h2>
+      <p>Nach sechs Monaten Pause (letzter Commit 23.05.2026) hat das Team im Dezember 2026 eine Bestandsaufnahme gemacht: QA, Architektur-Review, FEIF-Regelrecherche 2025/26 und ML-Stand der Technik.</p>
+
+      <h3>Befund</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Bereich</th><th>Ergebnis</th></tr></thead>
+        <tbody>
+          <tr><td>Lauffähigkeit</td><td>Docker-Image vom Mai läuft, ein Neubau ist riskant: torch und numpy sind ungepinnt, mmpose-Patches spröde. Frontend baut. Backend-Tests nach Sprint 0 bei 36/36.</td></tr>
+          <tr><td><strong>Score-Korrektheit</strong></td><td><strong>Kritisch:</strong> ToltScorer und RennpassScorer füllen Lücken (jeder 2. Frame bei <code>vid_stride=2</code>) mit 0, das gilt als „Huf in der Luft“. Dazu kommt eine um Faktor 2 falsche Zeitskala (<code>fps</code> aus der Sample-Anzahl). Pro Fehlerart wird nur ein Fehler gezählt (<code>seen_pairs</code>). <code>get_landings()</code> ist ungenutzt. Tölt- und Rennpass-Noten sind derzeit <em>nicht belastbar</em>.</td></tr>
+          <tr><td>Zeitauflösung</td><td>30fps mit Stride 2 ergibt 67&nbsp;ms pro Sample. Das 22–28&nbsp;%-LAP-Band (≈30&nbsp;ms) ist damit nicht auflösbar, der Rennpass-Versatz ebenso wenig. Nötig sind ≥60fps, Stride 1 und Sub-Frame-Interpolation.</td></tr>
+          <tr><td>Sicherheit</td><td>Admin-Endpunkte (<code>/api/admin/reset</code>, Backup, Import) ohne Auth, Secret-Defaults, Upload-Limit erst nach dem Schreiben, python-jose mit CVE.</td></tr>
+          <tr><td>Fachbasis</td><td>Faktencheck: Fußfolge und LAP ≈ 25&nbsp;% bestätigt. Die LAP-Klassen 22/28&nbsp;% stammen aus einer Einzelquelle (Reynisson 2017, MSc). „Schwebephase = alle DF &lt; 50&nbsp;%“ ist <em>falsch</em>. „Rennpass bis 58&nbsp;km/h“ und „15–20&nbsp;ms-Versatz“ sind unbelegt.</td></tr>
+          <tr><td>FEIF 2026</td><td>Neues Kartensystem (S18, Notendeckel 4,5 bei gelber Karte), Blutregel, Pelham-Verbot, Nasenriemen ≥1,5&nbsp;cm, Startlimits pro Tag (seit 2025). Video- oder KI-Richten ist weiterhin nicht geregelt.</td></tr>
+          <tr><td>Forschung</td><td>Gangart-Klassifikation per IMU erreicht 94–97&nbsp;% (Bragança 2020, Davíðsson 2023). Eine videobasierte Tölt-Taktanalyse ist nicht publiziert – das ist eine Forschungslücke und unsere Chance.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Sprint-Plan</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Sprint</th><th>Ziel / Stories</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>0 – Wiederbelebung</td><td>Liegengebliebene Änderungen geprüft und übernommen, Testsuite grün, Konfidenz-Filter und Frame-Navigation korrigiert.</td><td><span class="status-pill status-done">✓ Fertig</span></td></tr>
+          <tr><td>1 – Ehrliche Zahlen</td><td>
+            <strong>R1.1</strong> Einheitliche Zeitreihen-Schicht (Sample-Index + <code>timestamp_ms</code>, NaN statt 0), von GaitDetector und beiden Scorern genutzt, <code>get_landings()</code> angebunden.
+            <strong>R1.2</strong> Fehlerzählung pro Schrittzyklus statt global; Simultan-Fenster in ms statt in Frames.
+            <strong>R1.3</strong> Schwebephase direkt messen (Zeitpunkte ohne Bodenkontakt).
+            <strong>R1.4</strong> Golden-Tests: synthetische Trajektorien je Gangart mit Stride, Lücken und Rauschen; erstmals RennpassScorer-Tests.
+            <strong>R1.5</strong> Fachdoku korrigiert (CLAUDE.md, algorithm.html), LAP-Klassen mit Quellenangabe in der UI.</td><td><span class="status-pill status-planned">Nächster</span></td></tr>
+          <tr><td>2 – Zeitauflösung</td><td>
+            <strong>R2.1</strong> Analyse mit <code>vid_stride=1</code> (Stride nur fürs Ausgabevideo), <code>fps</code>/<code>stride</code> pro Video in der DB.
+            <strong>R2.2</strong> Sub-Frame-Interpolation der Foot-On-Events.
+            <strong>R2.3</strong> Aufnahme-Qualitätsampel: &lt;60fps → LAP-Subklasse „unsicher“, Rennpass-Versatz nur ab ≥120fps.
+            <strong>R2.4</strong> Konfidenz als echte Messunsicherheit (±LAP-Prozentpunkte).</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
+          <tr><td>3 – Betriebssicher</td><td>
+            <strong>R3.1</strong> Admin-/Owner-Guards, Secret ohne Default, Upload-Limit im Stream, Ports auf 127.0.0.1.
+            <strong>R3.2</strong> python-jose → PyJWT, <code>npm audit fix</code>, Versionen im Dockerfile pinnen (constraints aus dem laufenden Image).
+            <strong>R3.3</strong> Ein Worker mit Queue statt Thread pro Upload; DB als einzige Job-Quelle.
+            <strong>R3.4</strong> main.py in Router aufteilen, Alembic statt <code>ALTER TABLE</code>.</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
+          <tr><td>4 – FEIF 2026</td><td>
+            <strong>R4.1</strong> Fehlerklasse „Aus der Gangart gefallen“ (Dauer, Hinweis auf die Notenobergrenze 6,5/7,5).
+            <strong>R4.2</strong> LAP-Verlauf über das Tempo (passiger Trend bei höherem Tempo).
+            <strong>R4.3</strong> Langsamer Tölt: Standphase Hinterhand &gt; Vorhand als Qualitätsmerkmal (SJG 2026).
+            <strong>R4.4</strong> Disziplin-Kontext beim Upload (T1/T2/T4/F1 …).
+            <strong>R4.5</strong> Disclaimer „keine offizielle FEIF-Bewertung“ in allen Score-Karten.</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
+          <tr><td>5 – Bessere Keypoints</td><td>
+            <strong>R5.1</strong> Benchmark SuperAnimal-Quadruped gegen Horse-10-HRNet auf eigenen Reiter-Videos (Peak-Erkennungsrate pro Bein).
+            <strong>R5.2</strong> Point-Tracking (CoTracker3, CC BY-NC) für Huf-Trajektorien bei niedriger Konfidenz und Semi-Auto-Labeling.
+            <strong>R5.3</strong> Fine-Tuning mit ~100 semi-automatisch gelabelten Reiter-Frames.
+            <strong>R5.4</strong> AGPL-freier Detektor (YOLOX/RTMDet, Apache-2.0).</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
+          <tr><td>Später</td><td>Temporal-Classifier (TCN) als Ergänzung zur erklärbaren Heuristik; Video und IMU synchron aufnehmen, um Labels zu gewinnen; Kooperation mit Höfen bzw. Vereinen für Daten mit Einwilligung.</td><td><span class="status-pill status-planned">Backlog</span></td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>Leitprinzip:</strong> Lieber eine ehrliche, unsichere Zahl als eine präzise wirkende falsche. Jede Metrik zeigt künftig ihre Messunsicherheit und ihre Quelle.</p>
+    </section>
+
     <!-- ROADMAP -->
     <section id="roadmap" class="section-anchor">
       <h2>Release-Roadmap</h2>
@@ -945,7 +1003,7 @@
         <tbody>
           <tr><td><strong>Trabeinlage</strong></td><td>VL+HR oder VR+HL simultan (LAP → 50%)</td><td>Bewertungsabzug bis Disqualifikation</td></tr>
           <tr><td><strong>Pass-Einlage</strong></td><td>VL+HL oder VR+HR simultan (LAP → 0%)</td><td>Bewertungsabzug</td></tr>
-          <tr><td><strong>Schwebephase</strong></td><td>Alle 4 Hufe in der Luft (DF &lt; 50% alle 4)</td><td>Kein echter Tölt – schwerer Fehler</td></tr>
+          <tr><td><strong>Schwebephase</strong></td><td>Alle 4 Hufe gleichzeitig in der Luft (direkt aus Bodenkontakt-Zeitpunkten gemessen; die frühere Regel „alle DF &lt; 50%“ ist fachlich falsch – Korrektur Sprint 1)</td><td>Kein echter Tölt – schwerer Fehler</td></tr>
         </tbody>
       </table></div>
     </section>

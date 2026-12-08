@@ -88,9 +88,9 @@ Dark Mode als Standard. Farbpalette mit Referenz auf die isländische Nationalfl
 
 1. **Schritt** – 4-takt lateral
 2. **Trab** – 2-takt diagonal
-3. **Tölt** – 4-takt lateral, Hauptgangart, **keine Schwebephase**
+3. **Tölt** – 4-takt lateral, Hauptgangart, **keine volle Schwebephase** (bei hohem Tempo kurze Halbschwebe möglich – Zips 2001, Reynisson 2017)
 4. **Galopp** – 3-takt
-5. **Rennpass** – 2-takt lateral, bis 58 km/h, hat Schwebephase
+5. **Rennpass** – 2-takt lateral, hat Schwebephase; gemessen 9–12 m/s (≈33–44 km/h) über 100 m, Spitzenwerte ~50 km/h unbelegt
 
 Viergänger: Schritt/Trab/Tölt/Galopp | Fünfgänger: zusätzlich Rennpass
 
@@ -99,6 +99,13 @@ Viergänger: Schritt/Trab/Tölt/Galopp | Fünfgänger: zusätzlich Rennpass
 Notenskala 0,0–10,0 in 0,5-Schritten. WM: 5 Richter, FEIF-lizenziert Level 1–3.  
 **Disziplinen:** Tölt T1–T5, Fünfgang F1–F3, Track-Rennen V1/V2/P1/P2
 
+**FEIF-Regeländerungen 2025/2026 (Recherche 12/2026, SJG 2026 DE + FEIF-Änderungsübersicht):**
+- Startlimit pro Pferd/Tag (ab 01.04.2025): 5-jährig 1, 6-jährig 2, ab 7 Jahren 3 Starts
+- 2026: Pelham verboten, alle Nasenriemen ≥1,5 cm Abstand, Gebissschoner ≤9 cm; Sattellage zu weit hinten → Verwarnung; alternativer Hufschutz ≤ Gewicht Standard-Eisen
+- 2026: Kartensystem (G10.7, Anhang S18): gelbe Karte für grobe Einwirkung → Note max. 4,5; 2 graue Karten → Ritt ungültig; Blutregel G1.3.2(g) mit Kontrolle
+- Aus der Gangart fallen: 1–3 Punkte Abzug, max. 6,5 Vorlauf / 7,5 Finale; < eine lange Seite getöltet → 0
+- Video/KI beim Gangarten-Richten: weiterhin nicht geregelt → Töltonaut bleibt Trainings-/Ausbildungswerkzeug, keine offizielle Bewertung
+
 **Tölt-Bewertungskriterien:** Takt → Tempo-Breite → Schwung → Hals/Kopfhaltung → Losgelassenheit → Tritt → Raumgriff → Gesamteindruck
 
 ### Kritische Bewegungsmomente
@@ -106,9 +113,10 @@ Notenskala 0,0–10,0 in 0,5-Schritten. WM: 5 Richter, FEIF-lizenziert Level 1�
 **Tölt-Fußungssequenz:** Korrekt: **HL → VL → HR → VR → HL → ...**
 - Trabeinlage = VL+HR oder VR+HL simultan → Fehler/Disqualifikation
 - Pass-Einlage = VL+HL oder VR+HR simultan → Fehler
-- Keine Schwebephase beim Tölt
+- Keine volle Schwebephase beim Tölt (Halbschwebe bei schnellem Tölt möglich)
+- Langsamer Tölt (SJG 2026): Standphase Hinterhand länger als Vorderhand = Qualitätsmerkmal
 
-**Rennpass:** Lateral-Synchronizität VL+HL / VR+HR simultan; Versatz >15–20ms = sichtbarer Fehler; Schwebephase vorhanden = Qualitätsmerkmal
+**Rennpass:** Lateral-Synchronizität VL+HL / VR+HR simultan; Versatz-Schwelle 15–20 ms ist **unbelegt** (konfigurierbar halten, nur bei ≥120 fps messbar); Schwebephase vorhanden = Qualitätsmerkmal
 
 ### Keypoint-Prioritäten
 
@@ -170,8 +178,8 @@ v0.3  Fine-tuning auf nutzereigenen Islandpferd-Videos (+Sprunggelenk, +Kniegele
 ### Gangart-Erkennung – Biomechanische Grundlagen (algo.odt)
 
 **Algorithmus-Verbesserungen (Mai 2026):**
-- **LAP-Quelle zentralisiert:** `GaitDetector.get_landings()` berechnet Foot-On-Peaks für alle 4 Beine und stellt sie ToltScorer und RennpassScorer zur Verfügung. Keine inkonsistenten LAP-Werte mehr zwischen den Komponenten.
-- **Konfidenz-gewichtete Trajektorien:** Keypoint-Konfidenz < 0.3 (Reiter-Okklusion) aktiviert aggressiveren Displacement-Filter. Fängt MMPose-Halluzinationen bei verdecktem Vorderbein.
+- **LAP-Quelle zentralisiert (vorbereitet):** `GaitDetector.get_landings()` existiert, wird aber von den Score-Endpunkten noch NICHT genutzt (Review 12/2026 → Sprint 1, R1.1).
+- **Konfidenz-gewichtete Trajektorien:** Displacement-Filter mit konfidenzabhängiger Toleranz (sichere KP 1,5 × max_jump, unsichere 1 ×), Referenz = letzter gültiger Wert (Sprint 0, Dez 2026).
 - **Reiter-Okklusion im Anatomy-Prior:** Dreistufige Prüfung: (1) Position < Karpus → physikalisch unmöglich, (2) Karpus angehoben + Fesselgelenk am Boden → Halluzination, (3) niedrige Konfidenz + gebeugter Karpus → Tölt-Ausschlag vom Reiterbein verdeckt. Toleranz −55% der Bbox-Höhe.
 - **Galopp-Asymmetrie-Metrik:** Vorhand-DF ÷ Hinterhand-DF. Galopp bei Asymmetrie > 1.25 + df < 0.40.
 - **Facing-Erkennung 3-stufig:** Bbox-Seitenverhältnis → Pixel-Varianz → Bewegungsrichtung (d-Cx). 20%-Varianz-Differenz-Schwelle.
@@ -185,7 +193,7 @@ v0.3  Fine-tuning auf nutzereigenen Islandpferd-Videos (+Sprunggelenk, +Kniegele
 
 **FEIF-Abdeckung:** 3/8 Kriterien (Takt, Schwung, Tritt). Restliche 5 (Tempo-Breite, Hals/Kopf, Losgelassenheit, Raumgriff, Gesamteindruck) nicht automatisiert messbar.
 
-**Kernmetriken** (aus wissenschaftlicher Literatur, AJVR 2006 / JEB):
+**Kernmetriken** (aus wissenschaftlicher Literatur, AJVR 2006 / JEB; Faktencheck 12/2026: LAP Tölt/Schritt ≈25 % und Tölt-DF ≈41–43 % belegt (Sätter et al. 2023, PLoS One); DF-Bereiche Schritt/Trab/Galopp/Rennpass für Islandpferde **unbelegt**):
 
 | Gangart  | LAP        | Duty Factor | Schwebephase | Stützphasen          |
 |----------|-----------|-------------|--------------|----------------------|
@@ -200,10 +208,10 @@ v0.3  Fine-tuning auf nutzereigenen Islandpferd-Videos (+Sprunggelenk, +Kniegele
 - T_stride = Zeitdifferenz zwischen zwei aufeinanderfolgenden LH-Foot-On-Events
 
 **DF = Duty Factor**: Standphasenanteil pro Schrittzyklus
-- Schwebephase = alle 4 DF < 50% gleichzeitig
+- ~~Schwebephase = alle 4 DF < 50%~~ – **falsch** (bei gleichmäßigem Viertakt erst bei DF < 25 %). Schwebephase direkt messen: Zeitpunkte, an denen kein Huf Bodenkontakt hat.
 - Tölt OHNE Schwebephase, Pass MIT Schwebephase (trotz ähnlichem LAP!)
 
-**Tölt-Subklassifikation (FEIF):**
+**Tölt-Subklassifikation** (Quelle: Reynisson 2017, MSc LBHÍ, zitiert in Sätter et al. 2023 – Literaturwert, **keine FEIF-Norm**; erst ab ≥60 fps + Stride 1 + Sub-Frame-Interpolation auflösbar):
 - LAP < 22% → Passiger Tölt ("Piggy-pace") – Rollbewegung im Sattel
 - LAP 22–28% → Korrekter Tölt
 - LAP > 28% → Trabiger Tölt ("Trotty Tölt") – schwer visuell zu erkennen
