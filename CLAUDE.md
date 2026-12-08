@@ -178,7 +178,7 @@ v0.3  Fine-tuning auf nutzereigenen Islandpferd-Videos (+Sprunggelenk, +Kniegele
 ### Gangart-Erkennung – Biomechanische Grundlagen (algo.odt)
 
 **Algorithmus-Verbesserungen (Mai 2026):**
-- **LAP-Quelle zentralisiert (vorbereitet):** `GaitDetector.get_landings()` existiert, wird aber von den Score-Endpunkten noch NICHT genutzt (Review 12/2026 → Sprint 1, R1.1).
+- **Huf-Zeitreihe zentralisiert (Sprint 1, Dez 2026):** `app/timeseries.py` (`build_hoof_series`, `strides`) ist die gemeinsame Datenbasis für ToltScorer, RennpassScorer und Takt-Timeline: Zeit aus `timestamp_ms`, Lücken = NaN, adaptive Bodenlinie je Bein (rollendes p90/p10, Kontakt im unteren Viertel der Hubhöhe), Sub-Frame-Foot-On. Fehler pro Schrittzyklus über Phasenabstände. Der GaitDetector (Live-Gangart während der Verarbeitung) nutzt noch seine eigene Foot-On-Logik – Migration offen.
 - **Konfidenz-gewichtete Trajektorien:** Displacement-Filter mit konfidenzabhängiger Toleranz (sichere KP 1,5 × max_jump, unsichere 1 ×), Referenz = letzter gültiger Wert (Sprint 0, Dez 2026).
 - **Reiter-Okklusion im Anatomy-Prior:** Dreistufige Prüfung: (1) Position < Karpus → physikalisch unmöglich, (2) Karpus angehoben + Fesselgelenk am Boden → Halluzination, (3) niedrige Konfidenz + gebeugter Karpus → Tölt-Ausschlag vom Reiterbein verdeckt. Toleranz −55% der Bbox-Höhe.
 - **Galopp-Asymmetrie-Metrik:** Vorhand-DF ÷ Hinterhand-DF. Galopp bei Asymmetrie > 1.25 + df < 0.40.
@@ -186,10 +186,11 @@ v0.3  Fine-tuning auf nutzereigenen Islandpferd-Videos (+Sprunggelenk, +Kniegele
 
 **Score-Transparenz (seit Mai 2026):**
 - `score_breakdown`: dict mit Einzelposten (Basis, Takt-Bonus, Trabeinlagen-Abzug, etc.) – vollständig über API sichtbar
-- `confidence: float` (0–1): Basis 0.5, boost bei voller LAP/DF-Datenlage (+0.3), Frames >50 (+0.1), keine Fehler (+0.1)
+- `confidence: float` (0–1): Datenabdeckung × min(1, Zyklen/6) × (0.4 + 0.6 × Auflösungsfaktor min(1, 25 ms/Sample-Intervall))
+- `lap_uncertainty`, `subclassification_certain`: LAP-Klasse gilt nur als sicher, wenn LAP ± Unsicherheit keine Grenze schneidet (praktisch erst ab ≥60 fps)
 - `rider_hint: str | None`: Tölt DF-Korrektur (−0.03), Rennpass Suspension-Bonus (+0.05), passiger Tölt mit hohem DF-Hinweis
 - `RIDER_DF_CORRECTION = 0.03`: Abzug vom erkannten DF durch den Reiter-Effekt auf dem Pferderücken
-- `RIDER_SUSPENSION_BONUS = 0.05`: Bonus auf Schwebephase für Reiter-Effekt im Rennpass
+- ~~`RIDER_SUSPENSION_BONUS`~~ entfernt (Sprint 1) – Schwebephase wird direkt gemessen; Versatz nur bei Sample-Intervall ≤ `VERSATZ_THRESHOLD_MS` (20 ms) bewertet
 
 **FEIF-Abdeckung:** 3/8 Kriterien (Takt, Schwung, Tritt). Restliche 5 (Tempo-Breite, Hals/Kopf, Losgelassenheit, Raumgriff, Gesamteindruck) nicht automatisiert messbar.
 

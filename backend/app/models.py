@@ -67,6 +67,9 @@ class VideoListItem(BaseModel):
 class TaktTrackPoint(BaseModel):
     frame: int
     y_norm: float
+    contact: Optional[bool] = None
+    """Bodenkontakt laut Huf-Zeitreihe (adaptive Bodenlinie); None = unbekannt."""
+    t_ms: Optional[float] = None
 
 
 class TaktTimelineResponse(BaseModel):
@@ -75,6 +78,7 @@ class TaktTimelineResponse(BaseModel):
     total_frames: int
     tracks: Dict[str, List[TaktTrackPoint]]
     non_side_view_frames: List[int] = []
+    sample_interval_ms: Optional[float] = None
 
 
 class ToltErrorModel(BaseModel):
@@ -101,6 +105,15 @@ class ToltScoreResponse(BaseModel):
     """Gesamtkonfidenz der Analyse (0-1)."""
     rider_hint: Optional[str] = None
     """Hinweis auf möglichen Reiter-Einfluss auf die Analyse."""
+    lap_uncertainty: Optional[float] = None
+    """± LAP-Unsicherheit (Anteil) aus Zeitauflösung / Schrittdauer."""
+    subclassification_certain: Optional[bool] = None
+    stride_count: int = 0
+    sample_interval_ms: Optional[float] = None
+    analysed_scope: Optional[str] = None
+    """'toelt_segments' = nur erkannte Tölt-Abschnitte, 'whole_video' = ganzes Video."""
+    suspension_ratio: Optional[float] = None
+    lap_reference: Optional[str] = None
 
 
 class RennpassErrorModel(BaseModel):
@@ -125,6 +138,12 @@ class RennpassScoreResponse(BaseModel):
     """Gesamtkonfidenz der Analyse (0-1)."""
     rider_hint: Optional[str] = None
     """Hinweis auf möglichen Reiter-Einfluss."""
+    offset_measurable: Optional[bool] = None
+    """False = Zeitauflösung gröber als Versatz-Schwelle → lateraler Versatz nicht messbar."""
+    lateral_offset_ms_median: Optional[float] = None
+    suspension_ratio: Optional[float] = None
+    sample_interval_ms: Optional[float] = None
+    analysed_scope: Optional[str] = None
 
 
 class RegisterRequest(BaseModel):

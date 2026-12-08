@@ -126,6 +126,26 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
         )}
       </div>
 
+      {data.suspension_ratio != null && (
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-geysirweiss/60">{t('rennpass.suspensionRatio')}</span>
+          <span className="text-geysirweiss/80 tabular-nums">{Math.round(data.suspension_ratio * 100)}%</span>
+        </div>
+      )}
+
+      {data.offset_measurable === false ? (
+        <p role="note" className="text-gletscherblau text-xs bg-gletscherblau/10 border border-gletscherblau/25 rounded-lg px-3 py-1.5">
+          ℹ {data.sample_interval_ms != null
+            ? t('rennpass.offsetNotMeasurable', { ms: Math.round(data.sample_interval_ms) })
+            : t('rennpass.offsetNotMeasurableNoMs')}
+        </p>
+      ) : data.lateral_offset_ms_median != null && (
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-geysirweiss/60">{t('rennpass.lateralOffsetMedian')}</span>
+          <span className="text-geysirweiss/80 tabular-nums">{Math.round(data.lateral_offset_ms_median)} ms</span>
+        </div>
+      )}
+
       {speedMs != null && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-sm">

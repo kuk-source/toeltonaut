@@ -95,6 +95,17 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Sprint 1 – Ehrliche Zahlen (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Kritischer Fix Tölt-/Rennpass-Score:</strong> Lücken bei <code>vid_stride=2</code> wurden als „Huf in der Luft“ gewertet (Phantom-Landungen, Rennpass-Schwebephase immer erkannt), alle ms-Werte waren um Faktor 2 zu groß. Neue gemeinsame Huf-Zeitreihe <code>app/timeseries.py</code> mit echten Zeitstempeln, NaN-Lücken, adaptiver Bodenlinie und Sub-Frame-Foot-On.</li>
+          <li><strong>Fehler pro Schrittzyklus:</strong> Trab-/Pass-Einlagen und Taktfehler werden je Zyklus erkannt und gezählt (vorher max. 1 Fehler pro Typ im ganzen Video), Abzüge gedeckelt.</li>
+          <li><strong>Schwebephase direkt gemessen</strong> (kein Huf am Boden) statt fachlich falscher DF-&lt;50 %-Regel; <code>RIDER_SUSPENSION_BONUS</code> entfernt.</li>
+          <li><strong>Messunsicherheit sichtbar:</strong> <code>lap_uncertainty</code>, <code>subclassification_certain</code>, <code>offset_measurable</code>, Quellenangabe der LAP-Klassen; UI zeigt „unsicher“-Badge und Auflösungshinweise.</li>
+          <li><strong>Tölt-Score nur über Tölt-Abschnitte</strong> (<code>analysed_scope</code>) – Trab-/Schritt-Passagen erzeugen keine Tölt-Fehler mehr.</li>
+          <li><strong>Takt-Timeline:</strong> <code>fps</code> = Video-Framerate (Seek ins Video war um Faktor 2 versetzt); Bodenkontakt (<code>contact</code>) kommt aus dem Backend.</li>
+          <li><strong>Tests:</strong> Golden-Tests mit synthetischen Trajektorien je Gangart (Stride, Rauschen, Lücken), erstmals RennpassScorer-Tests – 51/51 grün.</li>
+        </ul>
+
         <h4 class="text-green">Sprint 0 – Wiederbelebung (Dezember 2026)</h4>
         <ul>
           <li><strong>Testsuite wieder grün:</strong> <code>MODELS_DIR</code> in <code>conftest.py</code>, veraltete Fesselgelenk-Indizes in <code>test_gait_detector.py</code> korrigiert (36/36 Tests).</li>

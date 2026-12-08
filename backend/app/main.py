@@ -9,11 +9,13 @@ import threading
 import time
 import uuid
 import zipfile
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
 import aiofiles
+import numpy as np
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, Form, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -34,6 +36,7 @@ from .models import (
     TrainingJobItem, TrainingStatusResponse, UploadResponse, UserMe, VideoListItem, VideoMetadataUpdate,
 )
 from .rennpass_scorer import RennpassScorer
+from .timeseries import build_hoof_series
 from .tolt_scorer import ToltScorer
 from .video_processor import get_processor
 
@@ -563,6 +566,69 @@ _HOOF_MAP = {
 }
 
 
+@dataclass
+class _HoofData:
+    """Huf-Trajektorien eines Jobs aus der DB – gemeinsame Basis für Timeline und Scorer."""
+    frames: list
+    tracks: dict[str, list]
+    frame_times: dict[int, Optional[float]]
+    fps: float
+    """Video-Framerate bezogen auf frame_nr (Original-Frames, nicht Samples)."""
+    non_side_view: set[int]
+
+
+async def _load_hoof_data(job_id: str, db: AsyncSession) -> _HoofData:
+    frames_result = await db.execute(
+        select(Frame).where(Frame.video_id == job_id).order_by(Frame.frame_nr)
+    )
+    frames = list(frames_result.scalars().all())
+    if not frames:
+        raise HTTPException(404, "Keine Frame-Daten in der Datenbank.")
+
+    kp_result = await db.execute(
+        select(Keypoint).where(Keypoint.frame_id.in_([f.id for f in frames]))
+    )
+    kp_by_frame: dict[int, list] = {}
+    for kp in kp_result.scalars().all():
+        kp_by_frame.setdefault(kp.frame_id, []).extend(
+            kp.data if isinstance(kp.data, list) else []
+        )
+
+    tracks: dict[str, list] = {"VL": [], "VR": [], "HL": [], "HR": []}
+    for f in frames:
+        for entry in kp_by_frame.get(f.id, []):
+            leg = _HOOF_MAP.get(entry.get("name", ""))
+            if leg is not None:
+                tracks[leg].append(TaktTrackPoint(frame=f.frame_nr, y_norm=entry["y"]))
+
+    # fps aus Frame-Nummern-Spanne / Zeitspanne – NICHT aus der Sample-Anzahl,
+    # sonst ist bei vid_stride > 1 jede ms-Angabe um den Stride-Faktor falsch.
+    fps = 25.0
+    timed = [f for f in frames if f.timestamp_ms is not None]
+    if len(timed) >= 2:
+        span_ms = timed[-1].timestamp_ms - timed[0].timestamp_ms
+        span_frames = timed[-1].frame_nr - timed[0].frame_nr
+        if span_ms > 0 and span_frames > 0:
+            fps = span_frames * 1000.0 / span_ms
+
+    return _HoofData(
+        frames=frames,
+        tracks=tracks,
+        frame_times={f.frame_nr: f.timestamp_ms for f in frames},
+        fps=fps,
+        non_side_view={f.frame_nr for f in frames if f.is_side_view is False},
+    )
+
+
+def _gait_scope(data: _HoofData, gait: str) -> tuple[set[int], str]:
+    """Frames außerhalb der Gangart ausschließen – falls die Gangart erkannt wurde."""
+    in_gait = {f.frame_nr for f in data.frames if f.gait == gait}
+    if not in_gait:
+        return set(data.non_side_view), "whole_video"
+    others = {f.frame_nr for f in data.frames if f.frame_nr not in in_gait}
+    return others | data.non_side_view, "toelt_segments" if gait == "Tölt" else "gait_segments"
+
+
 @app.get("/api/takt-timeline/{job_id}", response_model=TaktTimelineResponse)
 async def get_takt_timeline(
     job_id: str,
@@ -576,52 +642,30 @@ async def get_takt_timeline(
     if job.status not in ("done", "processing"):
         raise HTTPException(409, "Keypoints noch nicht verfügbar.")
 
-    frames_result = await db.execute(
-        select(Frame).where(Frame.video_id == job_id).order_by(Frame.frame_nr)
-    )
-    frames = frames_result.scalars().all()
-
-    if not frames:
-        raise HTTPException(404, "Keine Frame-Daten in der Datenbank.")
-
-    frame_ids = [f.id for f in frames]
-    kp_result = await db.execute(
-        select(Keypoint).where(Keypoint.frame_id.in_(frame_ids))
-    )
-    kp_rows = kp_result.scalars().all()
-
-    kp_by_frame: dict[int, list] = {}
-    for kp in kp_rows:
-        kp_by_frame.setdefault(kp.frame_id, []).extend(
-            kp.data if isinstance(kp.data, list) else []
-        )
-
-    tracks: dict[str, list] = {"VL": [], "VR": [], "HL": [], "HR": []}
-
-    for f in frames:
-        kp_list = kp_by_frame.get(f.id, [])
-        for entry in kp_list:
-            leg = _HOOF_MAP.get(entry.get("name", ""))
-            if leg is None:
-                continue
-            tracks[leg].append(TaktTrackPoint(frame=f.frame_nr, y_norm=entry["y"]))
-
-    total_frames = max((f.frame_nr for f in frames), default=0) + 1
-
-    if len(frames) >= 2:
-        span_ms = (frames[-1].timestamp_ms or 0) - (frames[0].timestamp_ms or 0)
-        fps = (len(frames) - 1) * 1000.0 / span_ms if span_ms > 0 else 25.0
-    else:
-        fps = 25.0
-
-    non_sv = [f.frame_nr for f in frames if f.is_side_view is False]
+    data = await _load_hoof_data(job_id, db)
+    series = build_hoof_series(data.tracks, frame_times=data.frame_times, fps=data.fps,
+                               exclude_frames=data.non_side_view)
+    idx = {int(f): i for i, f in enumerate(series.frame_nr)}
+    tracks: dict[str, list] = {}
+    for leg, pts in data.tracks.items():
+        out = []
+        for p in pts:
+            i = idx.get(p.frame)
+            c = series.contact[leg][i] if i is not None else np.nan
+            out.append(TaktTrackPoint(
+                frame=p.frame, y_norm=p.y_norm,
+                contact=None if np.isnan(c) else bool(c),
+                t_ms=float(series.t_ms[i]) if i is not None else None,
+            ))
+        tracks[leg] = out
 
     return TaktTimelineResponse(
         job_id=job_id,
-        fps=round(fps, 2),
-        total_frames=total_frames,
+        fps=round(data.fps, 2),
+        total_frames=max(f.frame_nr for f in data.frames) + 1,
         tracks=tracks,
-        non_side_view_frames=non_sv,
+        non_side_view_frames=sorted(data.non_side_view),
+        sample_interval_ms=series.sample_interval_ms,
     )
 
 
@@ -689,35 +733,10 @@ async def get_toelt_score(
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
 
-    frames_result = await db.execute(
-        select(Frame).where(Frame.video_id == job_id).order_by(Frame.frame_nr)
-    )
-    frames = frames_result.scalars().all()
-
-    if not frames:
-        raise HTTPException(404, "Keine Frame-Daten in der Datenbank.")
-
-    frame_ids = [f.id for f in frames]
-    kp_result = await db.execute(
-        select(Keypoint).where(Keypoint.frame_id.in_(frame_ids))
-    )
-    kp_by_frame: dict[int, list] = {}
-    for kp in kp_result.scalars().all():
-        kp_by_frame.setdefault(kp.frame_id, []).extend(
-            kp.data if isinstance(kp.data, list) else []
-        )
-
-    tracks: dict[str, list] = {"VL": [], "VR": [], "HL": [], "HR": []}
-    for f in frames:
-        for entry in kp_by_frame.get(f.id, []):
-            leg = _HOOF_MAP.get(entry.get("name", ""))
-            if leg:
-                tracks[leg].append(TaktTrackPoint(frame=f.frame_nr, y_norm=entry["y"]))
-
-    span_ms = (frames[-1].timestamp_ms or 0) - (frames[0].timestamp_ms or 0) if len(frames) >= 2 else 0
-    fps = (len(frames) - 1) * 1000.0 / span_ms if span_ms > 0 else 25.0
-
-    result = ToltScorer().score(tracks, fps=fps)
+    data = await _load_hoof_data(job_id, db)
+    exclude, scope = _gait_scope(data, "Tölt")
+    result = ToltScorer().score(data.tracks, fps=data.fps, frame_times=data.frame_times,
+                                exclude_frames=exclude)
     return ToltScoreResponse(
         job_id=job_id,
         score=result.score,
@@ -740,6 +759,13 @@ async def get_toelt_score(
         score_breakdown=result.score_breakdown,
         confidence=result.confidence,
         rider_hint=result.rider_hint,
+        lap_uncertainty=result.lap_uncertainty,
+        subclassification_certain=result.subclassification_certain,
+        stride_count=result.stride_count,
+        sample_interval_ms=result.sample_interval_ms,
+        analysed_scope=scope,
+        suspension_ratio=result.suspension_ratio,
+        lap_reference=result.lap_reference,
     )
 
 
@@ -754,35 +780,10 @@ async def get_rennpass_score(
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
 
-    frames_result = await db.execute(
-        select(Frame).where(Frame.video_id == job_id).order_by(Frame.frame_nr)
-    )
-    frames = frames_result.scalars().all()
-
-    if not frames:
-        raise HTTPException(404, "Keine Frame-Daten in der Datenbank.")
-
-    frame_ids = [f.id for f in frames]
-    kp_result = await db.execute(
-        select(Keypoint).where(Keypoint.frame_id.in_(frame_ids))
-    )
-    kp_by_frame: dict[int, list] = {}
-    for kp in kp_result.scalars().all():
-        kp_by_frame.setdefault(kp.frame_id, []).extend(
-            kp.data if isinstance(kp.data, list) else []
-        )
-
-    tracks: dict[str, list] = {"VL": [], "VR": [], "HL": [], "HR": []}
-    for f in frames:
-        for entry in kp_by_frame.get(f.id, []):
-            leg = _HOOF_MAP.get(entry.get("name", ""))
-            if leg:
-                tracks[leg].append(TaktTrackPoint(frame=f.frame_nr, y_norm=entry["y"]))
-
-    span_ms = (frames[-1].timestamp_ms or 0) - (frames[0].timestamp_ms or 0) if len(frames) >= 2 else 0
-    fps = (len(frames) - 1) * 1000.0 / span_ms if span_ms > 0 else 25.0
-
-    result = RennpassScorer().score(tracks, fps=fps)
+    data = await _load_hoof_data(job_id, db)
+    exclude, scope = _gait_scope(data, "Rennpass")
+    result = RennpassScorer().score(data.tracks, fps=data.fps, frame_times=data.frame_times,
+                                    exclude_frames=exclude)
     return RennpassScoreResponse(
         job_id=job_id,
         score=result.score,
@@ -803,6 +804,11 @@ async def get_rennpass_score(
         score_breakdown=result.score_breakdown,
         confidence=result.confidence,
         rider_hint=result.rider_hint,
+        offset_measurable=result.offset_measurable,
+        lateral_offset_ms_median=result.lateral_offset_ms_median,
+        suspension_ratio=result.suspension_ratio,
+        sample_interval_ms=result.sample_interval_ms,
+        analysed_scope=scope,
     )
 
 

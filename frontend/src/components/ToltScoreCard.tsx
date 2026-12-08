@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getToltScore } from '../api/client'
 import type { ToltError, ToltScoreData } from '../types'
@@ -51,6 +51,7 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [collapsed, setCollapsed] = useState(true)
+  const subtypeHintId = useId()
 
   useEffect(() => {
     let cancelled = false
@@ -92,6 +93,8 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
   const noData = data.feif_grade === '–'
   const scoreColor = gradeColor(data.feif_grade, data.score)
   const regularityPct = Math.round(data.takt_regularity * 100)
+  // LAP±Unsicherheit überschreitet Klassengrenze → neutrale Darstellung statt grün/rot
+  const subUncertain = data.subclassification_certain === false
 
   return (
     <div className="bg-lava rounded-2xl p-6 space-y-5">
@@ -133,12 +136,15 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
       </div>
 
       {(data.lap != null || data.df != null || data.subclassification) && (
+        <div className="space-y-2">
         <div className="grid grid-cols-3 gap-3">
           {data.lap != null && (
             <div className="bg-vulkan/60 rounded-xl px-3 py-2.5 text-center">
               <div className="text-geysirweiss/40 text-xs mb-0.5">LAP</div>
               <div className="text-gletscherblau font-semibold tabular-nums text-sm">
-                {(data.lap * 100).toFixed(1)}%
+                {data.lap_uncertainty != null
+                  ? `${Math.round(data.lap * 100)} % ± ${Math.round(data.lap_uncertainty * 100)}`
+                  : `${(data.lap * 100).toFixed(1)}%`}
               </div>
               <div className="text-geysirweiss/25 text-xs">Lateral Adv.</div>
             </div>
@@ -153,14 +159,22 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
             </div>
           )}
           {data.subclassification && (
-            <div className={`rounded-xl px-3 py-2.5 text-center ${
-              data.subclassification === 'correct'
-                ? 'bg-nordlicht/10'
-                : 'bg-flaggenrot/10'
-            }`}>
+            <div
+              className={`rounded-xl px-3 py-2.5 text-center ${
+                subUncertain
+                  ? 'bg-gletscherblau/10'
+                  : data.subclassification === 'correct'
+                  ? 'bg-nordlicht/10'
+                  : 'bg-flaggenrot/10'
+              }`}
+              title={subUncertain ? t('tolt.subtypeUncertainHint') : undefined}
+              aria-describedby={subUncertain ? subtypeHintId : undefined}
+            >
               <div className="text-geysirweiss/40 text-xs mb-0.5">{t('tolt.subtype')}</div>
               <div className={`font-semibold text-sm ${
-                data.subclassification === 'correct'
+                subUncertain
+                  ? 'text-gletscherblau'
+                  : data.subclassification === 'correct'
                   ? 'text-nordlicht'
                   : 'text-flaggenrot'
               }`}>
@@ -171,9 +185,43 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
                   : data.subclassification === 'trabig'
                   ? t('tolt.subtypeTrabig')
                   : data.subclassification}
+                {subUncertain && (
+                  <span className="font-normal text-xs ml-1">({t('tolt.subtypeUncertain')})</span>
+                )}
               </div>
               <div className="text-geysirweiss/25 text-xs">Subtyp</div>
             </div>
+          )}
+        </div>
+        {subUncertain && (
+          <p id={subtypeHintId} className="text-gletscherblau text-xs bg-gletscherblau/10 border border-gletscherblau/25 rounded-lg px-3 py-1.5">
+            ℹ {t('tolt.subtypeUncertainHint')}
+          </p>
+        )}
+        {data.subclassification && data.lap_reference && (
+          <p className="text-geysirweiss/40 text-xs">
+            {t('tolt.lapReference', { ref: data.lap_reference })}
+          </p>
+        )}
+        </div>
+      )}
+
+      {(data.analysed_scope || data.stride_count != null || data.sample_interval_ms != null) && (
+        <div className="space-y-1 text-xs">
+          {data.analysed_scope && (
+            <p className="text-geysirweiss/60">
+              {data.analysed_scope === 'toelt_segments'
+                ? t('tolt.scopeToeltSegments')
+                : t('tolt.scopeWholeVideo')}
+            </p>
+          )}
+          {(data.stride_count != null || data.sample_interval_ms != null) && (
+            <p className="text-geysirweiss/50 tabular-nums">
+              {[
+                data.stride_count != null ? t('tolt.strideCount', { count: data.stride_count }) : null,
+                data.sample_interval_ms != null ? t('tolt.resolutionMs', { ms: Math.round(data.sample_interval_ms) }) : null,
+              ].filter(Boolean).join(' · ')}
+            </p>
           )}
         </div>
       )}

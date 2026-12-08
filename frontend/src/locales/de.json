@@ -97,7 +97,15 @@
     "loadError": "Analyse konnte nicht geladen werden",
     "collapse": "Einklappen",
     "expand": "Aufklappen",
-    "disclaimer": "Experimentelle Analyse – kein offizieller FEIF-Befund."
+    "disclaimer": "Experimentelle Analyse – kein offizieller FEIF-Befund.",
+    "subtypeUncertain": "unsicher",
+    "subtypeUncertainHint": "Zeitauflösung zu gering für sichere Einordnung – Video mit ≥60 fps aufnehmen",
+    "lapReference": "Quelle: {{ref}}",
+    "scopeToeltSegments": "Nur Tölt-Abschnitte bewertet",
+    "scopeWholeVideo": "Ganzes Video bewertet (keine Tölt-Abschnitte erkannt)",
+    "strideCount_one": "{{count}} Schrittzyklus",
+    "strideCount_other": "{{count}} Schrittzyklen",
+    "resolutionMs": "{{ms}} ms Auflösung"
   },
   "rennpass": {
     "title": "Rennpass-Analyse",
@@ -111,7 +119,11 @@
     "speed": "Geschwindigkeit",
     "speedTooSlow": "⚠ Zu langsam für Rennpass",
     "notAvailable404": "Rennpass-Analyse nicht verfügbar (Video muss neu verarbeitet werden)",
-    "loadError": "Analyse konnte nicht geladen werden"
+    "loadError": "Analyse konnte nicht geladen werden",
+    "offsetNotMeasurable": "Lateraler Versatz bei {{ms}} ms Auflösung nicht messbar – für Rennpass ≥120 fps empfohlen",
+    "offsetNotMeasurableNoMs": "Lateraler Versatz bei dieser Zeitauflösung nicht messbar – für Rennpass ≥120 fps empfohlen",
+    "lateralOffsetMedian": "Lateraler Versatz (Median)",
+    "suspensionRatio": "Schwebephasen-Anteil"
   },
   "timeline": {
     "title": "Takt-Timeline",

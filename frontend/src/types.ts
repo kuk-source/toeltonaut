@@ -22,6 +22,10 @@ export interface UploadResponse {
 export interface TaktFrame {
   frame: number
   y_norm: number
+  /** Huf am Boden laut Backend-Analyse (adaptive Bodenlinie); null/fehlend → y_norm-Fallback */
+  contact?: boolean | null
+  /** Zeitstempel des Samples in ms */
+  t_ms?: number | null
 }
 
 export interface TaktTimeline {
@@ -35,6 +39,8 @@ export interface TaktTimeline {
     HR: TaktFrame[]
   }
   non_side_view_frames?: number[]
+  /** Zeitlicher Abstand der analysierten Samples in ms */
+  sample_interval_ms?: number | null
 }
 
 
@@ -78,6 +84,20 @@ export interface ToltScoreData {
   df?: number | null
   /** Tölt-Subklassifikation: 'correct' | 'passig' | 'trabig' | null */
   subclassification?: string | null
+  /** LAP-Unsicherheit als Anteil (0.13 = ±13 Prozentpunkte) */
+  lap_uncertainty?: number | null
+  /** false = LAP±Unsicherheit überschreitet eine Klassengrenze (22 %/28 %) */
+  subclassification_certain?: boolean | null
+  /** Anzahl ausgewerteter Schrittzyklen */
+  stride_count?: number
+  /** Zeitlicher Abstand der analysierten Samples in ms */
+  sample_interval_ms?: number | null
+  /** Bewerteter Bereich: nur Tölt-Abschnitte oder ganzes Video */
+  analysed_scope?: 'toelt_segments' | 'whole_video' | null
+  /** Zeitanteil ohne Bodenkontakt aller 4 Hufe (0–1) */
+  suspension_ratio?: number | null
+  /** Quellenangabe der LAP-Klassengrenzen */
+  lap_reference?: string | null
 }
 
 export interface RennpassError {
@@ -96,6 +116,14 @@ export interface RennpassScoreData {
   suspension_detected: boolean
   stride_count: number
   disclaimer: string
+  /** false = Zeitauflösung gröber als Versatz-Schwelle → lateraler Versatz nicht messbar */
+  offset_measurable?: boolean | null
+  /** Median des lateralen Versatzes in ms */
+  lateral_offset_ms_median?: number | null
+  /** Zeitanteil ohne Bodenkontakt aller 4 Hufe (0–1) */
+  suspension_ratio?: number | null
+  /** Zeitlicher Abstand der analysierten Samples in ms */
+  sample_interval_ms?: number | null
 }
 
 export interface AuthTokens {

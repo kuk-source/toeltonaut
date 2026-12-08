@@ -22,6 +22,12 @@ const TRACK_COLORS: Record<TrackKey, string> = {
 
 const CONTACT_THRESHOLD = 0.75
 
+// Bodenkontakt: Backend-Analyse (adaptive Bodenlinie) bevorzugen, sonst y_norm-Schwelle
+function isGroundContact(f: TaktFrame): boolean {
+  if (f.contact != null) return f.contact
+  return f.y_norm > CONTACT_THRESHOLD
+}
+
 function toRanges(frames: number[]): [number, number][] {
   if (frames.length === 0) return []
   const sorted = [...frames].sort((a, b) => a - b)
@@ -98,7 +104,7 @@ function drawTrack(
 
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i]
-    const isContact = f.y_norm > CONTACT_THRESHOLD
+    const isContact = isGroundContact(f)
     const fx = x + f.frame * scaleX
 
     if (isContact && !inContact) {
@@ -142,7 +148,7 @@ function drawTrack(
 
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i]
-    const isContact = f.y_norm > CONTACT_THRESHOLD
+    const isContact = isGroundContact(f)
     const fx = x + f.frame * scaleX
     const fy = y + PADDING_TOP + f.y_norm * scaleY
 
@@ -154,7 +160,7 @@ function drawTrack(
       ctx.beginPath()
       ctx.moveTo(segStart.x, segStart.y)
       // re-draw the contact segment
-      for (let j = i - 1; j >= 0 && frames[j].y_norm > CONTACT_THRESHOLD; j--) {
+      for (let j = i - 1; j >= 0 && isGroundContact(frames[j]); j--) {
         // walk back to find start – already captured via segStart, just draw forward
       }
       ctx.lineTo(fx, fy)

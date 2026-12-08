@@ -241,15 +241,18 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       </table></div>
       <pre><code>{
   "job_id": "uuid",
-  "fps": 25.0,
+  "fps": 30.0,
   "total_frames": 1500,
+  "sample_interval_ms": 66.7,
   "tracks": {
-    "VL": [{"frame": 0, "y_norm": 0.91}, ...],
+    "VL": [{"frame": 0, "y_norm": 0.91, "contact": true, "t_ms": 0.0}, ...],
     "VR": [...],
     "HL": [...],
     "HR": [...]
-  }
+  },
+  "non_side_view_frames": [120, 122]
 }</code></pre>
+      <p><code>fps</code> ist die Video-Framerate bezogen auf <code>frame</code> (Original-Frame-Nummern), also <code>ms = frame / fps × 1000</code>. Bis Sprint 1 wurde fälschlich die Sample-Rate (bei <code>vid_stride=2</code> halb so groß) geliefert. <code>contact</code> stammt aus der gemeinsamen Huf-Zeitreihe (<code>app/timeseries.py</code>, adaptive Bodenlinie je Bein); <code>null</code> = unbekannt.</p>
 
       <h3>Tölt-Score</h3>
       <div class="table-wrap"><table>
@@ -277,12 +280,26 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
     "taktfehler_abzug": -0.6
   },
   "confidence": 0.8,
-  "rider_hint": "Bei 'passig'em Tölt (LAP<22%) mit hohem DF kann der Reiter die laterale Tendenz verstärken."
+  "rider_hint": "Bei 'passig'em Tölt (LAP<22%) mit hohem DF kann der Reiter die laterale Tendenz verstärken.",
+  "lap_uncertainty": 0.033,
+  "subclassification_certain": true,
+  "stride_count": 12,
+  "sample_interval_ms": 16.7,
+  "analysed_scope": "toelt_segments",
+  "suspension_ratio": 0.0,
+  "lap_reference": "Reynisson 2017 (MSc, LBHÍ), zit. in Sätter et al. 2023 – Literaturwert, keine FEIF-Norm"
 }</code></pre>
+      <p><strong>Seit Sprint 1 „Ehrliche Zahlen“:</strong></p>
+      <ul>
+        <li>Bewertet werden nur Frames mit erkannter Gangart „Tölt“ (<code>analysed_scope = "toelt_segments"</code>); ohne Tölt-Frames das ganze Video (<code>"whole_video"</code>). Frames ohne Seitenansicht sind immer ausgeschlossen.</li>
+        <li>Fehler (<code>trabeinlage</code>, <code>pass_einlage</code>, <code>unregelmaessiger_takt</code>) werden pro Schrittzyklus HL→HL erkannt; <code>frame_range</code> = Zyklus. Gleichzeitig = Phasenabstand &lt; max(10 %, Zeitauflösung/Schrittdauer).</li>
+        <li>Abzüge je betroffenem Zyklus, gedeckelt: Trabeinlagen 1,5 (max. 5), Pass-Einlagen 0,8 (max. 3), Taktfehler 0,3 (max. 2).</li>
+        <li><code>lap_uncertainty</code> = max(½ Sample-Intervall / Schrittdauer, 95 %-Fehler des Medians). <code>subclassification_certain = false</code>, wenn LAP ± Unsicherheit eine Klassengrenze (22 % / 28 %) schneidet.</li>
+        <li><code>confidence</code> = Datenabdeckung × min(1, Zyklen/6) × (0,4 + 0,6 × Auflösungsfaktor); Auflösungsfaktor = min(1, 25 ms / Sample-Intervall).</li>
+      </ul>
       <p><strong>Neue Felder (seit Sprint Analyse):</strong></p>
       <ul>
-        <li><code>score_breakdown</code> – Transparenter Breakdown: Basis (7.0) + Takt-Bonus (0–2.0) − Trabeinlagen (je 1.5) − Pass-Einlagen (je 0.8) − Taktfehler (je 0.3).</li>
-        <li><code>confidence</code> – Gesamtkonfidenz der Analyse (0–1). Basis 0.5, boost bei voller LAP/DF-Datenlage (+0.3), Frames >50 (+0.1), keine Fehler (+0.1).</li>
+        <li><code>score_breakdown</code> – Transparenter Breakdown: Basis (7.0) + Takt-Bonus (0–2.0) − Abzüge (siehe oben).</li>
         <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss auf die Analyse (z. B. DF-Korrektur um −0.03 für den Reiter-Effekt).</li>
       </ul>
 
@@ -308,13 +325,19 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
     "sequenz_abzug": 0.0
   },
   "confidence": 0.9,
-  "rider_hint": "Keine Schwebephase erkannt – kann am Reitergewicht liegen."
+  "rider_hint": "Keine Schwebephase erkannt – kann am Reitergewicht liegen.",
+  "offset_measurable": true,
+  "lateral_offset_ms_median": 8.5,
+  "suspension_ratio": 0.21,
+  "sample_interval_ms": 8.3,
+  "analysed_scope": "gait_segments"
 }</code></pre>
+      <p><strong>Seit Sprint 1:</strong> Schwebephase direkt gemessen (<code>suspension_ratio</code> = Zeitanteil ohne Bodenkontakt aller 4 Hufe). Lateraler Versatz wird nur bewertet, wenn <code>sample_interval_ms ≤ 20</code> (<code>offset_measurable</code>); die 20-ms-Schwelle ist nicht literaturbelegt und in <code>rennpass_scorer.VERSATZ_THRESHOLD_MS</code> konfigurierbar. <code>stride_count</code> = ausgewertete Schrittzyklen (früher: Anzahl Foot-On-Events).</p>
       <p><strong>Neue Felder (seit Sprint Analyse):</strong></p>
       <ul>
         <li><code>score_breakdown</code> – Transparenter Breakdown: Basis (7.0) + Lateral-Sync-Bonus (0–2.5) + Suspension-Bonus (0.5) − Versatz (je 0.8) − Sequenzfehler (je 1.5).</li>
         <li><code>confidence</code> – Gesamtkonfidenz der Analyse (0–1).</li>
-        <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss (z. B. Suspension-Bonus +0.05 für Reiter-Effekt).</li>
+        <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss oder unzureichende Zeitauflösung.</li>
       </ul>
 
     </section>

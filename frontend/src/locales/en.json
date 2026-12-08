@@ -97,7 +97,15 @@
     "loadError": "Analysis could not be loaded",
     "collapse": "Collapse",
     "expand": "Expand",
-    "disclaimer": "Experimental analysis – not an official FEIF assessment."
+    "disclaimer": "Experimental analysis – not an official FEIF assessment.",
+    "subtypeUncertain": "uncertain",
+    "subtypeUncertainHint": "Time resolution too low for a reliable classification – record video at ≥60 fps",
+    "lapReference": "Source: {{ref}}",
+    "scopeToeltSegments": "Only tölt sections assessed",
+    "scopeWholeVideo": "Whole video assessed (no tölt sections detected)",
+    "strideCount_one": "{{count}} stride cycle",
+    "strideCount_other": "{{count}} stride cycles",
+    "resolutionMs": "{{ms}} ms resolution"
   },
   "rennpass": {
     "title": "Flying Pace Analysis",
@@ -111,7 +119,11 @@
     "speed": "Speed",
     "speedTooSlow": "⚠ Too slow for flying pace",
     "notAvailable404": "Flying Pace analysis not available (video must be reprocessed)",
-    "loadError": "Analysis could not be loaded"
+    "loadError": "Analysis could not be loaded",
+    "offsetNotMeasurable": "Lateral offset not measurable at {{ms}} ms resolution – ≥120 fps recommended for flying pace",
+    "offsetNotMeasurableNoMs": "Lateral offset not measurable at this time resolution – ≥120 fps recommended for flying pace",
+    "lateralOffsetMedian": "Lateral offset (median)",
+    "suspensionRatio": "Suspension share"
   },
   "timeline": {
     "title": "Beat Timeline",
