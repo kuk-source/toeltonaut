@@ -93,7 +93,7 @@ export interface ToltScoreData {
   /** Zeitlicher Abstand der analysierten Samples in ms */
   sample_interval_ms?: number | null
   /** Bewerteter Bereich: nur Tölt-Abschnitte oder ganzes Video */
-  analysed_scope?: 'toelt_segments' | 'whole_video' | null
+  analysed_scope?: 'toelt_segments' | 'user_label' | 'whole_video' | null
   /** Zeitanteil ohne Bodenkontakt aller 4 Hufe (0–1) */
   suspension_ratio?: number | null
   /** Quellenangabe der LAP-Klassengrenzen */

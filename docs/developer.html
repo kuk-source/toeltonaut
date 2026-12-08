@@ -291,7 +291,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
 }</code></pre>
       <p><strong>Seit Sprint 1 „Ehrliche Zahlen“:</strong></p>
       <ul>
-        <li>Bewertet werden nur Frames mit erkannter Gangart „Tölt“ (<code>analysed_scope = "toelt_segments"</code>); ohne Tölt-Frames das ganze Video (<code>"whole_video"</code>). Frames ohne Seitenansicht sind immer ausgeschlossen.</li>
+        <li>Bewertungsumfang (<code>analysed_scope</code>): Nutzer-Gangart beim Upload = Tölt → alle Seitenansicht-Frames (<code>"user_label"</code>); sonst Frames mit live erkannter Gangart „Tölt“ (<code>"toelt_segments"</code>); sonst ganzes Video (<code>"whole_video"</code>). Frames ohne Seitenansicht sind immer ausgeschlossen.</li>
         <li>Fehler (<code>trabeinlage</code>, <code>pass_einlage</code>, <code>unregelmaessiger_takt</code>) werden pro Schrittzyklus HL→HL erkannt; <code>frame_range</code> = Zyklus. Gleichzeitig = Phasenabstand &lt; max(10 %, Zeitauflösung/Schrittdauer).</li>
         <li>Abzüge je betroffenem Zyklus, gedeckelt: Trabeinlagen 1,5 (max. 5), Pass-Einlagen 0,8 (max. 3), Taktfehler 0,3 (max. 2).</li>
         <li><code>lap_uncertainty</code> = max(½ Sample-Intervall / Schrittdauer, 95 %-Fehler des Medians). <code>subclassification_certain = false</code>, wenn LAP ± Unsicherheit eine Klassengrenze (22 % / 28 %) schneidet.</li>

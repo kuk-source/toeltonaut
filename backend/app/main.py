@@ -575,6 +575,8 @@ class _HoofData:
     fps: float
     """Video-Framerate bezogen auf frame_nr (Original-Frames, nicht Samples)."""
     non_side_view: set[int]
+    gait_label: Optional[str] = None
+    """Vom Nutzer beim Upload angegebene Gangart."""
 
 
 async def _load_hoof_data(job_id: str, db: AsyncSession) -> _HoofData:
@@ -611,7 +613,10 @@ async def _load_hoof_data(job_id: str, db: AsyncSession) -> _HoofData:
         if span_ms > 0 and span_frames > 0:
             fps = span_frames * 1000.0 / span_ms
 
+    video = (await db.execute(select(Video).where(Video.job_id == job_id))).scalar_one_or_none()
+
     return _HoofData(
+        gait_label=getattr(video, "gait_label", None),
         frames=frames,
         tracks=tracks,
         frame_times={f.frame_nr: f.timestamp_ms for f in frames},
@@ -621,7 +626,15 @@ async def _load_hoof_data(job_id: str, db: AsyncSession) -> _HoofData:
 
 
 def _gait_scope(data: _HoofData, gait: str) -> tuple[set[int], str]:
-    """Frames außerhalb der Gangart ausschließen – falls die Gangart erkannt wurde."""
+    """Welche Frames bewertet werden.
+
+    1. Nutzer-Label == Gangart → alle Seitenansicht-Frames (menschliches Label schlägt
+       die Live-Erkennung, die bei Reiter-Okklusion oft danebenliegt).
+    2. Sonst: von der Live-Erkennung als diese Gangart markierte Frames.
+    3. Sonst: ganzes Video.
+    """
+    if data.gait_label == gait:
+        return set(data.non_side_view), "user_label"
     in_gait = {f.frame_nr for f in data.frames if f.gait == gait}
     if not in_gait:
         return set(data.non_side_view), "whole_video"

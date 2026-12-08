@@ -103,6 +103,7 @@
     "lapReference": "Quelle: {{ref}}",
     "scopeToeltSegments": "Nur Tölt-Abschnitte bewertet",
     "scopeWholeVideo": "Ganzes Video bewertet (keine Tölt-Abschnitte erkannt)",
+    "scopeUserLabel": "Alle Seitenansicht-Abschnitte bewertet (Gangart laut Upload: Tölt)",
     "strideCount_one": "{{count}} Schrittzyklus",
     "strideCount_other": "{{count}} Schrittzyklen",
     "resolutionMs": "{{ms}} ms Auflösung"

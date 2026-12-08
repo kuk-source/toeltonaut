@@ -103,6 +103,7 @@
     "lapReference": "Source: {{ref}}",
     "scopeToeltSegments": "Only tölt sections assessed",
     "scopeWholeVideo": "Whole video assessed (no tölt sections detected)",
+    "scopeUserLabel": "All side-view sections assessed (gait per upload: tölt)",
     "strideCount_one": "{{count}} stride cycle",
     "strideCount_other": "{{count}} stride cycles",
     "resolutionMs": "{{ms}} ms resolution"

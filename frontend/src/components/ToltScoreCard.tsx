@@ -212,6 +212,8 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
             <p className="text-geysirweiss/60">
               {data.analysed_scope === 'toelt_segments'
                 ? t('tolt.scopeToeltSegments')
+                : data.analysed_scope === 'user_label'
+                ? t('tolt.scopeUserLabel')
                 : t('tolt.scopeWholeVideo')}
             </p>
           )}
