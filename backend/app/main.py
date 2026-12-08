@@ -185,12 +185,18 @@ def _recover_completed_jobs() -> None:
     Für Videos, die nur auf dem Dateisystem liegen (alt, vor DB-Einführung),
     wird nachträglich ein DB-Eintrag angelegt, damit Annotationen funktionieren.
     """
-    import psycopg  # type: ignore
+    try:
+        import psycopg  # type: ignore
+    except ModuleNotFoundError:
+        logger.warning("psycopg nicht installiert – überspringe Job-Recovery aus der Datenbank")
+        psycopg = None  # type: ignore[assignment]
 
     db_job_ids: set[str] = set()
 
     # ── 1. Primär: aus DB laden ──────────────────────────────────────────────
     try:
+        if psycopg is None:
+            raise RuntimeError("psycopg nicht verfügbar")
         with psycopg.connect(_DB_URL_SYNC) as conn:
             with conn.cursor() as cur:
                 cur.execute("""
@@ -901,7 +907,8 @@ async def delete_job(
     result = await db.execute(delete(Video).where(Video.job_id == job_id))
     await db.commit()
 
-    if not job and result.rowcount == 0:
+    deleted_rows = result.rowcount if isinstance(result.rowcount, int) else 0
+    if not job and deleted_rows == 0:
         raise HTTPException(404, "Job nicht gefunden.")
 
     return {"deleted": job_id}
@@ -1727,10 +1734,16 @@ async def get_frame_keypoints(
     job_id: str,
     frame_nr: int,
     ms: Optional[float] = None,
+    direction: int = 0,
     db: AsyncSession = Depends(get_db),
 ) -> FrameKeypoints:
-    """Sucht den nächstgelegenen Frame (timestamp_ms oder frame_nr). Annotations haben Vorrang."""
+    """Sucht den nächstgelegenen Frame (timestamp_ms oder frame_nr). Annotations haben Vorrang.
+
+    direction > 0 / < 0: nächster gespeicherter Frame ab / bis frame_nr (Navigation
+    bei vid_stride > 1, sonst springt „+1“ auf einen Gleichstand zurück).
+    """
     _require_job_id(job_id)
+    frame_row = None
     if ms is not None:
         frame_result = await db.execute(
             select(Frame)
@@ -1738,24 +1751,41 @@ async def get_frame_keypoints(
             .order_by(func.abs(Frame.timestamp_ms - ms))
             .limit(1)
         )
+        frame_row = frame_result.scalar_one_or_none()
     else:
-        frame_result = await db.execute(
-            select(Frame)
-            .where(Frame.video_id == job_id)
-            .order_by(func.abs(Frame.frame_nr - frame_nr))
-            .limit(1)
-        )
-    frame_row = frame_result.scalar_one_or_none()
+        if direction != 0:
+            stmt = select(Frame).where(Frame.video_id == job_id)
+            if direction > 0:
+                stmt = stmt.where(Frame.frame_nr >= frame_nr).order_by(Frame.frame_nr.asc())
+            else:
+                stmt = stmt.where(Frame.frame_nr <= frame_nr).order_by(Frame.frame_nr.desc())
+            frame_row = (await db.execute(stmt.limit(1))).scalar_one_or_none()
+        if frame_row is None:
+            frame_result = await db.execute(
+                select(Frame)
+                .where(Frame.video_id == job_id)
+                .order_by(func.abs(Frame.frame_nr - frame_nr), Frame.frame_nr)
+                .limit(1)
+            )
+            frame_row = frame_result.scalar_one_or_none()
     if frame_row is None:
         return FrameKeypoints(keypoints=[])
 
     frame_gait = frame_row.gait
     frame_speed_ms: Optional[float] = frame_row.speed_ms
+    resolved_frame_nr = frame_row.frame_nr
+    resolved_timestamp_ms = frame_row.timestamp_ms
 
     # Nicht-auswertbare Frames (Pferd zu weit weg / verdeckt / kein Seitenprofil):
     # Gangart-Label zurückgeben (für Timeline), aber keine Keypoints anzeigen.
     if frame_row.is_side_view is False:
-        return FrameKeypoints(keypoints=[], gait=frame_gait, speed_ms=frame_speed_ms)
+        return FrameKeypoints(
+            keypoints=[],
+            frame_nr=resolved_frame_nr,
+            timestamp_ms=resolved_timestamp_ms,
+            gait=frame_gait,
+            speed_ms=frame_speed_ms,
+        )
 
     # Annotations (manuell korrigiert) haben Vorrang
     ann_result = await db.execute(
@@ -1768,7 +1798,8 @@ async def get_frame_keypoints(
             KeypointEntry(name=e["name"], x=float(e.get("x", 0)),
                           y=float(e.get("y", 0)), confidence=float(e.get("confidence", 2.0)))
             for e in data if isinstance(e, dict) and "name" in e
-        ], gait=frame_gait, speed_ms=frame_speed_ms)
+        ], frame_nr=resolved_frame_nr, timestamp_ms=resolved_timestamp_ms,
+           gait=frame_gait, speed_ms=frame_speed_ms)
 
     # Fallback: ML-Keypoints
     kp_result = await db.execute(
@@ -1783,7 +1814,13 @@ async def get_frame_keypoints(
                     name=entry["name"], x=float(entry.get("x", 0)),
                     y=float(entry.get("y", 0)), confidence=float(entry.get("confidence", 0)),
                 ))
-    return FrameKeypoints(keypoints=keypoints, gait=frame_gait, speed_ms=frame_speed_ms)
+    return FrameKeypoints(
+        keypoints=keypoints,
+        frame_nr=resolved_frame_nr,
+        timestamp_ms=resolved_timestamp_ms,
+        gait=frame_gait,
+        speed_ms=frame_speed_ms,
+    )
 
 
 @app.post("/api/annotations/{job_id}/{frame_nr}")

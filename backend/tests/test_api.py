@@ -32,6 +32,12 @@ def test_videos_endpoint_exists(client):
 
 
 def test_takt_timeline_unknown_job(client):
-    # Unknown job → 404 (checked before DB query in the handler)
-    res = client.get("/api/takt-timeline/nonexistent-job-id-xyz")
+    # Unknown (but valid) job ID → 404
+    res = client.get("/api/takt-timeline/00000000-0000-0000-0000-000000000000")
     assert res.status_code == 404
+
+
+def test_takt_timeline_invalid_job_id(client):
+    # Malformed job ID → 400 (consistent with all other job endpoints)
+    res = client.get("/api/takt-timeline/nonexistent-job-id-xyz")
+    assert res.status_code == 400

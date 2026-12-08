@@ -194,6 +194,8 @@ class KeypointEntry(BaseModel):
 
 class FrameKeypoints(BaseModel):
     keypoints: List[KeypointEntry]
+    frame_nr: Optional[int] = None
+    timestamp_ms: Optional[float] = None
     gait: Optional[str] = None
     speed_ms: Optional[float] = None
 

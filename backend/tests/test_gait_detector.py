@@ -9,13 +9,12 @@ BBOX = (0, 0, 200, 300)  # x1, y1, x2, y2 — bbox height = 300
 def _make_keypoints(lf_y: int, rf_y: int, lh_y: int, rh_y: int) -> list[tuple[int, int, float]]:
     """Build a minimal 17-keypoint list with the four fetlock positions set.
     Returns (x, y, confidence) tuples.
-    v0.1 schema: indices 11=LF, 13=RF, 15=LH, 16=RH (old 31KP).
-    v0.2 schema would use 3,6,14,19 – not tested here."""
+    Uses GaitDetector default fetlock indices: 12=LF, 13=RF, 14=LH, 15=RH."""
     kpts = [(100, 100, 1.0)] * 17
-    kpts[11] = (100, lf_y, 0.95)
+    kpts[12] = (100, lf_y, 0.95)
     kpts[13] = (100, rf_y, 0.95)
-    kpts[15] = (100, lh_y, 0.95)
-    kpts[16] = (100, rh_y, 0.95)
+    kpts[14] = (100, lh_y, 0.95)
+    kpts[15] = (100, rh_y, 0.95)
     return kpts
 
 

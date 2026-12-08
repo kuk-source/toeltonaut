@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 _tmp = tempfile.mkdtemp()
 os.environ["UPLOADS_DIR"] = os.path.join(_tmp, "uploads")
 os.environ["OUTPUTS_DIR"] = os.path.join(_tmp, "outputs")
+os.environ["MODELS_DIR"] = os.path.join(_tmp, "models")
 os.environ["DATABASE_URL"] = "postgresql+psycopg://test:test@localhost:5432/toeltonaut"
 os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only!!"
 

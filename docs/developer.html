@@ -336,6 +336,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
         <tr><td><span class="method method-get">GET</span></td><td><code>/api/keypoints/{job_id}/{frame_nr}</code></td></tr>
       </table></div>
       <p>Optionaler Query-Parameter <code>?ms=&lt;millisekunden&gt;</code>: Zeitbasierter Frame-Lookup – gibt Keypoints des Frames zurück, dessen <code>timestamp_ms</code> dem angegebenen Wert am nächsten liegt.</p>
+      <p>Optionaler Query-Parameter <code>?direction=1|-1</code>: Nächster gespeicherter Frame <em>ab</em> bzw. <em>bis</em> <code>frame_nr</code> (für Schritt-Navigation bei <code>vid_stride &gt; 1</code>). Die Antwort enthält <code>frame_nr</code> und <code>timestamp_ms</code> des tatsächlich gefundenen Frames; das Frontend springt auf diesen Frame.</p>
       <p>Antwort enthält <code>"is_analyzable": bool</code> – <code>false</code> wenn der Frame keine Seitenansicht liefert oder die Bbox zu klein ist. Das Frontend rendert in diesem Fall keine Keypoints und graut die TaktTimeline-Position aus.</p>
 
       <h3>Annotation speichern</h3>

@@ -138,8 +138,12 @@ def _confidence_weighted_trajectory(
 ) -> np.ndarray:
     """Trajektorien-Reinigung mit Konfidenz-Gewichtung.
 
-    Reiter-Okklusion: Wenn ein KP niedrige Konfidenz hat (vom Reiterbein verdeckt),
-    wird der Displacement-Filter aggressiver, da MMPose halluzinieren kann.
+    Sichere KP (conf ≥ 0.3) dürfen größere Sprünge machen (1.5 × max_jump),
+    da ein echter Tölt-Ausschlag (Fesselgelenk Boden → angehoben) schnell ist.
+    Unsichere KP (Reiter-Okklusion) bekommen die Standard-Toleranz – nicht
+    aggressiver, sonst gehen echte Bewegungsdaten verloren.
+    Referenz ist immer der letzte gültige Wert, damit nach einem NaN weiter
+    gefiltert wird.
     """
     if conf_vals is None:
         return _clean_trajectory(y_vals, max_jump=max_jump, max_gap=max_gap)
@@ -147,26 +151,17 @@ def _confidence_weighted_trajectory(
     cleaned = y_vals.astype(float).copy()
     confs = np.asarray(conf_vals, dtype=float)
 
+    last_valid: float | None = None
     for i in range(len(cleaned)):
-        if i < len(confs) and confs[i] < 0.3:
-            # Niedrige Konfidenz → KP ist wahrscheinlich halluziniert (Reiter-Okklusion)
-            # Großzügiger markieren: bereits kleine Abweichungen von der lokalen Umgebung = NaN
-            if i > 0 and i < len(cleaned) - 1:
-                window = cleaned[max(0, i-3):i+4]
-                if len(window) == 0 or np.all(np.isnan(window)):
-                    local_mean = float(y_vals[i])
-                else:
-                    local_mean = float(np.nanmean(window))
-                if abs(cleaned[i] - local_mean) > max_jump * 0.5:
-                    cleaned[i] = np.nan
-        else:
-            # Normale Konfidenz: Standard-Displacement-Filter
-            if i > 0:
-                d = abs(cleaned[i] - cleaned[i-1])
-                if d > max_jump:
-                    cleaned[i] = np.nan
+        if np.isnan(cleaned[i]):
+            continue
+        if last_valid is not None:
+            tolerance = max_jump if confs[i] < 0.3 else max_jump * 1.5
+            if abs(cleaned[i] - last_valid) > tolerance:
+                cleaned[i] = np.nan
+                continue
+        last_valid = cleaned[i]
 
-    # Interpolation (wie vorher)
     return _interpolate_nan_gaps(cleaned, max_gap=max_gap)
 
 
@@ -434,11 +429,16 @@ class GaitDetector:
 
             # Check 2: Karpus angehoben, Fesselgelenk bleibt trotzdem auf Bodenebene
             # → Modell halluziniert Fesselgelenk (häufig bei Reiter-Okklusion im Tölt)
-            c_rel = _y_rel(kp_c)
-            f_rel = _y_rel(kp_f)
-            if c_rel < RAISED_REL_THRESHOLD and (f_rel - c_rel) > MAX_RAISED_DELTA:
-                _invalidate(kpts, fetlock_idx)
-                continue
+            # WICHTIG: NUR invalidieren, wenn die Fesselgelenk-Konfidenz < 0.3 ist.
+            # Bei Konfidenz ≥ 0.3 ist der KP real = Tölt-Ausschlag (angehobener Karpus
+            # + Fesselgelenk am Boden = natürlicher Tölt-Vorderbeinschlag).
+            kp_f_conf = _conf(kp_f)
+            if kp_f_conf < RIDER_OCCLUSION_CONF:
+                c_rel = _y_rel(kp_c)
+                f_rel = _y_rel(kp_f)
+                if c_rel < RAISED_REL_THRESHOLD and (f_rel - c_rel) > MAX_RAISED_DELTA:
+                    _invalidate(kpts, fetlock_idx)
+                    continue
 
             # Check 3: Reiter-Okklusion – niedrige Fesselgelenk-Konfidenz + gebeugter Karpus
             # = Vorderbein im Tölt-Ausschlag, Fesselgelenk wird vom Reiterbein verdeckt

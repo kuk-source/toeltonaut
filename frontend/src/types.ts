@@ -146,6 +146,8 @@ export interface KeypointEntry {
 
 export interface FrameKeypoints {
   keypoints: KeypointEntry[]
+  frame_nr?: number | null
+  timestamp_ms?: number | null
   gait?: string | null
   speed_ms?: number | null
 }

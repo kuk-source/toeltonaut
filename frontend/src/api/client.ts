@@ -171,10 +171,14 @@ export function getFrameUrl(jobId: string, frameNr: number): string {
   return `${BASE}/frame/${jobId}/${frameNr}`
 }
 
-export async function getFrameKeypoints(jobId: string, frameNr: number, ms?: number): Promise<FrameKeypoints> {
+export async function getFrameKeypoints(
+  jobId: string, frameNr: number, ms?: number, direction?: number,
+): Promise<FrameKeypoints> {
   const url = ms !== undefined
     ? `${BASE}/keypoints/${jobId}/${frameNr}?ms=${ms}`
-    : `${BASE}/keypoints/${jobId}/${frameNr}`
+    : direction
+      ? `${BASE}/keypoints/${jobId}/${frameNr}?direction=${Math.sign(direction)}`
+      : `${BASE}/keypoints/${jobId}/${frameNr}`
   const res = await fetch(url)
   if (!res.ok) throw new Error(`Keypoints nicht abrufbar: ${res.status}`)
   return res.json() as Promise<FrameKeypoints>

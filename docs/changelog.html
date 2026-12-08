@@ -95,10 +95,19 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Sprint 0 – Wiederbelebung (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Testsuite wieder grün:</strong> <code>MODELS_DIR</code> in <code>conftest.py</code>, veraltete Fesselgelenk-Indizes in <code>test_gait_detector.py</code> korrigiert (36/36 Tests).</li>
+          <li><strong>Konfidenz-Filter korrigiert:</strong> Sichere Keypoints dürfen größere Sprünge machen (1,5 × <code>max_jump</code>), unsichere erhalten die Standard-Toleranz. Referenz ist der letzte gültige Wert – nach einem NaN wird weiter gefiltert.</li>
+          <li><strong>Anatomy-Prior Check 2</strong> (Karpus angehoben + Fesselgelenk am Boden) greift nur noch bei Fesselgelenk-Konfidenz &lt; 0.3 – echter Tölt-Ausschlag wird nicht mehr verworfen.</li>
+          <li><strong>Frame-Navigation im AnnotationTool:</strong> <code>GET /api/keypoints</code> liefert <code>frame_nr</code>/<code>timestamp_ms</code> und kennt <code>?direction=</code>; Schritt-Navigation bleibt bei <code>vid_stride=2</code> nicht mehr hängen.</li>
+          <li><strong>API:</strong> Takt-Timeline liefert bei ungültiger Job-ID 400 (wie alle Job-Endpunkte); <code>psycopg</code> optional bei Job-Recovery.</li>
+        </ul>
+
         <h4 class="text-green">Algorithmus-Verbesserungen (Sprint Analyse)</h4>
         <ul>
-          <li><strong>LAP-Quelle zentralisiert:</strong> <code>GaitDetector.get_landings()</code> berechnet Foot-On-Peaks für alle 4 Beine und stellt sie ToltScorer und RennpassScorer zur Verfügung. Keine inkonsistenten LAP-Werte mehr zwischen den Komponenten.</li>
-          <li><strong>Konfidenz-gewichtete Trajektorien:</strong> <code>_confidence_weighted_trajectory()</code> verwendet Keypoint-Konfidenz aus MMPose; Frames mit Konfidenz < 0.3 (Reiter-Okklusion) erhalten aggressiveren Displacement-Filter, um Halluzinationen zu unterdrücken.</li>
+          <li><strong>LAP-Quelle zentralisiert (vorbereitet):</strong> <code>GaitDetector.get_landings()</code> berechnet Foot-On-Peaks für alle 4 Beine. <em>Hinweis (Review 12/2026): Die Score-Endpunkte rufen die Methode noch nicht auf – Anbindung folgt in Sprint 1.</em></li>
+          <li><strong>Konfidenz-gewichtete Trajektorien:</strong> <code>_confidence_weighted_trajectory()</code> verwendet Keypoint-Konfidenz aus MMPose; Toleranz des Displacement-Filters abhängig von der Konfidenz (seit Sprint 0: sichere KP 1,5 × <code>max_jump</code>, unsichere 1 ×).</li>
           <li><strong>Reiter-Okklusion im Anatomy-Prior:</strong> Dreistufige Prüfung in <code>_apply_anatomy_prior()</code>: Position < Karpus, angehobener Karpus + Fesselgelenk am Boden, niedrige Konfidenz + gebeugter Karpus (Tölt-Ausschlag). Toleranz auf −55% der Bbox-Höhe erhöht.</li>
           <li><strong>Galopp-Asymmetrie-Metrik:</strong> Vorhand-DF ÷ Hinterhand-DF als Asymmetriekennzahl; Galopp erkannt bei Asymmetrie > 1.25 + df < 0.40. Konfidenz proportional zur Asymmetrie.</li>
           <li><strong>Facing-Erkennung 3-stufig:</strong> Bbox-Seitenverhältnis (Front/Rück-Erkennung) → Pixel-Varianz (klassisch) → Bewegungsrichtung (d-Cx-Proxy). 20%-Varianz-Differenz-Schwelle statt simplen "≥"-Vergleich.</li>

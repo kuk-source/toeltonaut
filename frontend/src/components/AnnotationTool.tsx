@@ -228,6 +228,9 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
 
   const frameUrl = getFrameUrl(jobId, frameNr)
 
+  // Navigationsrichtung für den nächsten Frame-Lookup (bei vid_stride > 1 nötig)
+  const navDirRef = useRef(0)
+
   const loadKeypoints = useCallback(async (nr: number) => {
     // Vor dem Laden neuer Keypoints: aktuelle als Ghost speichern (nicht beim ersten Frame)
     if (!isFirstFrameLoad.current) {
@@ -235,7 +238,14 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
     }
     isFirstFrameLoad.current = false
     try {
-      const data = await getFrameKeypoints(jobId, nr)
+      const data = await getFrameKeypoints(jobId, nr, undefined, navDirRef.current)
+      navDirRef.current = 0
+      const resolvedFrameNr = data.frame_nr ?? nr
+      if (resolvedFrameNr !== nr) {
+        setFrameNr(resolvedFrameNr)
+        setFrameNrInput(String(resolvedFrameNr))
+        return
+      }
       setKeypoints(data.keypoints)
       setOriginalKeypoints(data.keypoints)
 
@@ -563,11 +573,12 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
     const hasUnsaved = JSON.stringify(keypoints) !== JSON.stringify(originalKeypoints)
     if (hasUnsaved && !window.confirm(t('annotation.discardConfirm'))) return
     const n = Math.max(0, nr)
+    navDirRef.current = Math.sign(n - frameNr)
     setFrameNr(n)
     setFrameNrInput(String(n))
     setActiveKpIndex(null)
     setArmedKpName(null)
-  }, [keypoints, originalKeypoints, t])
+  }, [keypoints, originalKeypoints, frameNr, t])
 
   const handleUndo = useCallback(() => {
     const prev = undoStackRef.current.pop()
@@ -680,7 +691,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
           void (async () => {
             if (frameNr <= 0) return
             try {
-              const data = await getFrameKeypoints(jobId, frameNr - 1)
+              const data = await getFrameKeypoints(jobId, frameNr - 1, undefined, -1)
               if (!data.keypoints || data.keypoints.length === 0) return
               // Warnung wenn Vorgänger-Frame niedrige Konfidenz hat
               const realKps = data.keypoints.filter(kp => kp.confidence < 2.0)
@@ -694,7 +705,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
               const copied = data.keypoints.map(kp => ({ ...kp, confidence: 0.7 }))
               pushUndo([...keypoints])
               setKeypoints(copied)
-              setCopyMsg(`Keypoints von Frame ${frameNr - 1} kopiert`)
+              setCopyMsg(`Keypoints von Frame ${data.frame_nr ?? frameNr - 1} kopiert`)
               setTimeout(() => setCopyMsg(null), 1500)
             } catch {
               // stilles Fail – kein Frame vorhanden
