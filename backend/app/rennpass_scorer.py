@@ -10,7 +10,7 @@ Sprint 1 „Ehrliche Zahlen“ (12/2026):
 - Lateraler Versatz in ms wird nur bewertet, wenn die Zeitauflösung feiner als die
   Versatz-Schwelle ist – sonst Hinweis statt Scheingenauigkeit.
 
-Sprint 2 (12/2026):
+Sprint 5 / R5.1 (12/2026):
 - Gangart-Prüfung: Laufen in weniger als MIN_PASS_SHARE der Zyklen beide lateralen Paare
   gemeinsam, wird KEINE Note vergeben („kein Rennpass erkannt“). Vorher startete jede
   Bewertung bei 7,0 – ein Tölt-Video (LAP 23 %) bekam so 7,5.

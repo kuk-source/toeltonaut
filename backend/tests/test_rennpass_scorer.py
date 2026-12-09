@@ -50,7 +50,7 @@ def test_no_false_suspension_with_gaps():
 
 
 def test_trot_is_not_scored_as_pace():
-    """Sprint 2: Trab (diagonal) ist kein Rennpass → keine Note statt Sequenzfehler-Abzügen."""
+    """R5.1: Trab (diagonal) ist kein Rennpass → keine Note statt Sequenzfehler-Abzügen."""
     r = _score(TRAB, fps=60.0, duty=0.30)
     assert r.pass_detected is False
     assert r.feif_grade == "–" and r.score == 0.0

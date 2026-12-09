@@ -115,7 +115,7 @@ def test_feif_grade_rounds_to_half():
     assert 0.0 <= grade_val <= 10.0
 
 
-# ── Sprint 2: Plausibilität + auflösungsabhängige Takt-Toleranz ─────────────────
+# ── R5.1: Plausibilität + auflösungsabhängige Takt-Toleranz ─────────────────
 
 def test_impossible_footfall_order_is_discarded_not_scored_as_pass():
     """Kappi-Testvideo: verdecktes VR falsch zugeordnet → HL→VL→VR→HR (VR vor HR).

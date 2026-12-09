@@ -688,16 +688,18 @@
             <strong>R3.3</strong> Ein Worker mit Queue statt Thread pro Upload; DB als einzige Job-Quelle.
             <strong>R3.4</strong> main.py in Router aufteilen, Alembic statt <code>ALTER TABLE</code>.</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
           <tr><td>4 – FEIF 2026</td><td>
-            <strong>R4.1</strong> Fehlerklasse „Aus der Gangart gefallen“ (Dauer, Hinweis auf die Notenobergrenze 6,5/7,5).
+            <strong>R4.1</strong> Fehlerklasse „Aus der Gangart gefallen“ (Dauer, Hinweis auf die Notenobergrenze 6,5/7,5). <em>Rennpass: Abzug je Nicht-Pass-Zyklus und Gangart-Prüfung umgesetzt; Tölt offen.</em>
             <strong>R4.2</strong> LAP-Verlauf über das Tempo (passiger Trend bei höherem Tempo).
             <strong>R4.3</strong> Langsamer Tölt: Standphase Hinterhand &gt; Vorhand als Qualitätsmerkmal (SJG 2026).
             <strong>R4.4</strong> Disziplin-Kontext beim Upload (T1/T2/T4/F1 …).
             <strong>R4.5</strong> Disclaimer „keine offizielle FEIF-Bewertung“ in allen Score-Karten.</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
           <tr><td>5 – Bessere Keypoints</td><td>
-            <strong>R5.1</strong> Benchmark SuperAnimal-Quadruped gegen Horse-10-HRNet auf eigenen Reiter-Videos (Peak-Erkennungsrate pro Bein).
-            <strong>R5.2</strong> Point-Tracking (CoTracker3, CC BY-NC) für Huf-Trajektorien bei niedriger Konfidenz und Semi-Auto-Labeling.
+            <strong>R5.1</strong> ✓ Benchmark SuperAnimal-Quadruped gegen Horse-10-HRNet am Kappi-Testvideo: Huf-Konfidenz 0,05–0,5 → 0,81–0,86. SuperAnimal ist seit 09.12.2026 Standard (<code>v0.3-superanimal</code>, ONNX im Image). Dazu Scorer-Korrekturen: Schräg-Erkennung aus Keypoints, Verwerfen unmöglicher Fußfolgen, Takt-Toleranz an die Messauflösung gekoppelt, Konfidenz-Fix → Kappi-Tölt 1,0 → 7,0 (nicht gegen ein Richterurteil validiert).
+            <strong>R5.2</strong> Point-Tracking (CoTracker3, CC BY-NC) – <em>zurückgestellt</em>: Mit SuperAnimal vorerst nicht nötig. Der Benchmark-Lauf auf der CPU brauchte &gt;11&nbsp;GB RAM.
             <strong>R5.3</strong> Fine-Tuning mit ~100 semi-automatisch gelabelten Reiter-Frames.
-            <strong>R5.4</strong> AGPL-freier Detektor (YOLOX/RTMDet, Apache-2.0).</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
+            <strong>R5.4</strong> AGPL-freier Detektor (YOLOX/RTMDet, Apache-2.0).
+            <em>Offen: Lizenz der SuperAnimal-Gewichte („Modified MIT“, nur akademisch/nicht-kommerziell) vor einer Weitergabe des Images klären.</em></td><td><span class="status-pill status-wip">R5.1 fertig</span></td></tr>
+          <tr><td>Rennpass</td><td><em>Zurückgestellt (09.12.2026), bis ein echtes Rennpass-Video vorliegt (ideal ≥60&nbsp;fps, besser ≥120&nbsp;fps).</em> Der Scorer bewertet nur noch erkannten Pass (sonst „Kein Rennpass erkannt“). Validiert ist er bisher nur an synthetischen Daten: Hufpunkte bei 9–12&nbsp;m/s, Bewegungsunschärfe und die Schwebephasen-Messung sind ungeprüft.</td><td><span class="status-pill status-planned">Zurückgestellt</span></td></tr>
           <tr><td>Später</td><td>Temporal-Classifier (TCN) als Ergänzung zur erklärbaren Heuristik; Video und IMU synchron aufnehmen, um Labels zu gewinnen; Kooperation mit Höfen bzw. Vereinen für Daten mit Einwilligung.</td><td><span class="status-pill status-planned">Backlog</span></td></tr>
         </tbody>
       </table></div>
