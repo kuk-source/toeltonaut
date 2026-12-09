@@ -472,6 +472,7 @@
     "save": "Speichern",
     "cancel": "Abbrechen",
     "yes": "Ja",
-    "no": "Nein"
+    "no": "Nein",
+    "feifDisclaimer": "Trainingswerkzeug – keine offizielle FEIF-Bewertung. Die Note ist eine automatische Schätzung aus Keypoints und deckt nur einen Teil der Richtkriterien ab."
   }
 }

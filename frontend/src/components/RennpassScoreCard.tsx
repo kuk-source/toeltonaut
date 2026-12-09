@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import FeifDisclaimer from './FeifDisclaimer'
 import { getRennpassScore } from '../api/client'
 import type { RennpassError, RennpassScoreData } from '../types'
 
@@ -102,6 +103,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
           )}
         </div>
       </div>
+      <FeifDisclaimer />
 
       <div className="space-y-2">
         <div className="flex items-center justify-between text-sm">
@@ -181,6 +183,12 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
           </ul>
         )}
       </div>
+
+      {data.disclaimer && (
+        <p className="text-geysirweiss/30 text-xs border-t border-geysirweiss/10 pt-3">
+          ℹ {data.disclaimer}
+        </p>
+      )}
 
     </div>
   )

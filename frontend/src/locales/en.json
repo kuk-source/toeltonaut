@@ -472,6 +472,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "feifDisclaimer": "Training tool – not an official FEIF judgement. The mark is an automatic estimate from keypoints and covers only part of the judging criteria."
   }
 }

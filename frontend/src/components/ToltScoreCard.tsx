@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getToltScore } from '../api/client'
 import type { ToltError, ToltScoreData } from '../types'
 import { recordingQuality } from '../utils/quality'
+import FeifDisclaimer from './FeifDisclaimer'
 
 interface Props {
   jobId: string
@@ -124,6 +125,7 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
           </button>
         </div>
       </div>
+      <FeifDisclaimer />
 
       {!collapsed && (<>
       <div className="space-y-2">
