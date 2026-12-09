@@ -99,6 +99,52 @@ def update_sync(job_id: str, *, _lock_timeout_ms: int | None = None, **values: A
     return found
 
 
+def prepare_rerun_sync(job_id: str) -> int:
+    """Frame-Daten eines früheren Laufs vor einem neuen Lauf aufräumen (Neuanalyse, Wiederaufnahme).
+
+    - Keypoints aller Frames werden gelöscht (der neue Lauf schreibt sie neu).
+    - Frames **ohne** Annotation werden gelöscht.
+    - Frames **mit** Annotation bleiben stehen, sonst würde ``ON DELETE CASCADE`` die
+      manuellen Korrekturen mitlöschen. Ihre Analysewerte werden zurückgesetzt
+      (``is_side_view = FALSE`` → gelten bis zum Überschreiben als nicht auswertbar).
+      Der neue Lauf überschreibt sie per ``ON CONFLICT (video_id, frame_nr)``.
+
+    ``frame_nr`` ist die Bildnummer im Quellvideo (unabhängig vom Stride) – eine
+    Annotation zeigt also auch nach der Neuanalyse auf dasselbe Quellbild.
+
+    Rückgabe: Anzahl erhaltener (annotierter) Frames.
+    """
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM keypoints WHERE frame_id IN "
+                    "(SELECT id FROM frames WHERE video_id = %s)", (job_id,))
+        cur.execute("DELETE FROM frames f WHERE f.video_id = %s AND NOT EXISTS "
+                    "(SELECT 1 FROM annotations a WHERE a.frame_id = f.id)", (job_id,))
+        cur.execute("UPDATE frames SET gait = NULL, is_side_view = FALSE, speed_ms = NULL, "
+                    "bbox_y1 = NULL, bbox_y2 = NULL WHERE video_id = %s", (job_id,))
+        kept = cur.rowcount if isinstance(cur.rowcount, int) and cur.rowcount > 0 else 0
+        conn.commit()
+    return kept
+
+
+def finish_rerun_sync(job_id: str) -> int:
+    """Nach dem Lauf: Zeitpunkt der Verarbeitung setzen (Basis für die Ausgabe-TTL) und
+    annotierte Frames zählen, die der neue Lauf nicht wieder erkannt hat (keine Keypoints,
+    z. B. weil ``frame_nr`` nicht mehr im Analyse-Raster liegt). Diese Annotationen
+    bleiben erhalten, das Frame gilt aber als nicht auswertbar."""
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE videos SET processed_at = now() WHERE job_id = %s", (job_id,))
+        cur.execute(
+            "SELECT count(*) FROM frames f WHERE f.video_id = %s "
+            "AND EXISTS (SELECT 1 FROM annotations a WHERE a.frame_id = f.id) "
+            "AND NOT EXISTS (SELECT 1 FROM keypoints k WHERE k.frame_id = f.id) "
+            "AND f.bbox_y1 IS NULL",
+            (job_id,),
+        )
+        row = cur.fetchone()
+        conn.commit()
+    return int(row[0]) if row else 0
+
+
 class ProgressWriter:
     """Fortschritt gedrosselt in die DB schreiben (höchstens alle ``interval`` s)."""
 

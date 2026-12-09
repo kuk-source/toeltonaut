@@ -320,6 +320,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
         <li><code>lap_tempo</code> – <code>points</code> (LAP je Tölt-Zyklus mit <code>stride_ms</code>), <code>trend</code> (<code>passiger</code> | <code>trabiger</code> | <code>kein_trend</code> | <code>null</code>), <code>reason</code> (<code>too_few_strides</code> | <code>tempo_constant</code>), Steigung je Hz mit 95-%-Intervall, LAP im langsamsten/schnellsten Drittel.</li>
         <li><code>stance</code> – Standphasenanteil <code>hind</code>/<code>front</code>, <code>diff</code> ± <code>uncertainty</code>, <code>hind_longer</code> (true/false/null = unsicher), <code>scope</code> (<code>slow_third</code> | <code>all</code>). Nicht validiert.</li>
         <li><code>discipline</code>, <code>competition_round</code> – Wettkampf-Kontext des Videos.</li>
+        <li><strong>Galopp (seit 09.12.2026):</strong> <code>out_of_gait[].kind</code> kann <code>galopp</code> sein, mit <code>lead</code> (<code>rechts</code> | <code>links</code>; bei Trab/Pass <code>null</code>). Erkannt ab 2 direkt aufeinanderfolgenden Zyklen mit Galopp-Fußfolge und gleicher Führung (<code>timeseries.galopp_lead</code>: Hinter- und Vorderbeine je 8–30&nbsp;% des Zyklus versetzt, diagonales Paar &lt; 12&nbsp;% gemeinsam, Schwebe ≥ 8&nbsp;%; Fußfolge nach Clayton/Back &amp; Clayton). Neu: <code>galopp_strides</code>, Fehlertyp <code>galopp_einlage</code>, Breakdown <code>galoppeinlagen_abzug</code> (1,5 je Zyklus, max. 5,0; nur bei Befund). Einzelne Galopp-artige Zyklen bleiben unplausibel/verworfen. Schwellen nicht an echten Galopp-Videos geprüft.</li>
       </ul>
 
       <h3>Rennpass-Score</h3>
@@ -395,7 +396,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
         <tr><td><span class="method method-get">GET</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td><code>segment</code>, <code>frames</code> (Aufgaben = Frames im Ausgabevideo), <code>done</code>, <code>next_open</code>, <code>min_done_ratio</code>, <code>result</code> (ab 80&nbsp;%, sonst <code>null</code>)</td></tr>
         <tr><td><span class="method method-delete">DELETE</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td>Entfernt nur den Prüfabschnitt; Annotationen bleiben</td></tr>
       </table></div>
-      <p><code>result</code>: <code>legs.{HL,VL,HR,VR}</code> mit <code>error_median</code>/<code>error_p90</code> (normierte y-Abweichung), <code>lift</code> (Hubhöhe p90−p10 der Korrektur), <code>error_of_lift</code>, Fußungen erkannt/zugeordnet (±120&nbsp;ms) mit Versatz, Standphase Korrektur/Modell; <code>strides</code> (Taktabweichung, unregelmäßig ja/nein, LAP – je Zyklus Korrektur vs. Modell); <code>stance</code> hinten/vorn; <code>verdict</code> (deutsche Sätze). Faustregel: Fehler &lt; 25&nbsp;% der Hubhöhe → Modell reicht für die Kontakt-Erkennung (Kontaktband = unteres Viertel), sonst Fine-Tuning sinnvoll.</p>
+      <p><code>result</code>: <code>legs.{HL,VL,HR,VR}</code> mit <code>error_median</code>/<code>error_p90</code> (normierte y-Abweichung), <code>lift</code> (Hubhöhe p90−p10 der Korrektur), <code>error_of_lift</code>, Fußungen erkannt/zugeordnet (±120&nbsp;ms) mit Versatz, Standphase Korrektur/Modell; <code>strides</code> (Taktabweichung, unregelmäßig ja/nein, LAP – je Zyklus Korrektur vs. Modell); <code>stance</code> hinten/vorn; <code>verdict</code> (deutsche Sätze) und <code>verdict_items</code> (<code>[{code, params}]</code> mit <code>keypoint_error_high</code>/<code>keypoint_error_ok</code>, <code>takt_agreement</code>, <code>stance_compare</code> – im Frontend übersetzt). Faustregel: Fehler &lt; 25&nbsp;% der Hubhöhe → Modell reicht für die Kontakt-Erkennung (Kontaktband = unteres Viertel), sonst Fine-Tuning sinnvoll.</p>
 
       <h3>Annotation speichern</h3>
       <div class="table-wrap"><table>
@@ -499,7 +500,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <tr>
             <td><span class="method method-get">GET</span></td>
             <td><code>/api/training/status/{job_id}</code></td>
-            <td>Echtzeit-Fortschritt (Epoche, Loss, Status); DB-Fallback nach Container-Neustart</td>
+            <td>Echtzeit-Fortschritt (Epoche, Loss, Status); DB-Fallback nach Container-Neustart. Status <code>waiting</code> = wartet auf laufende Videoverarbeitung (gemeinsamer CPU-Slot), danach <code>running</code></td>
           </tr>
           <tr>
             <td><span class="method method-post">POST</span></td>
@@ -509,7 +510,12 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <tr>
             <td><span class="method method-post">POST</span></td>
             <td><code>/api/job/{job_id}/reanalyse</code></td>
-            <td>Gangart-Erkennung auf vorhandenen DB-Keypoints neu ausführen – kein Re-Upload nötig; aktualisiert <code>frames.gait</code> und <code>videos.gait_detected</code></td>
+            <td>Gangart-Erkennung auf vorhandenen DB-Keypoints neu ausführen (<code>{"mode": "gait-only"}</code>) – kein Re-Upload nötig; aktualisiert <code>frames.gait</code> und <code>videos.gait_detected</code>. <code>mode: "full"</code> → <strong>422</strong> mit Verweis auf <code>reanalyse-full</code> (seit 09.12.2026)</td>
+          </tr>
+          <tr>
+            <td><span class="method method-post">POST</span></td>
+            <td><code>/api/job/{job_id}/reanalyse-full</code></td>
+            <td>Volle Neuanalyse mit erneut hochgeladenem <strong>Originalvideo</strong> (Multipart-Feld <code>file</code>, gleiche Format-/Größenprüfung wie <code>/api/upload</code>). Annotationen bleiben erhalten (Zuordnung über <code>frame_nr</code> = Bildnummer im Quellvideo). Antwort <code>{job_id, mode: "full", status: "queued"}</code>. Fehler: 400 Format/ID, 401/403 Besitzer, 404 unbekannt, 409 Job läuft oder Video passt nicht (fps &gt; 2&nbsp;% abweichend bzw. kürzer als die höchste annotierte <code>frame_nr</code>), 413 zu groß, 422 Datei fehlt/unlesbar</td>
           </tr>
         </tbody>
       </table></div>
@@ -694,6 +700,7 @@ class TrainingState          # job_id, status, epoch, total_epochs, loss, output
         <li><code>upgrade()</code>/<code>downgrade()</code> ausfüllen; Datei nach <code>backend/app/alembic/versions/</code> übernehmen (im Container entstandene Dateien liegen nur im Container)</li>
         <li>Backend neu bauen – die Migration läuft beim Start</li>
       </ol>
+      <p>Revisionen: <code>0001</code> Baseline · <code>0002</code> input_path/speed_ms/output_fps · <code>0003</code> discipline/competition_round · <code>0004</code> validation_segment · <code>0005</code> <code>processed_at</code> (Ausgabe-TTL zählt ab der letzten Verarbeitung, nicht ab dem Upload).</p>
       <p>Den Job-Zustand (Status, Fortschritt, Pfade, Ergebnis) liest und schreibt der Code nur über <code>app/job_store.py</code>; es gibt keinen In-Memory-Cache mehr, der nach einem Neustart fehlen könnte.</p>
     </section>
 

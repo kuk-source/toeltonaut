@@ -155,7 +155,26 @@
       "unvalidated": "Not validated: ground-contact detection may overestimate front and hind legs differently. Read as raw value only."
     },
     "outOfGait": {
-      "title": "Fell out of gait"
+      "title": "Fell out of gait",
+      "kind": {
+        "trab": "Trot",
+        "pass": "Pace",
+        "galopp": "Canter"
+      },
+      "lead": {
+        "rechts": "right lead",
+        "links": "left lead"
+      },
+      "episode_one": "{{count}} stride, {{seconds}} s",
+      "episode_other": "{{count}} strides, {{seconds}} s",
+      "galoppHint": "Canter detected from the three-beat footfall (diagonal pair lands together, hind and front legs not in antiphase). Counted only from 2 consecutive strides on the same lead – single strides are treated as measurement artefacts."
+    },
+    "errorTypes": {
+      "trabeinlage": "Trot steps",
+      "pass_einlage": "Pace steps",
+      "unregelmaessiger_takt": "Irregular beat",
+      "aus_der_gangart": "Out of gait",
+      "galopp_einlage": "Canter stride"
     }
   },
   "rennpass": {
@@ -242,8 +261,10 @@
     "modeFullTitle": "Full",
     "modeFullDesc": "Reprocess video completely: YOLOv8 + MMPose + Re-Encoding.",
     "modeFullDuration": "Minutes",
-    "modeFullDetail": "Skeleton overlay will be updated. Duration depends on video length.",
-    "start": "Start analysis"
+    "modeFullDetail": "Skeleton overlay is updated. Requires re-uploading the original video.",
+    "start": "Start analysis",
+    "fullNeedsOriginal": "The original video is deleted after analysis. For a full re-analysis, please select the same file again – metadata and annotations are kept.",
+    "chooseOriginal": "Choose original video…"
   },
   "auth": {
     "login": "Sign in",
@@ -309,7 +330,8 @@
     "modelActive": "Currently active",
     "modelActiveBadge": "ACTIVE",
     "modelNoTag": "No model tag",
-    "modelNoMetrics": "No metrics yet"
+    "modelNoMetrics": "No metrics yet",
+    "waitingForVideo": "Waiting for video processing…"
   },
   "trainingUpload": {
     "dropzoneLabel": "Drag training video here",
@@ -562,6 +584,12 @@
     "human": "Correction",
     "model": "Model",
     "sampleInterval": "Sample interval {{ms}} ms",
-    "close": "Close"
+    "close": "Close",
+    "verdictItems": {
+      "keypoint_error_high": "Keypoint error up to {{pct}} % of lift height ({{leg}}) – larger than the contact band ({{band_pct}} %); ground-contact detection there is dominated by model error.",
+      "keypoint_error_ok": "Keypoint error at most {{pct}} % of lift height – smaller than the contact band ({{band_pct}} %); the model is good enough for contact detection.",
+      "takt_agreement": "Beat: the model flags {{model_irregular}}/{{total}} strides as irregular, after correction {{human_irregular}}/{{total}} (agreement {{agree}}/{{total}}).",
+      "stance_compare": "Stance hind/front: model {{model_hind}} %/{{model_front}} %, corrected {{human_hind}} %/{{human_front}} %."
+    }
   }
 }

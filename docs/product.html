@@ -686,9 +686,10 @@
             <strong>R3.1</strong> ✓ Admin-/Owner-Guards, Secret ohne Default, Upload-Limit im Stream, Ports auf 127.0.0.1.
             <strong>R3.2</strong> ✓ python-jose → PyJWT, passlib entfernt (bcrypt direkt), <code>npm audit fix</code>, Versionen per <code>backend/constraints.txt</code> gepinnt. <em>Vite 5 → 8 erledigt (09.12.2026, Node 22, <code>npm audit</code> 0 Meldungen).</em>
             <strong>R3.3</strong> ✓ Ein Worker mit Queue statt Thread pro Upload; Jobs ab Upload in der DB, Wiederaufnahme nach Neustart.
+            <strong>R3.5</strong> ✓ (09.12.2026) Volle Neuanalyse nur mit Originalvideo, Annotationen bleiben erhalten; Training und Videoverarbeitung über gemeinsamen CPU-Slot nacheinander.
             <strong>R3.4</strong> ✓ main.py in Router aufgeteilt, Alembic statt <code>ALTER TABLE</code>, DB als einzige Job-Quelle (kein In-Memory-Cache).</td><td><span class="status-pill status-done">✓ Fertig</span></td></tr>
           <tr><td>4 – FEIF 2026</td><td>
-            <strong>R4.1</strong> ✓ „Aus der Gangart gefallen“ im Tölt: ≥ 2 aufeinanderfolgende Trab-/Pass-Zyklen, Dauer, Notenobergrenze 6,5/7,5 je Runde. <em>Offen: Galopp-Sprünge, „weniger als eine lange Seite getöltet → 0“ (Bahnlänge nicht messbar).</em>
+            <strong>R4.1</strong> ✓ „Aus der Gangart gefallen“ im Tölt: ≥ 2 aufeinanderfolgende Trab-/Pass-Zyklen, Dauer, Notenobergrenze 6,5/7,5 je Runde. Galopp-Sprünge ✓ (09.12.2026, ≥ 2 Zyklen gleicher Führung, nur synthetisch geprüft). <em>Offen: „weniger als eine lange Seite getöltet → 0“ (Bahnlänge nicht messbar).</em>
             <strong>R4.2</strong> ✓ LAP über das Tempo (Schrittfrequenz als Tempo-Näherung), Trend mit 95-%-Intervall.
             <strong>R4.3</strong> ✓ Standphase Hinterhand vs. Vorhand im langsamsten Drittel – <em>nur Rohwert, nicht validiert</em> (braucht Video mit bekanntem Bodenkontakt).
             <strong>R4.4</strong> ✓ Disziplin und Runde beim Upload / im Metadaten-Dialog.

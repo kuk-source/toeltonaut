@@ -22,9 +22,33 @@ from ..coco_export import _COCO_KEYPOINT_NAMES
 from ..disciplines import DISCIPLINES, ROUNDS, normalize_discipline, normalize_round
 from ..job_store import get_job, list_jobs
 from .. import job_store
-from ..core import ALLOWED_ANGLES, ALLOWED_EXTENSIONS, ALLOWED_GAITS, _enqueue, _normalize_angle, _normalize_gait, _output_stride, _queue, _queue_message, _require_job_id, _require_owner, logger
+from ..core import ALLOWED_ANGLES, ALLOWED_EXTENSIONS, ALLOWED_GAITS, _enqueue, _normalize_angle, _normalize_gait, _output_stride, _queued_status_message, _probe_video, _require_job_id, _require_owner, logger
 
 router = APIRouter()
+
+
+def _check_suffix(file: UploadFile) -> str:
+    """Dateiendung prüfen (gleiche Formate für Upload und volle Neuanalyse)."""
+    suffix = Path(file.filename or "video.mp4").suffix.lower()
+    if suffix not in ALLOWED_EXTENSIONS:
+        raise HTTPException(400, f"Format nicht unterstützt: {suffix}")
+    return suffix
+
+
+async def _save_upload(file: UploadFile, dest: str) -> None:
+    """Upload gestreamt speichern; Grenze beim Kopieren prüfen statt danach (Sprint 3, R3.1).
+    Anfragen mit zu großem Content-Length weist schon die Middleware _limit_upload_size ab."""
+    limit = MAX_UPLOAD_MB * 1024 * 1024
+    written = 0
+    async with aiofiles.open(dest, "wb") as fp:
+        while chunk := await file.read(1024 * 1024):
+            written += len(chunk)
+            if written > limit:
+                break
+            await fp.write(chunk)
+    if written > limit:
+        Path(dest).unlink(missing_ok=True)
+        raise HTTPException(413, f"Datei zu groß. Maximum: {MAX_UPLOAD_MB} MB")
 
 
 def _check_competition(discipline: Optional[str], competition_round: Optional[str]):
@@ -51,9 +75,7 @@ async def upload_video(
     competition_round: Optional[str] = Form(None),
     current_user: Optional[User] = Depends(get_optional_user),
 ) -> UploadResponse:
-    suffix = Path(file.filename or "video.mp4").suffix.lower()
-    if suffix not in ALLOWED_EXTENSIONS:
-        raise HTTPException(400, f"Format nicht unterstützt: {suffix}")
+    suffix = _check_suffix(file)
 
     gait_label = _normalize_gait(gait_label)
     camera_angle = _normalize_angle(camera_angle)
@@ -74,19 +96,7 @@ async def upload_video(
     input_path = str(UPLOADS_DIR / f"{job_id}{suffix}")
     output_path = str(OUTPUTS_DIR / f"{job_id}.mp4")
 
-    # Grenze beim Kopieren prüfen statt danach (Sprint 3, R3.1); Anfragen mit zu großem
-    # Content-Length weist schon die Middleware _limit_upload_size ab.
-    limit = MAX_UPLOAD_MB * 1024 * 1024
-    written = 0
-    async with aiofiles.open(input_path, "wb") as fp:
-        while chunk := await file.read(1024 * 1024):
-            written += len(chunk)
-            if written > limit:
-                break
-            await fp.write(chunk)
-    if written > limit:
-        Path(input_path).unlink(missing_ok=True)
-        raise HTTPException(413, f"Datei zu groß. Maximum: {MAX_UPLOAD_MB} MB")
+    await _save_upload(file, input_path)
 
     job = JobState(
             job_id=job_id,
@@ -117,9 +127,7 @@ async def get_status(job_id: str, db: AsyncSession = Depends(get_db)) -> JobStat
         raise HTTPException(404, "Job nicht gefunden.")
     message = job.message
     if job.status == "queued":
-        ahead = _queue.position(job_id)
-        if ahead is not None:
-            message = _queue_message(ahead)
+        message = _queued_status_message(job_id) or message
     return JobStatus(
         job_id=job.job_id,
         status=job.status,
@@ -298,9 +306,10 @@ async def reanalyse_job(
     db: AsyncSession = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_user),
 ) -> dict:
-    """Neuanalyse in zwei Modi:
-    - mode='gait-only' (Standard): Gangart-Erkennung auf gespeicherten Keypoints. ~2 Sek.
-    - mode='full': Video komplett neu verarbeiten (YOLOv8 + MMPose). Dauert Minuten."""
+    """Schnelle Neuanalyse (mode='gait-only', Standard): Gangart-Erkennung auf den
+    gespeicherten Keypoints, ~2 Sek.
+    mode='full' → 422: die volle Neuanalyse läuft über POST /api/job/{id}/reanalyse-full
+    mit erneut hochgeladenem Originalvideo."""
     import cv2 as _cv2  # type: ignore
     from collections import Counter as _Counter
     from ..mmpose_estimator import MMPosePoseEstimator
@@ -314,27 +323,15 @@ async def reanalyse_job(
         raise HTTPException(404, "Job nicht gefunden oder noch nicht abgeschlossen.")
 
     # ── Vollständige Neuanalyse ─────────────────────────────────────────────
+    # Braucht das Originalvideo (das Ausgabevideo hat 30 fps und das eingezeichnete
+    # Skelett – beides verfälscht die Pose-Schätzung). Das Original wird nach der
+    # Verarbeitung gelöscht → erneut hochladen über /reanalyse-full.
     if mode == "full":
-        import shutil as _shutil
-        if not job.output_path or not Path(job.output_path).exists():
-            raise HTTPException(
-                404,
-                "Ausgabedatei nicht mehr verfügbar – bitte Video neu hochladen.",
-            )
-        # Ausgabe-MP4 als temporäre Eingabe kopieren (Input und Output wären sonst identisch)
-        tmp_input = str(UPLOADS_DIR / f"{job_id}_reanalyse.mp4")
-        _shutil.copy2(job.output_path, tmp_input)
-
-        # Alte Frame-/Keypoint-Daten löschen (werden beim neuen Durchlauf neu angelegt)
-        frame_ids_res = await db.execute(select(Frame.id).where(Frame.video_id == job_id))
-        frame_ids = [r[0] for r in frame_ids_res.all()]
-        if frame_ids:
-            await db.execute(delete(Keypoint).where(Keypoint.frame_id.in_(frame_ids)))
-            await db.execute(delete(Frame).where(Frame.id.in_(frame_ids)))
-        await db.execute(update(Video).where(Video.job_id == job_id).values(input_path=tmp_input))
-        await db.commit()
-        await asyncio.get_running_loop().run_in_executor(None, _enqueue, job_id)
-        return {"job_id": job_id, "mode": "full", "status": "queued"}
+        raise HTTPException(
+            422,
+            "Volle Neuanalyse braucht das Originalvideo – bitte die Datei erneut hochladen "
+            f"(POST /api/job/{job_id}/reanalyse-full, Feld 'file').",
+        )
 
     # ── Schnelle Neuanalyse (nur Gangart auf gespeicherten Keypoints) ───────
     if job.status != "done":
@@ -570,3 +567,80 @@ async def get_frame_keypoints(
         gait=frame_gait,
         speed_ms=frame_speed_ms,
     )
+
+
+# Abweichung der Bildrate, ab der ein erneut hochgeladenes Video als „anderes Video“ gilt
+_FPS_TOLERANCE = 0.02
+
+
+@router.post("/api/job/{job_id}/reanalyse-full")
+async def reanalyse_full(
+    job_id: str,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
+) -> dict:
+    """Volle Neuanalyse mit erneut hochgeladenem Originalvideo.
+
+    Metadaten, Wettkampf-Kontext, Validierungsabschnitt und Annotationen bleiben erhalten.
+    Frames/Keypoints ersetzt der Worker (annotierte Frames werden per frame_nr
+    überschrieben, nicht gelöscht – siehe job_store.prepare_rerun_sync). Damit die
+    Annotationen auf dasselbe Bild zeigen, muss das Video zum ursprünglichen passen
+    (gleiche Bildrate, mindestens so lang wie das letzte annotierte Bild)."""
+    _require_job_id(job_id)
+    await _require_owner(job_id, current_user, db)
+    job = await get_job(db, job_id)
+    if not job:
+        raise HTTPException(404, "Job nicht gefunden.")
+    if job.status in ("queued", "processing"):
+        raise HTTPException(409, "Das Video wird gerade verarbeitet oder wartet darauf – "
+                                 "Neuanalyse erst danach möglich.")
+    suffix = _check_suffix(file)
+
+    # Eigener Dateiname für den Upload; ein evtl. noch vorhandenes altes Original ersetzen.
+    # {job_id}{suffix} hält das Muster ein, das die Wiederaufnahme nach Neustart sucht.
+    input_path = str(UPLOADS_DIR / f"{job_id}{suffix}")
+    tmp_path = str(UPLOADS_DIR / f"{job_id}.{uuid.uuid4().hex[:8]}.tmp.upload")
+    await _save_upload(file, tmp_path)
+
+    loop = asyncio.get_running_loop()
+    try:
+        source_fps = (await db.execute(
+            select(Video.source_fps).where(Video.job_id == job_id)
+        )).scalar_one_or_none()
+        max_annotated = (await db.execute(
+            select(func.max(Frame.frame_nr))
+            .join(Annotation, Annotation.frame_id == Frame.id)
+            .where(Frame.video_id == job_id)
+        )).scalar_one_or_none()
+    except Exception:
+        logger.exception("Plausibilitätsdaten für Job %s nicht lesbar", job_id)
+        source_fps, max_annotated = None, None
+
+    fps, frame_count = await loop.run_in_executor(None, _probe_video, tmp_path)
+    problem: str | None = None
+    if fps <= 0 or frame_count <= 0:
+        problem = "Die Datei lässt sich nicht als Video lesen."
+    elif isinstance(source_fps, (int, float)) and source_fps > 0 \
+            and abs(fps - source_fps) / source_fps > _FPS_TOLERANCE:
+        problem = (f"Das Video passt nicht zum ursprünglichen Upload: {fps:.2f} fps statt "
+                   f"{source_fps:.2f} fps. Bitte das Originalvideo hochladen.")
+    elif isinstance(max_annotated, int) and frame_count <= max_annotated:
+        problem = (f"Das Video ist kürzer als das ursprüngliche ({frame_count} Bilder, annotiert ist "
+                   f"Bild {max_annotated}). Bitte das Originalvideo hochladen.")
+    if problem:
+        Path(tmp_path).unlink(missing_ok=True)
+        raise HTTPException(409 if fps > 0 and frame_count > 0 else 422, problem)
+
+    # Altes Original/alte Kopien ({job_id}_reanalyse.mp4 bis R3.x) entfernen, dann einsetzen
+    for old in UPLOADS_DIR.glob(f"{job_id}*"):
+        if old.is_file() and ".tmp." not in old.name:
+            old.unlink(missing_ok=True)
+    Path(tmp_path).replace(input_path)
+
+    output_path = job.output_path or str(OUTPUTS_DIR / f"{job_id}.mp4")
+    await db.execute(update(Video).where(Video.job_id == job_id)
+                     .values(input_path=input_path, output_path=output_path))
+    await db.commit()
+    await loop.run_in_executor(None, _enqueue, job_id)
+    return {"job_id": job_id, "mode": "full", "status": "queued"}

@@ -186,7 +186,7 @@ async def start_training(
 
     # Prüfen ob bereits ein Training läuft
     with _t_lock:
-        running = [s for s in _states.values() if s.status in ("queued", "running")]
+        running = [s for s in _states.values() if s.status in ("queued", "waiting", "running")]
     if running:
         raise HTTPException(409, "Ein Training läuft bereits. Bitte warten bis es abgeschlossen ist.")
 

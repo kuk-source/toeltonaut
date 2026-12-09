@@ -325,7 +325,7 @@ export async function getTrainingStatus(jobId: number): Promise<TrainingStatusRe
   return res.json() as Promise<TrainingStatusResponse>
 }
 
-export async function reanalyseJob(jobId: string, mode: 'gait-only' | 'full' = 'gait-only'): Promise<{
+export async function reanalyseJob(jobId: string, mode: 'gait-only' = 'gait-only'): Promise<{
   job_id: string
   updated_frames: number
   total_frames: number
@@ -335,6 +335,27 @@ export async function reanalyseJob(jobId: string, mode: 'gait-only' | 'full' = '
     method: 'POST',
     headers: { ...authHeader() as Record<string, string>, 'Content-Type': 'application/json' },
     body: JSON.stringify({ mode }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { detail?: string }
+    throw new Error(err.detail ?? `Neuanalyse fehlgeschlagen: ${res.status}`)
+  }
+  return res.json()
+}
+
+/** Volle Neuanalyse: braucht das Originalvideo erneut (das Original wird nach der
+ *  Verarbeitung gelöscht; das Ausgabevideo mit Skelett-Overlay taugt nicht als Eingabe). */
+export async function reanalyseJobFull(jobId: string, file: File): Promise<{
+  job_id: string
+  mode: 'full'
+  status: 'queued'
+}> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(`${BASE}/job/${jobId}/reanalyse-full`, {
+    method: 'POST',
+    headers: authHeader() as Record<string, string>,
+    body: form,
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({})) as { detail?: string }

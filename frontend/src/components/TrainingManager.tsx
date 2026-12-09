@@ -127,6 +127,7 @@ export default function TrainingManager() {
   const oneClickLabel = (() => {
     if (oneClickPhase === 'starting') return t('training.oneClickPhase1')
     if (oneClickPhase === 'running') {
+      if (trainingStatus?.status === 'waiting') return t('training.waitingForVideo')
       if (trainingStatus?.status === 'queued') return t('training.trainingStarting')
       if (trainingStatus && trainingStatus.total_epochs > 0) {
         const pct = Math.round((trainingStatus.epoch / trainingStatus.total_epochs) * 100)
@@ -170,7 +171,9 @@ export default function TrainingManager() {
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-gletscherblau font-medium">
-                {trainingStatus.status === 'queued'
+                {trainingStatus.status === 'waiting'
+                  ? t('training.waitingForVideo')
+                  : trainingStatus.status === 'queued'
                   ? t('training.trainingStarting')
                   : t('training.trainingEpoch', { epoch: trainingStatus.epoch, total: trainingStatus.total_epochs })}
               </span>

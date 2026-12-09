@@ -155,7 +155,26 @@
       "unvalidated": "Nicht validiert: Die Bodenkontakt-Erkennung kann Vorder- und Hinterbeine unterschiedlich stark überschätzen. Nur als Rohwert lesen."
     },
     "outOfGait": {
-      "title": "Aus der Gangart gefallen"
+      "title": "Aus der Gangart gefallen",
+      "kind": {
+        "trab": "Trab",
+        "pass": "Pass",
+        "galopp": "Galopp"
+      },
+      "lead": {
+        "rechts": "Rechtsgalopp",
+        "links": "Linksgalopp"
+      },
+      "episode_one": "{{count}} Zyklus, {{seconds}} s",
+      "episode_other": "{{count}} Zyklen, {{seconds}} s",
+      "galoppHint": "Galopp erkannt an der Dreitakt-Fußfolge (diagonales Paar fußt gemeinsam, Hinter- und Vorderbeine nicht im Gegentakt). Gezählt erst ab 2 direkt aufeinanderfolgenden Zyklen mit gleicher Führung – einzelne Zyklen gelten als Messartefakt."
+    },
+    "errorTypes": {
+      "trabeinlage": "Trabeinlage",
+      "pass_einlage": "Pass-Einlage",
+      "unregelmaessiger_takt": "Unregelmäßiger Takt",
+      "aus_der_gangart": "Aus der Gangart",
+      "galopp_einlage": "Galoppsprung"
     }
   },
   "rennpass": {
@@ -242,8 +261,10 @@
     "modeFullTitle": "Vollständig",
     "modeFullDesc": "Video komplett neu verarbeiten: YOLOv8 + MMPose + Re-Encoding.",
     "modeFullDuration": "Minuten",
-    "modeFullDetail": "Skelett-Overlay wird aktualisiert. Dauert je nach Videolänge.",
-    "start": "Analyse starten"
+    "modeFullDetail": "Skelett-Overlay wird aktualisiert. Originalvideo erneut hochladen nötig.",
+    "start": "Analyse starten",
+    "fullNeedsOriginal": "Das Originalvideo wird nach der Analyse gelöscht. Für die volle Neuanalyse bitte dieselbe Datei erneut auswählen – Metadaten und Annotationen bleiben erhalten.",
+    "chooseOriginal": "Originalvideo auswählen…"
   },
   "auth": {
     "login": "Anmelden",
@@ -309,7 +330,8 @@
     "modelActive": "Aktuell aktiv",
     "modelActiveBadge": "AKTIV",
     "modelNoTag": "Kein Modell-Tag",
-    "modelNoMetrics": "Noch keine Metriken"
+    "modelNoMetrics": "Noch keine Metriken",
+    "waitingForVideo": "Wartet auf Videoverarbeitung…"
   },
   "trainingUpload": {
     "dropzoneLabel": "Lern-Video hierher ziehen",
@@ -562,6 +584,12 @@
     "human": "Korrektur",
     "model": "Modell",
     "sampleInterval": "Abtastintervall {{ms}} ms",
-    "close": "Schließen"
+    "close": "Schließen",
+    "verdictItems": {
+      "keypoint_error_high": "Keypoint-Fehler bis {{pct}} % der Hubhöhe ({{leg}}) – größer als das Kontaktband ({{band_pct}} %); die Bodenkontakt-Erkennung ist dort vom Modellfehler bestimmt.",
+      "keypoint_error_ok": "Keypoint-Fehler höchstens {{pct}} % der Hubhöhe – kleiner als das Kontaktband ({{band_pct}} %); das Modell reicht für die Kontakt-Erkennung.",
+      "takt_agreement": "Takt: Modell meldet {{model_irregular}}/{{total}} Zyklen unregelmäßig, nach den Korrekturen {{human_irregular}}/{{total}} (Übereinstimmung {{agree}}/{{total}}).",
+      "stance_compare": "Standphase hinten/vorn: Modell {{model_hind}} %/{{model_front}} %, korrigiert {{human_hind}} %/{{human_front}} %."
+    }
   }
 }

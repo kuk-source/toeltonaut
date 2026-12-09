@@ -17,6 +17,7 @@ from .models import (
 )
 from . import job_store
 from .job_queue import JobQueue
+from .cpu_slot import cpu_slot, kind_of
 from .video_processor import get_processor
 
 
@@ -37,6 +38,9 @@ def _require_job_id(job_id: str) -> None:
 
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
+
+
+WAIT_FOR_TRAINING_MSG = "Wartet auf laufendes Fine-Tuning – startet danach automatisch."
 
 
 ALLOWED_GAITS = {"Tölt", "Trab", "Schritt", "Galopp", "Rennpass", "Gemischt"}
@@ -117,17 +121,46 @@ def _run_processing(job_id: str) -> None:
     if job is None:  # gelöscht, während er in der Warteschlange stand
         logger.info("Job %s vor der Verarbeitung gelöscht – übersprungen", job_id)
         return
+
+    def _on_wait(blocker: str) -> None:
+        if kind_of(blocker) == "training":
+            job_store.update_sync(job_id, message=WAIT_FOR_TRAINING_MSG)
+
+    # Nie gleichzeitig mit einem Fine-Tuning (CPU-Doppellast) – wartet ggf. auf dessen Ende
+    with cpu_slot.hold(f"video:{job_id}", on_wait=_on_wait):
+        _process_job(job_id)
+
+
+def _process_job(job_id: str) -> None:
+    job = job_store.get_sync(job_id)  # neu lesen: Warten auf das Training kann lange dauern
+    if job is None:
+        logger.info("Job %s während des Wartens gelöscht – übersprungen", job_id)
+        return
     job_store.update_sync(job_id, status="processing", progress=0,
                           message="Verarbeitung gestartet...")
 
     try:
+        # Reste eines früheren Laufs (volle Neuanalyse / Neustart) entfernen –
+        # annotierte Frames bleiben erhalten (siehe job_store.prepare_rerun_sync)
+        kept = job_store.prepare_rerun_sync(job_id)
+        if kept:
+            logger.info("Job %s: %d annotierte Frames bleiben bei der Neuanalyse erhalten", job_id, kept)
         detected_gait, detected_angle, speed_ms, output_fps = get_processor().process(
             job.input_path, job.output_path, job_store.ProgressWriter(job_id),
             video_db_id=job_id, stockmass_cm=job.stockmass_cm,
         )
         if UPLOAD_TTL_HOURS == 0:
             Path(job.input_path).unlink(missing_ok=True)
-        done = dict(status="done", progress=100, message="Analyse abgeschlossen!",
+        message = "Analyse abgeschlossen!"
+        try:
+            stale = job_store.finish_rerun_sync(job_id)
+        except Exception:
+            logger.exception("Nachbereitung für Job %s fehlgeschlagen", job_id)
+            stale = 0
+        if stale:
+            message += (f" {stale} annotierte Frame{'s' if stale != 1 else ''} ohne neue Erkennung"
+                        " (Annotation bleibt erhalten).")
+        done = dict(status="done", progress=100, message=message,
                     gait_detected=detected_gait, speed_ms=speed_ms, output_fps=output_fps)
         if UPLOAD_TTL_HOURS == 0:
             done["input_path"] = ""
@@ -148,10 +181,32 @@ def _run_processing(job_id: str) -> None:
 _queue = JobQueue(_run_processing)
 
 
+def _probe_video(path: str) -> tuple[float, int]:
+    """(fps, Bildanzahl) einer Videodatei; (0, 0), wenn sie sich nicht öffnen lässt."""
+    import cv2  # type: ignore
+    cap = cv2.VideoCapture(path)
+    try:
+        if not cap.isOpened():
+            return 0.0, 0
+        return float(cap.get(cv2.CAP_PROP_FPS) or 0.0), int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    finally:
+        cap.release()
+
+
 def _queue_message(ahead: int) -> str:
     if ahead <= 0:
         return "Warte auf Verarbeitung..."
     return f"In der Warteschlange – {ahead} Video{'s' if ahead != 1 else ''} davor"
+
+
+def _queued_status_message(job_id: str) -> str | None:
+    """Live-Meldung für einen wartenden Job (None = nicht in der Warteschlange)."""
+    ahead = _queue.position(job_id)
+    if ahead is None:
+        return None
+    if ahead == 0 and _queue.current == job_id and cpu_slot.holder_kind() == "training":
+        return WAIT_FOR_TRAINING_MSG
+    return _queue_message(ahead)
 
 
 def _enqueue(job_id: str) -> None:
@@ -183,10 +238,8 @@ def _recover_unfinished_jobs() -> None:
                     continue
                 for tmp in OUTPUTS_DIR.glob(f"{job_id}*.tmp.*"):
                     tmp.unlink(missing_ok=True)
-                # Teilweise geschriebene Frames verwerfen, der Lauf beginnt von vorn
-                cur.execute("DELETE FROM keypoints WHERE frame_id IN "
-                            "(SELECT id FROM frames WHERE video_id = %s)", (job_id,))
-                cur.execute("DELETE FROM frames WHERE video_id = %s", (job_id,))
+                # Teilweise geschriebene Frames verwirft der Worker vor dem neuen Lauf
+                # (job_store.prepare_rerun_sync) – annotierte Frames bleiben dabei erhalten.
                 cur.execute("UPDATE videos SET input_path = %s, output_path = %s WHERE job_id = %s",
                             (upload, output_path or str(OUTPUTS_DIR / f"{job_id}.mp4"), job_id))
                 requeue.append(job_id)
@@ -200,11 +253,14 @@ def _recover_unfinished_jobs() -> None:
 
 def _cleanup_expired_files() -> None:
     """Ausgaben nach OUTPUT_TTL_HOURS löschen (Status 'expired'), Uploads nach
-    UPLOAD_TTL_HOURS (falls > 0). Alter = seit dem Upload (created_at)."""
+    UPLOAD_TTL_HOURS (falls > 0). Alter = seit der letzten Verarbeitung
+    (processed_at, seit 0005 – sonst würde die Ausgabe einer vollen Neuanalyse eines alten
+    Videos sofort gelöscht), für Altjobs ohne processed_at seit dem Upload (created_at)."""
     with job_store._connect() as conn, conn.cursor() as cur:
         cur.execute(
             "UPDATE videos SET status = 'expired', message = %s "
-            "WHERE status = 'done' AND created_at < now() - make_interval(hours => %s) "
+            "WHERE status = 'done' "
+            "AND COALESCE(processed_at, created_at) < now() - make_interval(hours => %s) "
             "RETURNING output_path",
             (f"Ausgabedatei nach {OUTPUT_TTL_HOURS}h automatisch gelöscht.", OUTPUT_TTL_HOURS),
         )
@@ -215,7 +271,8 @@ def _cleanup_expired_files() -> None:
                 "UPDATE videos v SET input_path = '' FROM "
                 "(SELECT job_id, input_path FROM videos WHERE input_path <> '' "
                 " AND status NOT IN ('queued', 'processing') "
-                " AND created_at < now() - make_interval(hours => %s) FOR UPDATE) old "
+                " AND COALESCE(processed_at, created_at) < now() - make_interval(hours => %s)"
+                " FOR UPDATE) old "
                 "WHERE v.job_id = old.job_id RETURNING old.input_path",
                 (UPLOAD_TTL_HOURS,),
             )

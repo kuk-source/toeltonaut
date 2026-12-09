@@ -128,7 +128,13 @@ class _DbWriter:
         y1, y2 = bbox_y if bbox_y else (None, None)
         self._cur.execute(
             "INSERT INTO frames (video_id, frame_nr, timestamp_ms, gait, is_side_view, speed_ms, bbox_y1, bbox_y2)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+            # Annotierte Frames eines früheren Laufs bleiben bei der Neuanalyse stehen
+            # (job_store.prepare_rerun_sync) und werden hier überschrieben – Annotation bleibt.
+            " ON CONFLICT (video_id, frame_nr) DO UPDATE SET timestamp_ms = EXCLUDED.timestamp_ms,"
+            " gait = EXCLUDED.gait, is_side_view = EXCLUDED.is_side_view, speed_ms = EXCLUDED.speed_ms,"
+            " bbox_y1 = EXCLUDED.bbox_y1, bbox_y2 = EXCLUDED.bbox_y2"
+            " RETURNING id",
             (self._video_id, frame_nr, timestamp_ms, gait, is_side_view, speed_ms, y1, y2),
         )
         row = self._cur.fetchone()

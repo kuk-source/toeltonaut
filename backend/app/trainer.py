@@ -27,7 +27,8 @@ logger = logging.getLogger(__name__)
 @dataclass
 class TrainingState:
     job_id: int
-    status: str = "queued"   # queued | running | done | error
+    status: str = "queued"   # queued | waiting | running | done | error
+    # waiting = wartet auf laufende Videoverarbeitung (gemeinsamer cpu_slot)
     epoch: int = 0
     total_epochs: int = 50
     loss: float = 0.0
@@ -301,15 +302,35 @@ def start_training_thread(
     output_model_path: str,
     db_url: str,
 ) -> None:
-    """Daemon-Thread-Einstiegspunkt. Schreibt Ergebnis via psycopg3 in DB."""
+    """Daemon-Thread-Einstiegspunkt. Schreibt Ergebnis via psycopg3 in DB.
+
+    Läuft nie gleichzeitig mit einer Videoverarbeitung (gemeinsamer ``cpu_slot``):
+    solange ein Video verarbeitet wird, steht der Status auf ``waiting``."""
+    from .cpu_slot import cpu_slot, kind_of
+
+    def _on_wait(blocker: str) -> None:
+        with _lock:
+            st = _states.get(job_id)
+            if st and st.status == "queued":
+                st.status = "waiting"
+                st.message = ("Wartet auf Videoverarbeitung – startet automatisch, "
+                              "sobald das aktuelle Video fertig ist."
+                              if kind_of(blocker) == "video" else "Wartet auf freie Rechenzeit.")
+
     try:
-        result = run_finetuning(
-            job_id=job_id,
-            zip_path=zip_path,
-            base_checkpoint=base_checkpoint,
-            base_config=base_config,
-            output_model_path=output_model_path,
-        )
+        with cpu_slot.hold(f"training:{job_id}", on_wait=_on_wait):
+            with _lock:
+                st = _states.get(job_id)
+                if st:
+                    st.status = "running"
+                    st.message = ""
+            result = run_finetuning(
+                job_id=job_id,
+                zip_path=zip_path,
+                base_checkpoint=base_checkpoint,
+                base_config=base_config,
+                output_model_path=output_model_path,
+            )
         with _lock:
             st = _states.get(job_id)
             if st:

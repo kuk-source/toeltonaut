@@ -95,6 +95,16 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Restarbeiten Sprint 3/4 (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Volle Neuanalyse nur mit Originalvideo:</strong> Bisher diente das Ausgabevideo (30&nbsp;fps, Skelett eingezeichnet) als Eingabe – das verfälschte die Pose-Schätzung. Neuer Endpunkt <code>POST /api/job/{id}/reanalyse-full</code> mit Datei-Upload; Dialog in der Video-Bibliothek mit Dateiauswahl, auch für abgelaufene/fehlerhafte Videos. Annotationen bleiben bei jeder Neuverarbeitung erhalten (vorher per Cascade gelöscht).</li>
+          <li><strong>Training und Videoverarbeitung nacheinander:</strong> Gemeinsamer CPU-Slot (<code>app/cpu_slot.py</code>); Training zeigt „Wartet auf Videoverarbeitung …“, Videos warten auf ein laufendes Fine-Tuning.</li>
+          <li><strong>Ausgabe-TTL</strong> zählt ab der letzten Verarbeitung (<code>videos.processed_at</code>, Alembic <code>0005</code>) – eine Neuanalyse alter Videos wird nicht mehr sofort weggeräumt.</li>
+          <li><strong>Galopp-Sprünge im Tölt:</strong> ≥ 2 Zyklen mit Galopp-Fußfolge und gleicher Führung → „aus der Gangart gefallen“ (Notenobergrenze 6,5/7,5), Fehlertyp <code>galopp_einlage</code>, Führung in der Score-Karte. Nur an synthetischen Daten geprüft; Kappi unverändert (6,02).</li>
+          <li><strong>Huf-Validierung</strong> liefert <code>verdict_items</code> – Bewertung jetzt auch auf Englisch.</li>
+          <li><strong>Vite 8</strong> + plugin-react 6, Node 22 im Build; <code>npm audit</code> 0 Meldungen.</li>
+        </ul>
+
         <h4 class="text-green">Sprint 5 (R5.3) – Huf-Validierung: erst messen, dann trainieren (Dezember 2026)</h4>
         <ul>
           <li><strong>Neu:</strong> Huf-Validierung im Annotationstool. Ein 2-s-Prüfabschnitt wird automatisch gewählt (möglichst viele als unregelmäßig gemeldete Tölt-Zyklen). Der Nutzer korrigiert dort nur die 4 Fesselgelenke (~60 Frames); das Panel zeigt den Fortschritt und springt zum nächsten offenen Frame.</li>

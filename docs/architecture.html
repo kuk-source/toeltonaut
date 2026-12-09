@@ -127,6 +127,7 @@
             <tr><td><code>main.py</code></td><td>FastAPI-App, Middleware, Startup (Migrationen, Wiederaufnahme), bindet die Router ein</td></tr>
             <tr><td><code>routers/</code></td><td>Endpunkte nach Bereich: <code>jobs</code> (Upload, Status, Videos, Frames, Neuanalyse), <code>analysis</code> (Takt, Gangart-Abschnitte, Scores, CSV), <code>auth</code>, <code>annotations</code>, <code>export</code>, <code>training</code>, <code>admin</code>, <code>validation</code> (Huf-Validierung)</td></tr>
             <tr><td><code>core.py</code></td><td>Verarbeitung eines Jobs, Warteschlange, Wiederaufnahme nach Neustart, TTL-Bereinigung, Besitzer-Prüfung, Validierung</td></tr>
+            <tr><td><code>cpu_slot.py</code></td><td>Prozessweiter, fairer CPU-Slot: Videoverarbeitung und Fine-Tuning laufen nie gleichzeitig (Reihenfolge nach Anfrage; Freigabe immer im <code>finally</code>)</td></tr>
             <tr><td><code>job_store.py</code></td><td>Job-Zustand in der Tabelle <code>videos</code> – einzige Quelle (kein In-Memory-Dict mehr); Fortschritt gedrosselt (≤ 1 Schreibvorgang/s)</td></tr>
             <tr><td><code>migrations.py</code> + <code>alembic/</code></td><td>Alembic-Migrationen, beim Start <code>upgrade head</code></td></tr>
             <tr><td><code>coco_export.py</code></td><td>COCO-JSON/ZIP-Erzeugung für Einzel- und Sammel-Export</td></tr>
@@ -161,7 +162,10 @@
                               Job-ID zurück ans Frontend
 
 2. Ein Worker-Thread  ──►  VideoProcessor.process()  (ein Video nach dem anderen, FIFO;
-   │                       nach Neustart: queued/processing aus DB neu einreihen)
+   │                       nach Neustart: queued/processing aus DB neu einreihen;
+   │                       wartet auf den CPU-Slot, falls ein Fine-Tuning läuft)
+   ├─ Vorbereitung          prepare_rerun: alte Keypoints + nicht annotierte Frames weg,
+   │                        annotierte Frames bleiben (Upsert über video_id, frame_nr)
    │
    ├─ Takt-Wahl             app/strides.py: Analyse ≥ 50 Hz (60 fps → jedes Bild),
    │                        Ausgabevideo ~30 fps; fps + Strides in videos gespeichert

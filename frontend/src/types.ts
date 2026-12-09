@@ -108,8 +108,10 @@ export interface ToltScoreData {
   confidence?: number
   discipline?: string | null
   competition_round?: string | null
-  /** R4.1: ≥2 direkt aufeinanderfolgende Trab-/Pass-Zyklen */
+  /** R4.1: ≥2 direkt aufeinanderfolgende Trab-/Pass-/Galopp-Zyklen */
   out_of_gait?: OutOfGaitEpisode[]
+  /** Zyklen in Galopp-Episoden (zählen nicht zu implausible_strides) */
+  galopp_strides?: number
   score_cap?: number | null
   score_cap_reason?: string | null
   /** R4.2: LAP je Zyklus über Schrittfrequenz */
@@ -119,7 +121,9 @@ export interface ToltScoreData {
 }
 
 export interface OutOfGaitEpisode {
-  kind: 'trab' | 'pass'
+  kind: 'trab' | 'pass' | 'galopp'
+  /** Nur bei Galopp: Führbein */
+  lead?: 'rechts' | 'links' | null
   frame_start: number
   frame_end: number
   t_start_ms: number
@@ -211,14 +215,15 @@ export interface TrainingJobItem {
   mlflow_run_id: string | null
   metrics: Record<string, unknown> | null
   created_at: string
-  status?: 'queued' | 'running' | 'done' | 'error'
+  status?: 'queued' | 'waiting' | 'running' | 'done' | 'error'
   epoch?: number
   total_epochs?: number
 }
 
 export interface TrainingStatusResponse {
   job_id: number
-  status: 'queued' | 'running' | 'done' | 'error'
+  /** waiting = wartet auf laufende Videoverarbeitung (nie beides gleichzeitig) */
+  status: 'queued' | 'waiting' | 'running' | 'done' | 'error'
   epoch: number
   total_epochs: number
   loss: number
@@ -292,8 +297,15 @@ export interface HoofValidationResult {
   strides_model: number
   stance: Record<'human' | 'model', { hind: number | null; front: number | null }>
   sample_interval_ms: number | null
+  /** Deutsche Sätze (rückwärtskompatibel) – UI nutzt verdict_items */
   verdict: string[]
+  verdict_items?: HoofVerdictItem[]
 }
+
+export type HoofVerdictItem =
+  | { code: 'keypoint_error_high' | 'keypoint_error_ok'; params: { pct: number; leg: string; band_pct: number } }
+  | { code: 'takt_agreement'; params: { model_irregular: number; human_irregular: number; agree: number; total: number } }
+  | { code: 'stance_compare'; params: { model_hind: number; model_front: number; human_hind: number; human_front: number } }
 
 export interface HoofValidation {
   segment: { start_frame: number; end_frame: number } | null

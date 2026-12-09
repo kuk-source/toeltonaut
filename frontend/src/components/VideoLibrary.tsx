@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getVideos, deleteJob, getDownloadUrl, getExportUrl, getCocoZipUrl, resetAnnotations, reanalyseJob } from '../api/client'
+import { getVideos, deleteJob, getDownloadUrl, getExportUrl, getCocoZipUrl, resetAnnotations, reanalyseJob, reanalyseJobFull } from '../api/client'
 import type { VideoEntry } from '../types'
 import StatsDashboard from './StatsDashboard'
 import AnnotationTool from './AnnotationTool'
@@ -103,6 +103,7 @@ export default function VideoLibrary({ onSelect }: Props) {
   const [reanalysingId, setReanalysingId]     = useState<string | null>(null)
   const [reanalyseOkId, setReanalyseOkId]     = useState<string | null>(null)
   const [reanalyseModalId, setReanalyseModalId] = useState<string | null>(null)
+  const [reanalyseError, setReanalyseError]   = useState<{ jobId: string; message: string } | null>(null)
 
   const [gaitFilter,   setGaitFilter]   = useState<GaitFilter>('Alle')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('Alle')
@@ -159,16 +160,42 @@ export default function VideoLibrary({ onSelect }: Props) {
     }
   }
 
-  const handleReanalyse = async (jobId: string, mode: 'gait-only' | 'full') => {
+  const handleReanalyse = async (jobId: string, mode: 'gait-only' | 'full', file?: File) => {
     setReanalyseModalId(null)
+    setReanalyseError(null)
     setReanalysingId(jobId)
     try {
-      await reanalyseJob(jobId, mode)
+      if (mode === 'full') {
+        if (!file) return
+        await reanalyseJobFull(jobId, file)
+        void fetchVideos()   // Status „Warteschlange“ sofort zeigen
+      } else {
+        await reanalyseJob(jobId, mode)
+      }
       setReanalyseOkId(jobId)
       setTimeout(() => { setReanalyseOkId(null); void fetchVideos() }, 3000)
-    } catch { /* Fehler still ignorieren – Button wird einfach wieder aktiv */ }
+    } catch (e) {
+      // Volle Neuanalyse: Meldung zeigen (z. B. „Video passt nicht zum ursprünglichen Upload“)
+      if (mode === 'full') setReanalyseError({ jobId, message: e instanceof Error ? e.message : String(e) })
+    }
     finally { setReanalysingId(null) }
   }
+
+  const reanalyseButton = (entry: VideoEntry) => (
+    reanalysingId === entry.job_id ? (
+      <span className="text-xs text-gletscherblau/60 px-1">{t('library.reanalysing')}</span>
+    ) : reanalyseOkId === entry.job_id ? (
+      <span className="text-xs text-nordlicht px-1">{t('library.reanalyseOk')}</span>
+    ) : (
+      <button
+        onClick={(e) => { e.stopPropagation(); setReanalyseError(null); setReanalyseModalId(entry.job_id) }}
+        className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/40 hover:text-gletscherblau hover:border-gletscherblau/40 transition-colors"
+        title={reanalyseError?.jobId === entry.job_id ? reanalyseError.message : undefined}
+      >
+        {t('library.reanalyse')}
+      </button>
+    )
+  )
 
   const filtered = useMemo(() => {
     setVisibleCount(12)
@@ -401,6 +428,13 @@ export default function VideoLibrary({ onSelect }: Props) {
               </div>
 
               <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                {reanalyseError?.jobId === entry.job_id && (
+                  <span className="text-xs text-flaggenrot max-w-[16rem] truncate" title={reanalyseError.message}>
+                    {reanalyseError.message}
+                  </span>
+                )}
+                {/* Ausgabe abgelaufen / Fehler: nur volle Neuanalyse mit Originalvideo */}
+                {(entry.status === 'expired' || entry.status === 'error') && reanalyseButton(entry)}
                 {entry.status === 'done' && (<>
                   <a
                     href={getDownloadUrl(entry.job_id)}
@@ -410,18 +444,7 @@ export default function VideoLibrary({ onSelect }: Props) {
                   >
                     {t('library.download')}
                   </a>
-                  {reanalysingId === entry.job_id ? (
-                    <span className="text-xs text-gletscherblau/60 px-1">{t('library.reanalysing')}</span>
-                  ) : reanalyseOkId === entry.job_id ? (
-                    <span className="text-xs text-nordlicht px-1">{t('library.reanalyseOk')}</span>
-                  ) : (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setReanalyseModalId(entry.job_id) }}
-                      className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/40 hover:text-gletscherblau hover:border-gletscherblau/40 transition-colors"
-                    >
-                      {t('library.reanalyse')}
-                    </button>
-                  )}
+                  {reanalyseButton(entry)}
                   <button
                     onClick={(e) => { e.stopPropagation(); setAnnotatingId(entry.job_id) }}
                     className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/20 text-geysirweiss/60 hover:border-gletscherblau hover:text-gletscherblau transition-colors"
@@ -560,7 +583,8 @@ export default function VideoLibrary({ onSelect }: Props) {
     {reanalyseModalId && (
       <ReanalyseModal
         onClose={() => setReanalyseModalId(null)}
-        onConfirm={(mode) => void handleReanalyse(reanalyseModalId, mode)}
+        onConfirm={(mode, file) => void handleReanalyse(reanalyseModalId, mode, file)}
+        fullOnly={videos.find(e => e.job_id === reanalyseModalId)?.status !== 'done'}
       />
     )}
     {editingId && (() => {

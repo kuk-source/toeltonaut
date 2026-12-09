@@ -48,6 +48,8 @@ class Video(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    """Ende der letzten Verarbeitung – Basis der Ausgabe-TTL (None = Altjob → created_at)."""
     user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id"), nullable=True, index=True
     )

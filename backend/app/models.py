@@ -95,8 +95,11 @@ class ToltErrorModel(BaseModel):
 
 
 class OutOfGaitEpisode(BaseModel):
-    """R4.1: ≥2 direkt aufeinanderfolgende Zyklen mit Trab- oder Pass-Fußfolge."""
+    """R4.1: ≥2 direkt aufeinanderfolgende Zyklen mit Trab-, Pass- oder Galopp-Fußfolge."""
     kind: str
+    """'trab' | 'pass' | 'galopp'"""
+    lead: Optional[str] = None
+    """Nur bei Galopp: 'rechts' | 'links' (Führbein)."""
     frame_start: int
     frame_end: int
     t_start_ms: float
@@ -169,6 +172,8 @@ class ToltScoreResponse(BaseModel):
     discipline: Optional[str] = None
     competition_round: Optional[str] = None
     out_of_gait: List[OutOfGaitEpisode] = []
+    galopp_strides: int = 0
+    """Zyklen in Galopp-Episoden (R4.1) – zählen nicht zu implausible_strides."""
     score_cap: Optional[float] = None
     score_cap_reason: Optional[str] = None
     lap_tempo: Optional[LapTempo] = None
@@ -251,14 +256,14 @@ class TrainingJobItem(BaseModel):
     mlflow_run_id: Optional[str] = None
     metrics: Optional[dict] = None
     created_at: str
-    status: Optional[str] = None         # queued | running | done | error (nur laufende Jobs)
+    status: Optional[str] = None         # queued | waiting | running | done | error (nur laufende Jobs)
     epoch: Optional[int] = None
     total_epochs: Optional[int] = None
 
 
 class TrainingStatusResponse(BaseModel):
     job_id: int
-    status: str                           # queued | running | done | error
+    status: str                           # queued | waiting | running | done | error
     epoch: int
     total_epochs: int
     loss: float

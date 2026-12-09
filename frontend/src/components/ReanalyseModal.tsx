@@ -1,11 +1,16 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 type Mode = 'gait-only' | 'full'
 
+const ALLOWED_EXT = ['.mp4', '.mov', '.avi', '.mkv', '.webm']
+
 interface Props {
   onClose: () => void
-  onConfirm: (mode: Mode) => void
+  /** mode 'full' liefert immer das erneut ausgewählte Originalvideo mit */
+  onConfirm: (mode: Mode, file?: File) => void
+  /** Nur volle Neuanalyse anbieten (z. B. Ausgabe abgelaufen oder Fehler) */
+  fullOnly?: boolean
 }
 
 const MODE_DEFS: {
@@ -34,9 +39,13 @@ const MODE_DEFS: {
   },
 ]
 
-export default function ReanalyseModal({ onClose, onConfirm }: Props) {
+export default function ReanalyseModal({ onClose, onConfirm, fullOnly = false }: Props) {
   const { t } = useTranslation()
-  const [selected, setSelected] = useState<Mode>('gait-only')
+  const [selected, setSelected] = useState<Mode>(fullOnly ? 'full' : 'gait-only')
+  const [file, setFile] = useState<File | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const modes = fullOnly ? MODE_DEFS.filter(m => m.id === 'full') : MODE_DEFS
+  const canStart = selected === 'gait-only' || file !== null
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -73,7 +82,7 @@ export default function ReanalyseModal({ onClose, onConfirm }: Props) {
 
         {/* Mode Cards */}
         <div className="p-4 space-y-3">
-          {MODE_DEFS.map((m) => {
+          {modes.map((m) => {
             const isActive = selected === m.id
             return (
               <button
@@ -99,13 +108,35 @@ export default function ReanalyseModal({ onClose, onConfirm }: Props) {
               </button>
             )
           })}
+
+          {/* Volle Neuanalyse braucht das Originalvideo erneut */}
+          {selected === 'full' && (
+            <div className="rounded-xl border border-white/10 bg-vulkan/40 px-4 py-3 space-y-2">
+              <p className="text-geysirweiss/60 text-xs leading-relaxed">{t('reanalyse.fullNeedsOriginal')}</p>
+              <input
+                ref={fileInput}
+                type="file"
+                accept={ALLOWED_EXT.join(',')}
+                className="hidden"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-gletscherblau/40 text-gletscherblau hover:bg-islandblau/20 transition-colors truncate"
+              >
+                {file ? file.name : t('reanalyse.chooseOriginal')}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Footer */}
         <div className="flex gap-3 px-4 pb-4">
           <button
-            onClick={() => onConfirm(selected)}
-            className="flex-1 bg-nordlicht hover:bg-nordlicht/80 text-vulkan font-semibold py-2.5 rounded-lg text-sm transition-colors"
+            onClick={() => { if (canStart) onConfirm(selected, selected === 'full' ? file ?? undefined : undefined) }}
+            disabled={!canStart}
+            className="flex-1 bg-nordlicht hover:bg-nordlicht/80 disabled:opacity-40 disabled:cursor-not-allowed text-vulkan font-semibold py-2.5 rounded-lg text-sm transition-colors"
           >
             {t('reanalyse.start')}
           </button>
