@@ -599,24 +599,31 @@ class TrainingState          # job_id, status, epoch, total_epochs, loss, output
     <!-- AI CONFIG -->
     <section id="ai-config" class="section-anchor">
       <h2>AI-Konfiguration wechseln</h2>
-      <p>Modell-Version in <code>backend/config.yaml</code> setzen, dann Backend neu starten:</p>
-      <pre><code># v0.1 – Proportionale Keypoints (Standard, kein zusätzliches Setup)
-ai:
-  model_version: "v0.1"
-  model_path: "yolov8n.pt"
-
-# v0.2 – MMPose hrnet_w32_horse10 (22 Keypoints, mAP ~88%)
-ai:
-  model_version: "v0.2-mmpose"
-  model_path: "yolov8n.pt"
-  pose_model: "hrnet_w32_horse10"
-  pose_config: "/path/to/td-hm_hrnet-w32_8xb64-100e_horse10-256x256.py"
-  device: "cpu"</code></pre>
-
+      <p>Modell-Version in <code>backend/config.yaml</code> setzen (wird ins Backend gemountet), dann <code>docker compose restart backend</code>. Alle Modelle sind im Image enthalten – kein manuelles Nachinstallieren.</p>
+      <table>
+        <thead><tr><th><code>model_version</code></th><th>Pose-Modell</th><th>Hinweis</th></tr></thead>
+        <tbody>
+          <tr><td><code>v0.3-superanimal</code> (Standard)</td><td>DeepLabCut SuperAnimal-Quadruped HRNet-W32 als ONNX, 39 KP → auf Horse-10-Schema abgebildet</td><td>Robust bei gerittenen Pferden; links/rechts anatomisch (kein Spiegeln nach Blickrichtung). Fallback: <code>pose_model_fallback</code></td></tr>
+          <tr><td><code>v0.2-rtmpose</code></td><td>HRNet-W32 Horse-10 als ONNX (22 KP)</td><td>Bisheriger Standard; auf Islandpferden mit Reiter unzuverlässig (Benchmark 12/2026)</td></tr>
+          <tr><td><code>v0.2-mmpose</code></td><td>HRNet-W32 Horse-10 über MMPose</td><td>Fallback, langsamer</td></tr>
+          <tr><td><code>v0.1</code></td><td>proportionale Keypoints</td><td>nur Demo</td></tr>
+        </tbody>
+      </table>
+      <pre><code>ai:
+  model_version: "v0.3-superanimal"
+  model_path: "yolov8n.pt"                                        # YOLO-Pferdedetektor (liefert die Box)
+  pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"
+  pose_model_fallback: "/app/models/horse10_hrnet_w32.onnx"       # falls SuperAnimal fehlt
+  rider_masking: false</code></pre>
+      <h3>SuperAnimal-Pipeline</h3>
+      <ul>
+        <li><strong>Build:</strong> Docker-Stufe <code>superanimal-export</code> installiert <code>deeplabcut==3.0.3</code>, lädt die Gewichte und exportiert mit <code>models/export_onnx_superanimal.py</code> nach ONNX (Abgleich PyTorch↔ONNX &lt; 1e-3). Ins Produktions-Image kommen nur <code>.onnx</code>, <code>.names.json</code> und <code>SUPERANIMAL_LICENSE.txt</code>.</li>
+        <li><strong>Inferenz</strong> (<code>app/superanimal_estimator.py</code>): quadratischer Ausschnitt um die YOLO-Box (wie DLC <code>top_down_crop</code>), 256×256, ImageNet-Norm, Heatmap-argmax (Stride 4). Verifiziert gegen DeepLabCut: Median-Abweichung 0 px. ~85 ms/Frame (CPU, 1920 px).</li>
+        <li><strong>Mapping:</strong> SuperAnimal hat keinen Fesselgelenk-Punkt – <code>*_paw</code> (Huf) wird für <code>*fetlock</code> und <code>*foot</code> verwendet; „knee“ vorne = Karpus, hinten = Sprunggelenk. <code>Midshoulder</code> hat keine Entsprechung (Konfidenz 0).</li>
+        <li><strong>Hufhöhe relativ zur Pferde-Box:</strong> <code>frames.bbox_y1</code>/<code>bbox_y2</code> (bildnormiert) werden je Frame gespeichert; Huf-Zeitreihen nutzen <code>(y − bbox_y1)/(bbox_y2 − bbox_y1)</code>, sofern alle Frames eine Box haben (ältere Jobs: bildnormiert). Gleicht Kamera-Nicken/Zoom aus.</li>
+      </ul>
       <div class="callout callout-warn">
-        <strong>MMPose Setup:</strong> Muss manuell im Backend-Container installiert werden:<br>
-        <code>pip install mmengine mmcv mmdet mmpose</code><br>
-        Außerdem müssen Modell-Checkpoint und Config-Datei vorhanden sein.
+        <strong>Lizenz SuperAnimal-Gewichte:</strong> „Modified MIT“ – laut Model Card nur für <em>academic, non-commercial purposes</em>, kein Einsatz zum Schaden von Tieren, Lizenzhinweis muss allen Kopien beiliegen (<code>/app/models/SUPERANIMAL_LICENSE.txt</code>). Das Image enthält eine konvertierte Kopie – vor Weitergabe des Images Lizenz beachten. Zitat: Ye et al., arXiv:2203.07436.
       </div>
     </section>
 

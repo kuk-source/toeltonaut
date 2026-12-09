@@ -30,3 +30,10 @@ async def init_db() -> None:
         await conn.execute(text(
             "ALTER TABLE frames ADD COLUMN IF NOT EXISTS speed_ms FLOAT"
         ))
+        # Migration G4: Pferde-Box je Frame als Bezug für die Hufhöhe
+        await conn.execute(text(
+            "ALTER TABLE frames ADD COLUMN IF NOT EXISTS bbox_y1 FLOAT"
+        ))
+        await conn.execute(text(
+            "ALTER TABLE frames ADD COLUMN IF NOT EXISTS bbox_y2 FLOAT"
+        ))

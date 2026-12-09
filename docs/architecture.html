@@ -403,10 +403,11 @@
       <h2>Konfiguration</h2>
       <h3>config.yaml</h3>
       <pre><code>ai:
-  model_version: "v0.1"        # v0.1 | v0.2-mmpose
-  model_path: "yolov8n-seg.pt"   # Segmentierungsmodell (liefert Pixel-Masken)
-  pose_model: null              # hrnet_w32_horse10 für v0.2
-  pose_config: null
+  model_version: "v0.3-superanimal"   # v0.1 | v0.2-mmpose | v0.2-rtmpose | v0.3-superanimal
+  model_path: "yolov8n.pt"             # YOLO-Pferdedetektor (Box für Top-Down-Pose)
+  pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"   # im Image (Build-Stufe superanimal-export)
+  pose_model_fallback: "/app/models/horse10_hrnet_w32.onnx"
+  rider_masking: false
   device: "cpu"                 # cpu | cuda | mps
   yolo_conf: 0.3
   yolo_imgsz: 640

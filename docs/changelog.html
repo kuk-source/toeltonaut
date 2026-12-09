@@ -95,6 +95,16 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Sprint 2 – Pose-Modell SuperAnimal (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Neues Standard-Pose-Modell <code>v0.3-superanimal</code>:</strong> DeepLabCut SuperAnimal-Quadruped (HRNet-W32, 39 KP) als ONNX, abgebildet auf das Horse-10-Schema. Benchmark am Testvideo (Tölt mit Reiterin): Horse-10 traf die Hufe mit Konfidenz 0,05–0,5 oft nicht; SuperAnimal ≈0,9, daraus Fußfolge HL→VL→HR→VR, LAP 21–26 %, DF 0,31–0,55.</li>
+          <li><strong>Links/rechts anatomisch</strong> statt Spiegeln nach Blickrichtung (die Blickrichtungs-Erkennung lag im Testvideo in 68 % der Frames falsch).</li>
+          <li><strong>Hufhöhe relativ zur Pferde-Box</strong> (<code>frames.bbox_y1/bbox_y2</code>, Migration per <code>ALTER TABLE … IF NOT EXISTS</code>): stabilere Bodenkontakte bei Kameraschwenks.</li>
+          <li><strong>Container-Auslieferung:</strong> Export in eigener Docker-Build-Stufe, Produktions-Image enthält nur die ONNX-Datei + Lizenzhinweis; Horse-10 bleibt als Fallback.</li>
+          <li><code>rider_masking</code> standardmäßig aus.</li>
+          <li><strong>Upload-Gangart als Vorwissen:</strong> Gangart „Tölt“ beim Upload → alle Seitenansicht-Frames werden bewertet (<code>analysed_scope = "user_label"</code>).</li>
+        </ul>
+
         <h4 class="text-green">Sprint 1 – Ehrliche Zahlen (Dezember 2026)</h4>
         <ul>
           <li><strong>Kritischer Fix Tölt-/Rennpass-Score:</strong> Lücken bei <code>vid_stride=2</code> wurden als „Huf in der Luft“ gewertet (Phantom-Landungen, Rennpass-Schwebephase immer erkannt), alle ms-Werte waren um Faktor 2 zu groß. Neue gemeinsame Huf-Zeitreihe <code>app/timeseries.py</code> mit echten Zeitstempeln, NaN-Lücken, adaptiver Bodenlinie und Sub-Frame-Foot-On.</li>

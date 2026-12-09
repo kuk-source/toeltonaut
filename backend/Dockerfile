@@ -60,6 +60,21 @@ RUN grep -v "^torch\|^torchvision\|extra-index-url\|^mmcv\|^mmpose\|^mmengine" r
 RUN python -c "import mmcv, mmengine, mmpose; print('mmcv', mmcv.__version__, '/ mmpose', mmpose.__version__, '– OK')"
 
 # ════════════════════════════════════════════════════════════════════════════════
+# SuperAnimal-Export: DeepLabCut nur in dieser Build-Stufe – ins Produktions-Image
+# kommt ausschließlich die ONNX-Datei (+ Keypoint-Namen + Lizenzhinweis).
+FROM deps AS superanimal-export
+RUN pip freeze | grep -E "^(torch|torchvision)==" > /tmp/constraints.txt && \
+    pip install --no-cache-dir -c /tmp/constraints.txt \
+        --extra-index-url https://download.pytorch.org/whl/cpu \
+        "deeplabcut==3.0.3" onnx onnxscript
+COPY models/export_onnx_superanimal.py models/SUPERANIMAL_LICENSE.txt /tmp/
+RUN mkdir -p /out && \
+    python /tmp/export_onnx_superanimal.py \
+        /out/superanimal_quadruped_hrnet_w32.onnx \
+        /out/superanimal_quadruped_hrnet_w32.names.json && \
+    cp /tmp/SUPERANIMAL_LICENSE.txt /out/
+
+# ════════════════════════════════════════════════════════════════════════════════
 FROM deps AS prod
 
 # ── Modell-Verzeichnis und MMPose-Config ───────────────────────────────────────
@@ -99,6 +114,14 @@ RUN pip install --no-cache-dir onnxscript && \
 # RUN python /tmp/finetune_rider_occlusion.py && \
 #     python /tmp/export_onnx_rider.py && \
 #     rm /tmp/finetune_rider_occlusion.py
+
+# ── SuperAnimal-Quadruped ONNX (Standard-Pose-Modell seit v0.3) ───────────────
+COPY --from=superanimal-export /out/ /app/models/
+RUN python -c "\
+import onnxruntime as ort, numpy as np; \
+s = ort.InferenceSession('/app/models/superanimal_quadruped_hrnet_w32.onnx', providers=['CPUExecutionProvider']); \
+o = s.run(None, {'input': np.zeros((1, 3, 256, 256), np.float32)})[0]; \
+assert o.shape == (1, 39, 64, 64), o.shape; print('SuperAnimal ONNX OK', o.shape)"
 
 # ── App-Code (nach Modellen – so wird der Modell-Layer gecacht) ───────────────
 COPY app/ ./app/

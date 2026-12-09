@@ -64,6 +64,10 @@ class Frame(Base):
     gait: Mapped[str | None] = mapped_column(String, nullable=True)
     is_side_view: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     speed_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    bbox_y1: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    """Pferde-Box Oberkante (bildnormiert) – Bezug für die Hufhöhe, gleicht Kamera-Nicken/Zoom aus."""
+    bbox_y2: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    """Pferde-Box Unterkante (bildnormiert)."""
 
     video: Mapped["Video"] = relationship("Video", back_populates="frames")
     keypoints: Mapped[list["Keypoint"]] = relationship("Keypoint", back_populates="frame", cascade="all, delete-orphan")

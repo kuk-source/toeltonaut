@@ -579,6 +579,18 @@ class _HoofData:
     """Vom Nutzer beim Upload angegebene Gangart."""
 
 
+def _has_box(frame) -> bool:
+    y1, y2 = getattr(frame, "bbox_y1", None), getattr(frame, "bbox_y2", None)
+    return y1 is not None and y2 is not None and y2 - y1 > 1e-3
+
+
+def _hoof_y(y: float, frame, use_box: bool) -> float:
+    """Hufhöhe: bildnormiert oder – wenn vorhanden – relativ zur Pferde-Box (0 = Oberkante)."""
+    if use_box:
+        return (y - frame.bbox_y1) / (frame.bbox_y2 - frame.bbox_y1)
+    return y
+
+
 async def _load_hoof_data(job_id: str, db: AsyncSession) -> _HoofData:
     frames_result = await db.execute(
         select(Frame).where(Frame.video_id == job_id).order_by(Frame.frame_nr)
@@ -596,12 +608,17 @@ async def _load_hoof_data(job_id: str, db: AsyncSession) -> _HoofData:
             kp.data if isinstance(kp.data, list) else []
         )
 
+    # Hufhöhe relativ zur Pferde-Box (gleicht Kamera-Nicken/Zoom aus) – nur wenn alle Frames
+    # mit Keypoints eine Box haben; ältere Jobs ohne Box bleiben bildnormiert (nie mischen).
+    with_kp = [f for f in frames if kp_by_frame.get(f.id)]
+    use_box = bool(with_kp) and all(_has_box(f) for f in with_kp)
+
     tracks: dict[str, list] = {"VL": [], "VR": [], "HL": [], "HR": []}
     for f in frames:
         for entry in kp_by_frame.get(f.id, []):
             leg = _HOOF_MAP.get(entry.get("name", ""))
             if leg is not None:
-                tracks[leg].append(TaktTrackPoint(frame=f.frame_nr, y_norm=entry["y"]))
+                tracks[leg].append(TaktTrackPoint(frame=f.frame_nr, y_norm=_hoof_y(entry["y"], f, use_box)))
 
     # fps aus Frame-Nummern-Spanne / Zeitspanne – NICHT aus der Sample-Anzahl,
     # sonst ist bei vid_stride > 1 jede ms-Angabe um den Stride-Faktor falsch.

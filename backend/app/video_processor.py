@@ -120,11 +120,14 @@ class _DbWriter:
         is_side_view: bool | None = None,
         write_keypoints: bool = True,
         speed_ms: float | None = None,
+        bbox_y: tuple[float, float] | None = None,
     ) -> None:
         from psycopg.types.json import Jsonb  # type: ignore
+        y1, y2 = bbox_y if bbox_y else (None, None)
         self._cur.execute(
-            "INSERT INTO frames (video_id, frame_nr, timestamp_ms, gait, is_side_view, speed_ms) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            (self._video_id, frame_nr, timestamp_ms, gait, is_side_view, speed_ms),
+            "INSERT INTO frames (video_id, frame_nr, timestamp_ms, gait, is_side_view, speed_ms, bbox_y1, bbox_y2)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (self._video_id, frame_nr, timestamp_ms, gait, is_side_view, speed_ms, y1, y2),
         )
         row = self._cur.fetchone()
         if row and write_keypoints and keypoints_data:
@@ -465,7 +468,8 @@ class VideoProcessor:
                         try:
                             db_writer.write(actual_frame_nr, timestamp_ms, kp_data, current_gait,
                                            is_side_view=is_analyzable, write_keypoints=is_analyzable,
-                                           speed_ms=gait_result.speed_ms)
+                                           speed_ms=gait_result.speed_ms,
+                                           bbox_y=(round(y1 / out_h, 4), round(y2 / out_h, 4)))
                         except Exception:
                             logger.exception("Keypoint-DB-Write fehlgeschlagen (frame %d)", actual_frame_nr)
 

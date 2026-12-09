@@ -133,23 +133,29 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 
 ---
 
-## KI-Modell wechseln (v0.1 → v0.2)
+## KI-Modell wechseln
+
+Alle Modelle werden beim `docker compose build` ins Backend-Image gelegt – kein manuelles Nachinstallieren.
+Standard ist `v0.3-superanimal` (DeepLabCut SuperAnimal-Quadruped als ONNX). Umschalten in `backend/config.yaml`:
+
+| `model_version` | Pose-Modell |
+|---|---|
+| `v0.3-superanimal` | SuperAnimal-Quadruped HRNet-W32 (ONNX) – Standard |
+| `v0.2-rtmpose` | Horse-10 HRNet-W32 (ONNX) |
+| `v0.2-mmpose` | Horse-10 HRNet-W32 (MMPose) |
+| `v0.1` | proportionale Keypoints |
+
+| Config-Feld | Bedeutung |
+|---|---|
+| `ai.pose_model` | Pfad zum Pose-Modell im Container |
+| `ai.pose_model_fallback` | Horse-10-ONNX, falls `pose_model` nicht ladbar ist |
 
 ```bash
-# 1. MMPose im Backend-Container installieren
-docker compose exec backend pip install mmengine mmcv mmdet mmpose
-
-# 2. Modell-Checkpoint herunterladen
-docker compose exec backend mim download mmpose \
-  --config td-hm_hrnet-w32_8xb64-100e_horse10-256x256 --dest .
-
-# 3. config.yaml aktualisieren
-#    model_version: "v0.2-mmpose"
-#    pose_model: "hrnet_w32_horse10"
-
-# 4. Backend neu starten
 docker compose restart backend
 ```
+
+> **Lizenz:** Die SuperAnimal-Gewichte stehen unter „Modified MIT“ (nur akademisch/nicht-kommerziell,
+> siehe `backend/models/SUPERANIMAL_LICENSE.txt`). Das gebaute Image enthält eine konvertierte Kopie.
 
 ---
 

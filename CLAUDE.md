@@ -239,8 +239,8 @@ Korrelations-Features als Backup falls Peak-Detektion scheitert.
 
 ### Keypoint-Infrastruktur – Aktuell & geplant
 
-**Aktuell:** MMPose HRNet-W32 Horse-10 (22 KP) via ONNX-Runtime oder MMPose-Fallback.
-**Reiter-Maskierung:** `rider_masker.py` via YOLOv8n-seg – seit Mai 2026 aktiviert (`rider_masking: true`). Maskiert den Reiter vor Horse-10-Inferenz für robustere Keypoints.
+**Aktuell (seit Dez 2026):** DeepLabCut SuperAnimal-Quadruped HRNet-W32 (39 KP) via ONNX-Runtime (`model_version: v0.3-superanimal`, `app/superanimal_estimator.py`), auf Horse-10-Schema abgebildet; Horse-10 ONNX als Fallback. Export in Docker-Build-Stufe `superanimal-export`. Gewichte-Lizenz „Modified MIT“ (akademisch/nicht-kommerziell).
+**Reiter-Maskierung:** `rider_masker.py` via YOLOv8n-seg – seit Dez 2026 aus (`rider_masking: false`), kein messbarer Nutzen im Benchmark.
 
 **Recherche Mai 2026 – Bessere Libs für Pferd+Reiter?**
 - **DeepLabCut Horse Dataset** (NarimanNiknejad, CC BY): 8 KP, nur Schritt – zu wenig für Tölt/Rennpass.

@@ -1,6 +1,8 @@
 """Factory: wählt Pose-Estimator anhand config.yaml aus.
 
 Reihenfolge:
+  0. model_version == "v0.3-superanimal" → SuperAnimalPoseEstimator (ONNX, 39 KP → Horse-10-Schema)
+     (bei Fehler Fallback auf Horse-10 ONNX `pose_model_fallback`, dann v0.1)
   1. model_version == "v0.2-rtmpose" und pose_model gesetzt → OnnxPoseEstimator
      (bei ImportError oder FileNotFoundError automatischer Fallback auf v0.2-mmpose)
   2. model_version == "v0.2-mmpose" und pose_model gesetzt → MMPosePoseEstimator
@@ -25,6 +27,25 @@ def get_pose_estimator() -> BasePoseEstimator:
         return _estimator
 
     cfg = get_ai_config()
+
+    if cfg.model_version == "v0.3-superanimal" and cfg.pose_model:
+        try:
+            from .superanimal_estimator import SuperAnimalPoseEstimator
+
+            _estimator = SuperAnimalPoseEstimator(model_path=cfg.pose_model)
+            logger.info("SuperAnimal-Quadruped Pose-Estimator geladen (v0.3-superanimal).")
+            return _estimator
+        except Exception as exc:
+            logger.warning("SuperAnimal nicht verfügbar (%s) – Fallback auf Horse-10 ONNX.", exc)
+            if cfg.pose_model_fallback:
+                try:
+                    from .onnx_pose_estimator import OnnxPoseEstimator
+
+                    _estimator = OnnxPoseEstimator(model_path=cfg.pose_model_fallback)
+                    logger.info("ONNX Horse-10 Pose-Estimator geladen (Fallback).")
+                    return _estimator
+                except Exception as exc2:
+                    logger.warning("Horse-10 ONNX nicht verfügbar (%s).", exc2)
 
     if cfg.model_version == "v0.2-rtmpose" and cfg.pose_model:
         try:

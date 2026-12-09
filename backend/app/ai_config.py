@@ -25,6 +25,7 @@ class AIConfig:
         self.model_version: str = ai.get("model_version", "v0.1")
         self.model_path: str = ai.get("model_path", "yolov8n.pt")
         self.pose_model: str | None = ai.get("pose_model")
+        self.pose_model_fallback: str | None = ai.get("pose_model_fallback")
         self.pose_config: str | None = ai.get("pose_config")
         self.device: str = ai.get("device", "cpu")
         self.yolo_conf: float = ai.get("yolo_conf", 0.3)

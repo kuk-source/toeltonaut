@@ -1,0 +1,14 @@
+SuperAnimal-Quadruped model weights (HRNet-W32), converted to ONNX for Töltonaut.
+
+Source: https://huggingface.co/mwmathis/DeepLabCutModelZoo-SuperAnimal-Quadruped
+License: "Modified MIT" as stated on the model card –
+  licensed for academic, non-commercial purposes only; the model may not be used to
+  harm any animal deliberately; provided "AS IS" as a research tool.
+  For commercial use contact Prof. Mackenzie W. Mathis / EPFL TTO.
+
+Copyright 2023 by Mackenzie Mathis, Shaokai Ye, and contributors.
+Please cite: Ye et al., "SuperAnimal pretrained pose estimation models for behavioral
+analysis", https://arxiv.org/abs/2203.07436
+
+The full license text is on the model card above; this notice must accompany all copies.
+DeepLabCut (used only at build time for the export) is licensed under LGPL-3.0.
