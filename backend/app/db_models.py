@@ -49,6 +49,10 @@ class Video(Base):
         DateTime, nullable=False, server_default=func.now()
     )
     processed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # 0006: Herkunft der Keypoints + Original behalten (Testvideos)
+    pose_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    pose_model_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    keep_original: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     """Ende der letzten Verarbeitung – Basis der Ausgabe-TTL (None = Altjob → created_at)."""
     user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id"), nullable=True, index=True
