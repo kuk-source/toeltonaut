@@ -13,8 +13,10 @@ const GOOD_INTERVAL_MS = 21
 const POOR_INTERVAL_MS = 45
 const GOOD_STRIDES = 8
 const MIN_STRIDES = 4
-const GOOD_CONFIDENCE = 0.7
-const MIN_CONFIDENCE = 0.4
+const GOOD_COVERAGE = 0.7
+const MIN_COVERAGE = 0.4
+// Bootstrap-Bereich des Richtwerts breiter als so viele Notenpunkte → eingeschränkt
+const WIDE_SCORE_RANGE = 1.0
 
 /** Ampel „Aufnahme-Qualität“ für den Tölt-Score (Sprint 2, R2.3). */
 export function recordingQuality(d: ToltScoreData): RecordingQuality | null {
@@ -29,10 +31,13 @@ export function recordingQuality(d: ToltScoreData): RecordingQuality | null {
   const n = d.stride_count ?? 0
   if (n < MIN_STRIDES) poor.push('fewStrides')
   else if (n < GOOD_STRIDES) limited.push('fewStrides')
-  if (d.confidence != null) {
-    if (d.confidence < MIN_CONFIDENCE) poor.push('lowConfidence')
-    else if (d.confidence < GOOD_CONFIDENCE) limited.push('lowConfidence')
+  const coverage = d.data_coverage ?? d.confidence
+  if (coverage != null) {
+    if (coverage < MIN_COVERAGE) poor.push('lowCoverage')
+    else if (coverage < GOOD_COVERAGE) limited.push('lowCoverage')
   }
+  if (d.non_lateral_strides) limited.push('nonLateral')
+  if (d.score_range && d.score_range[1] - d.score_range[0] > WIDE_SCORE_RANGE) limited.push('wideRange')
   if (d.subclassification_certain === false) limited.push('lapUncertain')
   if (poor.length) return { level: 'poor', reasons: [...poor, ...limited] }
   if (limited.length) return { level: 'limited', reasons: limited }

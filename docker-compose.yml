@@ -17,6 +17,9 @@ services:
     build:
       context: ./backend
       network: host
+      args:
+        # Code-Stand für scorer_version (W5), z. B. GIT_SHA=$(git rev-parse --short HEAD) docker compose build
+        GIT_SHA: ${GIT_SHA:-dev}
     # Nur lokal erreichbar (Sprint 3, R3.1); für Zugriff aus dem LAN BIND_ADDR=0.0.0.0 in .env.
     # Das Frontend spricht das Backend über das Compose-Netz an, nicht über diesen Port.
     ports:

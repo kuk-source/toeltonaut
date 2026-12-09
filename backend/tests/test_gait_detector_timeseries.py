@@ -2,12 +2,12 @@
 import pytest
 
 from app.gait_detector import GaitDetector
-from app.onnx_pose_estimator import HORSE10_KEYPOINTS, OnnxPoseEstimator
+from app.horse10_schema import FETLOCK_INDICES, HORSE10_KEYPOINTS
 from app.superanimal_estimator import SuperAnimalPoseEstimator
 from tests.gait_synth import PASS, TOELT, TRAB, make_tracks
 
 W, H = 1920, 1000
-FI = OnnxPoseEstimator.FETLOCK_INDICES
+FI = FETLOCK_INDICES
 LEG_IDX = {"VL": FI["l_front"], "VR": FI["r_front"], "HL": FI["l_hind"], "HR": FI["r_hind"]}
 
 

@@ -1,6 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 from typing import Dict, List, Optional
+
+from .versioning import scorer_version
 
 
 class JobState(BaseModel):
@@ -15,7 +17,7 @@ class JobState(BaseModel):
     progress: int = 0
     message: str = "Warte auf Verarbeitung..."
     gait_detected: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     user_id: Optional[int] = None
     is_training_contribution: bool = False
     training_consent: bool = False
@@ -24,6 +26,10 @@ class JobState(BaseModel):
     output_fps: Optional[float] = None
     discipline: Optional[str] = None
     competition_round: Optional[str] = None
+    keep_original: bool = False
+    """Original nach der Verarbeitung behalten (Huf-Validierung auf dem Analyse-Raster)."""
+    pose_model: Optional[str] = None
+    pose_model_sha256: Optional[str] = None
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -47,6 +53,11 @@ class JobStatus(BaseModel):
     output_fps: Optional[float] = None
     discipline: Optional[str] = None
     competition_round: Optional[str] = None
+    pose_model: Optional[str] = None
+    pose_model_sha256: Optional[str] = None
+    scorer_version: str = Field(default_factory=scorer_version)
+    speed_note: Optional[str] = None
+    """Hinweis zu speed_ms: Schätzung aus Boxhöhe/Stockmaß, nicht validiert."""
 
 
 class VideoListItem(BaseModel):
@@ -68,6 +79,10 @@ class VideoListItem(BaseModel):
     output_fps: Optional[float] = None
     discipline: Optional[str] = None
     competition_round: Optional[str] = None
+    pose_model: Optional[str] = None
+    pose_model_sha256: Optional[str] = None
+    scorer_version: str = Field(default_factory=scorer_version)
+    speed_note: Optional[str] = None
 
 
 class TaktTrackPoint(BaseModel):
@@ -141,8 +156,34 @@ class StanceBalance(BaseModel):
     hind_longer: Optional[bool] = None
 
 
+class ToltPass(BaseModel):
+    """W8: ein Durchgang = zusammenhängender ausgewerteter Abschnitt (Lücken > 1 s trennen)."""
+    frame_start: int
+    frame_end: int
+    t_start_ms: float
+    duration_ms: float
+    strides: int
+    lap: Optional[float] = None
+    beat_deviation_median: Optional[float] = None
+    einlagen: int = 0
+    einlage_share: Optional[float] = None
+    non_lateral: int = 0
+
+
+class ToltTaktSystematic(BaseModel):
+    """Ein Beat-Intervall weicht konstant auf einer Körperseite ab (evtl. Okklusions-Artefakt)."""
+    interval: str
+    """z. B. 'VR→HL'"""
+    median_share: float
+    asymmetry: float
+    consistent_strides: int
+    strides: int
+    removed_from_grade: bool = True
+
+
 class ToltScoreResponse(BaseModel):
     job_id: str
+    scorer_version: str = Field(default_factory=scorer_version)  # Code-Stand der Berechnung (W5)
     score: float
     feif_grade: str
     errors: List[ToltErrorModel]
@@ -153,20 +194,43 @@ class ToltScoreResponse(BaseModel):
     df: Optional[float] = None
     subclassification: Optional[str] = None
     score_breakdown: Optional[Dict[str, float]] = None
-    """Transparenter Score-Breakdown: {'basis': 7.0, 'takt_bonus': +2.0, 'trabeinlagen_abzug': -1.5, ...}"""
+    """Transparenter Breakdown des Richtwerts: {'basis': 7.0, 'takt': +0.4, 'trabeinlagen_abzug': -1.0, ...}"""
+    data_coverage: float = 0.0
+    """Datenabdeckung (0-1): bekannte Samples × Zyklenzahl × Zeitauflösung × Anteil bewerteter
+    Zyklen. Kein Maß für die Messgüte der Keypoints."""
     confidence: float = 0.0
-    """Gesamtkonfidenz der Analyse (0-1)."""
+    """VERALTET – gleicher Wert wie data_coverage (Rückwärtskompatibilität)."""
     rider_hint: Optional[str] = None
-    """Hinweis auf möglichen Reiter-Einfluss auf die Analyse."""
+    """VERALTET – immer null (Reiter-Korrektur des DF entfernt)."""
     lap_uncertainty: Optional[float] = None
     """± LAP-Unsicherheit (Anteil) aus Zeitauflösung / Schrittdauer."""
     subclassification_certain: Optional[bool] = None
+    subclassification_candidates: List[str] = []
+    """LAP-Klassen, die der Unsicherheitsbereich berührt (bei sicherer Klasse genau eine)."""
     stride_count: int = 0
     implausible_strides: int = 0
     """Verworfene Zyklen mit physikalisch unmöglicher Fußfolge (vermutlich Keypoint-Verwechslung)."""
+    non_lateral_strides: int = 0
+    """Zyklen mit Diagonal-Fußfolge (LAP außerhalb 0–50 %) – mögliche Bein-Verwechslung, nicht bewertet."""
     sample_interval_ms: Optional[float] = None
     analysed_scope: Optional[str] = None
     """'user_label' = Upload-Gangart, 'toelt_segments' = erkannte Tölt-Abschnitte, 'whole_video' = ganzes Video."""
+    beat_deviation_median: Optional[float] = None
+    """Median über die Tölt-Zyklen der größten Beat-Abweichung vom Viertakt (Anteil des Zyklus)."""
+    beat_deviation_p90: Optional[float] = None
+    beat_deviation_range: Optional[List[float]] = None
+    """[p5, p95] des Medians (Bootstrap über die Zyklen)."""
+    einlage_share: Optional[float] = None
+    """Anteil Zyklen mit Trab-, Pass- oder Galopp-Fußfolge."""
+    score_range: Optional[List[float]] = None
+    """[p5, p95] des Richtwerts (Bootstrap über die Zyklen)."""
+    lap_range: Optional[List[float]] = None
+    """[p5, p95] der LAP (Bootstrap über die Zyklen)."""
+    bootstrap_samples: int = 0
+    passes: List[ToltPass] = []
+    """Kennzahlen je Durchgang (zusammenhängender ausgewerteter Abschnitt)."""
+    takt_systematic: Optional[ToltTaktSystematic] = None
+    """Systematische L/R-Asymmetrie eines Beat-Intervalls – Hinweis, kein Notenabzug."""
     suspension_ratio: Optional[float] = None
     lap_reference: Optional[str] = None
     discipline: Optional[str] = None
@@ -189,6 +253,7 @@ class RennpassErrorModel(BaseModel):
 
 class RennpassScoreResponse(BaseModel):
     job_id: str
+    scorer_version: str = Field(default_factory=scorer_version)  # Code-Stand der Berechnung (W5)
     score: float
     feif_grade: str
     errors: List[RennpassErrorModel]
@@ -243,36 +308,12 @@ class AppStats(BaseModel):
 
 class LearningStatus(BaseModel):
     model_version: str
+    """Aktives Pose-Modell (seit dem Aufräumen Dez 2026 immer SuperAnimal)."""
     total_videos: int
     training_videos: int
     total_frames: int
     annotated_frames: int
     gait_distribution: Dict[str, int]
-
-
-class TrainingJobItem(BaseModel):
-    id: int
-    model_version: Optional[str] = None
-    mlflow_run_id: Optional[str] = None
-    metrics: Optional[dict] = None
-    created_at: str
-    status: Optional[str] = None         # queued | waiting | running | done | error (nur laufende Jobs)
-    epoch: Optional[int] = None
-    total_epochs: Optional[int] = None
-
-
-class TrainingStatusResponse(BaseModel):
-    job_id: int
-    status: str                           # queued | waiting | running | done | error
-    epoch: int
-    total_epochs: int
-    loss: float
-    message: str
-
-
-class CreateTrainingJobRequest(BaseModel):
-    model_version: Optional[str] = None
-    dataset_snapshot: Optional[dict] = None
 
 
 class KeypointEntry(BaseModel):

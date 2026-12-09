@@ -14,6 +14,13 @@ export interface JobState {
   output_fps?: number | null
   discipline?: string | null
   competition_round?: string | null
+  /** Herkunft der Keypoints (W5): Pose-Modell + SHA-256 der Gewichte */
+  pose_model?: string | null
+  pose_model_sha256?: string | null
+  /** Git-SHA des Backend-Builds, der die Werte berechnet */
+  scorer_version?: string
+  /** Hinweis: speed_ms ist eine nicht validierte Schätzung */
+  speed_note?: string | null
 }
 
 export interface UploadResponse {
@@ -65,6 +72,13 @@ export interface VideoEntry {
   output_fps?: number | null
   discipline?: string | null
   competition_round?: string | null
+  /** Herkunft der Keypoints (W5): Pose-Modell + SHA-256 der Gewichte */
+  pose_model?: string | null
+  pose_model_sha256?: string | null
+  /** Git-SHA des Backend-Builds, der die Werte berechnet */
+  scorer_version?: string
+  /** Hinweis: speed_ms ist eine nicht validierte Schätzung */
+  speed_note?: string | null
 }
 
 export interface ToltError {
@@ -84,7 +98,7 @@ export interface ToltScoreData {
   disclaimer: string
   /** LAP = Lateral Advanced Placement in % (0–50), optional ab v0.2 */
   lap?: number | null
-  /** DF = Duty Factor in % (0–100), optional ab v0.2 */
+  /** Kontaktanteil (0–1): Huf im unteren Viertel der Hubhöhe – nicht validiert, kein echter Duty Factor */
   df?: number | null
   /** Tölt-Subklassifikation: 'correct' | 'passig' | 'trabig' | null */
   subclassification?: string | null
@@ -104,8 +118,31 @@ export interface ToltScoreData {
   suspension_ratio?: number | null
   /** Quellenangabe der LAP-Klassengrenzen */
   lap_reference?: string | null
-  /** Datenabdeckung × Zyklenzahl × Zeitauflösung (0–1) */
+  /** Datenabdeckung (0–1): bekannte Samples × Zyklenzahl × Zeitauflösung × Anteil bewerteter Zyklen.
+   *  Kein Maß für die Messgüte der Keypoints. */
+  data_coverage?: number
+  /** @deprecated gleicher Wert wie data_coverage */
   confidence?: number
+  /** LAP-Klassen, die der Unsicherheitsbereich berührt */
+  subclassification_candidates?: string[]
+  /** Zyklen mit Diagonal-Fußfolge (mögliche Bein-Verwechslung), nicht bewertet */
+  non_lateral_strides?: number
+  /** Median der größten Beat-Abweichung je Tölt-Zyklus (Anteil des Zyklus) */
+  beat_deviation_median?: number | null
+  beat_deviation_p90?: number | null
+  /** [p5, p95] aus Bootstrap über die Zyklen */
+  beat_deviation_range?: [number, number] | null
+  /** Anteil Zyklen mit Trab-/Pass-/Galopp-Fußfolge */
+  einlage_share?: number | null
+  /** [p5, p95] des Richtwerts (Bootstrap) */
+  score_range?: [number, number] | null
+  /** [p5, p95] der LAP (Bootstrap) */
+  lap_range?: [number, number] | null
+  bootstrap_samples?: number
+  /** Kennzahlen je Durchgang */
+  passes?: ToltPass[]
+  /** Systematische L/R-Asymmetrie eines Beat-Intervalls – Hinweis, kein Notenabzug */
+  takt_systematic?: ToltTaktSystematic | null
   discipline?: string | null
   competition_round?: string | null
   /** R4.1: ≥2 direkt aufeinanderfolgende Trab-/Pass-/Galopp-Zyklen */
@@ -118,6 +155,28 @@ export interface ToltScoreData {
   lap_tempo?: LapTempoData | null
   /** R4.3: Standphase Hinterhand vs. Vorhand (nicht validiert) */
   stance?: StanceBalance | null
+}
+
+export interface ToltPass {
+  frame_start: number
+  frame_end: number
+  t_start_ms: number
+  duration_ms: number
+  strides: number
+  lap: number | null
+  beat_deviation_median: number | null
+  einlagen: number
+  einlage_share: number | null
+  non_lateral: number
+}
+
+export interface ToltTaktSystematic {
+  interval: string
+  median_share: number
+  asymmetry: number
+  consistent_strides: number
+  strides: number
+  removed_from_grade: boolean
 }
 
 export interface OutOfGaitEpisode {
@@ -188,16 +247,11 @@ export interface RennpassScoreData {
   implausible_strides?: number
 }
 
-export interface AuthTokens {
-  access_token: string
-  token_type: string
-}
-
 export interface CurrentUser {
   id: number
   email: string
   created_at: string
-  /** Darf Admin-Funktionen nutzen (Backup, Reset, Training) */
+  /** Darf Admin-Funktionen nutzen (Backup, Reset, Lern-Export) */
   is_admin?: boolean
 }
 
@@ -207,27 +261,6 @@ export interface AppStats {
   training_contributions: number
   gait_distribution: Record<string, number>
   avg_toelt_score: number | null
-}
-
-export interface TrainingJobItem {
-  id: number
-  model_version: string | null
-  mlflow_run_id: string | null
-  metrics: Record<string, unknown> | null
-  created_at: string
-  status?: 'queued' | 'waiting' | 'running' | 'done' | 'error'
-  epoch?: number
-  total_epochs?: number
-}
-
-export interface TrainingStatusResponse {
-  job_id: number
-  /** waiting = wartet auf laufende Videoverarbeitung (nie beides gleichzeitig) */
-  status: 'queued' | 'waiting' | 'running' | 'done' | 'error'
-  epoch: number
-  total_epochs: number
-  loss: number
-  message: string
 }
 
 export interface KeypointEntry {
@@ -274,7 +307,12 @@ export interface HoofValidationLeg {
   foot_on_human: number
   foot_on_model: number
   foot_on_matched: number
+  foot_on_unmatched_human?: number
+  foot_on_unmatched_model?: number
+  /** Versatz Modell − Korrektur (ms), Median vorzeichenbehaftet */
   foot_on_offset_ms_median: number | null
+  /** p90 des Betrags (ms) */
+  foot_on_offset_ms_p90?: number | null
   foot_on_offset_ms_max: number | null
   stance_human: number | null
   stance_model: number | null
@@ -290,13 +328,30 @@ export interface HoofValidationStride {
   lap_model: number | null
 }
 
+/** Foot-On-Versatz als Verteilung (1:1-Zuordnung innerhalb match_ms) */
+export interface HoofFootOnSummary {
+  match_ms: number
+  human: number
+  model: number
+  matched: number
+  unmatched_human: number
+  unmatched_model: number
+  offset_ms_median: number | null
+  offset_ms_abs_median: number | null
+  offset_ms_p90: number | null
+  offset_ms_max: number | null
+}
+
 export interface HoofValidationResult {
   legs: Record<string, HoofValidationLeg>
+  foot_on?: HoofFootOnSummary
   strides: HoofValidationStride[]
   strides_human: number
   strides_model: number
   stance: Record<'human' | 'model', { hind: number | null; front: number | null }>
   sample_interval_ms: number | null
+  /** Abstand der korrigierten Frames (ms) – 30-Hz-Raster ohne Original */
+  human_interval_ms?: number | null
   /** Deutsche Sätze (rückwärtskompatibel) – UI nutzt verdict_items */
   verdict: string[]
   verdict_items?: HoofVerdictItem[]
@@ -306,12 +361,45 @@ export type HoofVerdictItem =
   | { code: 'keypoint_error_high' | 'keypoint_error_ok'; params: { pct: number; leg: string; band_pct: number } }
   | { code: 'takt_agreement'; params: { model_irregular: number; human_irregular: number; agree: number; total: number } }
   | { code: 'stance_compare'; params: { model_hind: number; model_front: number; human_hind: number; human_front: number } }
+  | { code: 'foot_on_offset'; params: { matched: number; human: number; model: number; unmatched_human: number; unmatched_model: number; median: number | string; p90: number | string; match_ms: number } }
+
+export type HoofSegmentKind = 'most_errors' | 'no_errors' | 'other_pass' | 'manual'
+
+export interface HoofValidationSegment {
+  index: number
+  kind: HoofSegmentKind
+  start_frame: number
+  end_frame: number
+  frames: number[]
+  done: number[]
+  next_open: number | null
+  /** ≥ min_done_ratio korrigiert → result vorhanden */
+  complete: boolean
+  result: HoofValidationResult | null
+}
+
+/** Prüf-Raster: mit angehängtem Original alle analysierten Frames, sonst Ausgabevideo */
+export interface HoofValidationRaster {
+  source: 'original' | 'output'
+  hz: number | null
+  analysis_hz: number | null
+  output_hz: number | null
+  output_stride: number
+  original_attached: boolean
+}
 
 export interface HoofValidation {
+  /** Erster Abschnitt (rückwärtskompatibel) */
   segment: { start_frame: number; end_frame: number } | null
+  segments?: HoofValidationSegment[]
+  raster?: HoofValidationRaster
+  match_ms?: number
+  /** Nur in der Antwort von POST /validation/original */
+  original?: { fps: number; frame_count: number; alignment_shifts: number[]; aligned: boolean | null }
   frames?: number[]
   done?: number[]
   next_open?: number | null
   min_done_ratio?: number
+  /** Gesamt über alle Abschnitte – erst wenn jeder Abschnitt fertig ist */
   result?: HoofValidationResult | null
 }

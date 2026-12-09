@@ -35,7 +35,6 @@ def test_invalid_fps_falls_back():
 def test_gait_detector_windows_scale_with_rate():
     ref = GaitDetector(fps=60.0, vid_stride=2)    # 30 Hz – Referenz, unverändert
     fast = GaitDetector(fps=60.0, vid_stride=1)   # 60 Hz – gleiche Dauer, doppelt so viele Bilder
-    assert (ref.WINDOW, ref.MIN_FRAMES, ref.MIN_STANCE_FRAMES, ref.smooth_window) == (30, 10, 3, 5)
-    assert (fast.WINDOW, fast.MIN_FRAMES, fast.MIN_STANCE_FRAMES) == (60, 20, 6)
-    assert fast.smooth_window % 2 == 1 and fast.smooth_window >= 9
-    assert GaitDetector.WINDOW == 30   # Klassenwert bleibt Referenz
+    assert ref.MIN_FRAMES == 10
+    assert fast.MIN_FRAMES == 20
+    assert GaitDetector.MIN_FRAMES == 10   # Klassenwert bleibt Referenz

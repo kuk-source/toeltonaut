@@ -168,8 +168,9 @@ def test_excluded_frames_do_not_lower_coverage_or_confidence():
     assert series.coverage() == pytest.approx(1.0, abs=0.02)
     full = ToltScorer().score(tracks, fps=60.0, frame_times=times)
     half = ToltScorer().score(tracks, fps=60.0, frame_times=times, exclude_frames=excl)
-    assert half.confidence == pytest.approx(full.confidence, abs=0.05)
-    assert half.confidence > 0.8
+    assert half.data_coverage == pytest.approx(full.data_coverage, abs=0.05)
+    assert half.data_coverage > 0.8
+    assert half.confidence == half.data_coverage  # veralteter Alias
 
 
 def test_real_gaps_still_lower_coverage():

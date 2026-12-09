@@ -15,9 +15,15 @@ ADMIN_ROUTES = [
     ("get", "/api/admin/backup/full"),
     ("get", "/api/admin/backup/learned"),
     ("get", "/api/training/export-bulk"),
-    ("post", "/api/training/start"),
-    ("post", "/api/training/activate/1"),
 ]
+
+
+@pytest.mark.parametrize("method, path", [("post", "/api/training/start"),
+                                          ("post", "/api/training/activate/1"),
+                                          ("get", "/api/training/jobs")])
+def test_training_pipeline_removed(client, method, path):
+    """Fine-Tuning wurde entfernt (Review W6/W7) – die Endpunkte gibt es nicht mehr."""
+    assert getattr(client, method)(path).status_code in (404, 405)
 
 
 @pytest.mark.parametrize("method, path", ADMIN_ROUTES)

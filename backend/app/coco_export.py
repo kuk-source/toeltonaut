@@ -133,7 +133,7 @@ def _build_coco_zip(
     coco_doc = {
         "info": {
             "version": "1.0",
-            "description": "Töltonaut MMPose Export",
+            "description": "Töltonaut COCO Export",
             "job_id": job_id,
             "date_created": datetime.now(_tz.utc).isoformat(),
         },

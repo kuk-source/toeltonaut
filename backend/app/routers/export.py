@@ -22,7 +22,7 @@ async def export_coco(
     job_id: str,
     db: AsyncSession = Depends(get_db),
 ) -> FileResponse:
-    """Exportiert Keypoints als COCO-JSON für das MMPose-Training.
+    """Exportiert Keypoints als COCO-JSON (Datenbasis für späteres Fine-Tuning).
     Nur für Videos mit is_training_contribution=True und training_consent=True."""
     _require_job_id(job_id)
     job = await get_job(db, job_id)
@@ -247,7 +247,7 @@ async def export_coco_zip(
     job_id: str,
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """COCO ZIP export: coco.json + extracted frame images for MMPose fine-tuning."""
+    """COCO ZIP export: coco.json + extracted frame images (Fine-Tuning-Datenbasis)."""
     _require_job_id(job_id)
     job = await get_job(db, job_id)
     if not job or job.status != "done":

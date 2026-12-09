@@ -35,7 +35,6 @@ OUTPUT_TARGET_FPS = float(os.getenv("OUTPUT_TARGET_FPS", str(_ai.output_target_f
 # Stride alter Jobs ohne gespeicherte Werte (bis Dez 2026 fest 2)
 LEGACY_VID_STRIDE = 2
 MAX_OUTPUT_WIDTH = int(os.getenv("MAX_OUTPUT_WIDTH", str(_ai.max_output_width)))
-RIDER_MASKING = os.getenv("RIDER_MASKING", str(_ai.rider_masking)).lower() in ("1", "true", "yes")
 
 _DEFAULT_SECRET = "dev-secret-key-change-in-production"
 # Kein Default mehr (Sprint 3, R3.1): ohne eigenen Schlüssel ließen sich Tokens fälschen.

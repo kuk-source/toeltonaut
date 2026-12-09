@@ -311,6 +311,18 @@ def lap_of(stride: Stride) -> float | None:
     return p - 1.0 if p > 0.75 else p
 
 
+def is_lateral_sequence(stride: Stride) -> bool:
+    """Lateral-Fußfolge HL → VL → HR → VR (Hildebrand: LAP zwischen 0 und 50 %)?
+
+    VL fußt nach HL und vor HR. Liegt die LAP außerhalb 0–50 % (z. B. −25 % bei HL→VR→HR→VL),
+    ist es eine Diagonalfolge – im Tölt praktisch immer eine Links/Rechts-Verwechslung der
+    Vorderbeine durch das Pose-Modell. Gleichzeitig fußende Paare (Pass/Trab, LAP ≈ 0/50 %)
+    prüft der Aufrufer vorher.
+    """
+    lap = lap_of(stride)
+    return lap is not None and 0.0 <= lap <= 0.5
+
+
 # Links/rechts arbeiten bei symmetrischen Gangarten (Tölt, Trab, Pass, Schritt) im Gegentakt:
 # HR fußt ~½ Zyklus nach HL, VR ~½ Zyklus nach VL. Weicht ein Zyklus um mehr als diese
 # Toleranz ab, ist die Fußfolge physikalisch unmöglich (z. B. HL→VL→VR→HR) – typisch für

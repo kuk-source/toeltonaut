@@ -99,7 +99,7 @@
     "expand": "Expand",
     "disclaimer": "Experimental analysis – not an official FEIF assessment.",
     "subtypeUncertain": "uncertain",
-    "subtypeUncertainHint": "Time resolution too low for a reliable classification – record video at ≥60 fps",
+    "subtypeUncertainHint": "LAP range crosses a class boundary (22 %/28 %) – time resolution or spread too large for a reliable classification",
     "lapReference": "Source: {{ref}}",
     "scopeToeltSegments": "Only tölt sections assessed",
     "scopeWholeVideo": "Whole video assessed (no tölt sections detected)",
@@ -117,8 +117,10 @@
       "reasons": {
         "lowRate": "too few frames per second (60 fps recommended)",
         "fewStrides": "few usable stride cycles",
-        "lowConfidence": "hooves often detected with low confidence",
-        "lapUncertain": "tölt subclass cannot be determined reliably"
+        "lapUncertain": "tölt subclass cannot be determined reliably",
+        "lowCoverage": "low data coverage",
+        "nonLateral": "strides with non-lateral footfall (possible leg swap)",
+        "wideRange": "guide value varies strongly across strides"
       }
     },
     "lapTempo": {
@@ -174,8 +176,44 @@
       "pass_einlage": "Pace steps",
       "unregelmaessiger_takt": "Irregular beat",
       "aus_der_gangart": "Out of gait",
-      "galopp_einlage": "Canter stride"
-    }
+      "galopp_einlage": "Canter stride",
+      "fussfolge_nicht_lateral": "Non-lateral footfall",
+      "takt_systematisch": "Systematic beat deviation"
+    },
+    "subtypeUndecided": "undecidable ({{classes}})",
+    "raw": {
+      "beatDeviation": "Beat deviation",
+      "beatDeviationUnit": "largest beat deviation per stride, % of stride",
+      "beatDeviationHint": "median per stride, % of stride (p90: {{p90}} %)",
+      "range": "[{{lo}}–{{hi}}]",
+      "lapHint": "median, ± {{unc}} pp resolution/spread",
+      "einlagen": "Strides with faults",
+      "einlagenHint_one": "trot/pace/canter, of {{count}} stride",
+      "einlagenHint_other": "trot/pace/canter, of {{count}} strides"
+    },
+    "guideValue": {
+      "label": "Guide value (not calibrated against judges' marks)",
+      "range": "{{lo}}–{{hi}} (point estimate {{point}})",
+      "hint": "Range = 90 % bootstrap over the strides; systematic measurement errors (keypoints, ground-contact definition) are not included."
+    },
+    "taktSystematic": "Systematic deviation {{interval}}: median {{share}} % instead of 25 % of the stride ({{n}}/{{total}} strides). Possibly a measurement artefact of the hidden side – indistinguishable from a real beat impurity. No deduction; record a video in the opposite direction to check.",
+    "passes": {
+      "title": "Metrics per pass",
+      "frames": "Frames",
+      "strides": "Strides",
+      "beatDeviation": "Beat dev.",
+      "einlagen": "Faults",
+      "nonLateral_one": "{{count}} stride with non-lateral footfall not scored",
+      "nonLateral_other": "{{count}} strides with non-lateral footfall not scored",
+      "hint": "Pass = continuous analysed section (gaps over 1 s without side view separate passes)."
+    },
+    "contactShare": {
+      "label": "Contact share",
+      "hint": "hoof in the lowest quarter of its lift height; not validated, not a true duty factor"
+    },
+    "dataCoverage": "Data coverage {{pct}} % (share of usable data – not a measure of accuracy)",
+    "nonLateralStrides_one": "{{count}} stride with non-lateral footfall not scored",
+    "nonLateralStrides_other": "{{count}} strides with non-lateral footfall not scored"
   },
   "rennpass": {
     "title": "Flying Pace Analysis",
@@ -194,7 +232,8 @@
     "offsetNotMeasurable": "Lateral offset not measurable at {{ms}} ms resolution – ≥120 fps recommended for flying pace",
     "offsetNotMeasurableNoMs": "Lateral offset not measurable at this time resolution – ≥120 fps recommended for flying pace",
     "lateralOffsetMedian": "Lateral offset (median)",
-    "suspensionRatio": "Suspension share"
+    "suspensionRatio": "Suspension share",
+    "speedEstimate": "Estimate from box height and withers height – not validated"
   },
   "timeline": {
     "title": "Beat Timeline",
@@ -265,73 +304,6 @@
     "start": "Start analysis",
     "fullNeedsOriginal": "The original video is deleted after analysis. For a full re-analysis, please select the same file again – metadata and annotations are kept.",
     "chooseOriginal": "Choose original video…"
-  },
-  "auth": {
-    "login": "Sign in",
-    "register": "Register",
-    "logout": "Sign out",
-    "email": "Email",
-    "password": "Password",
-    "submit": "Confirm",
-    "loading": "…"
-  },
-  "account": {
-    "title": "My Account",
-    "subtitle": "Account details and privacy",
-    "emailLabel": "Email",
-    "createdLabel": "Account created",
-    "privacy": "Privacy",
-    "deleteWarning": "You can permanently delete your account at any time. All your videos, analyses and keypoints will be irreversibly deleted. This action cannot be undone.",
-    "deleteButton": "Delete account",
-    "confirmTitle": "Permanently delete account",
-    "confirmWarning": "All your videos, analyses and keypoints will be permanently deleted. This action cannot be undone.",
-    "confirmEmailLabel": "Enter your email address to confirm:",
-    "confirmDelete": "Delete permanently",
-    "deleting": "Deleting…",
-    "cancel": "Cancel"
-  },
-  "training": {
-    "title": "Contribute",
-    "subtitle": "Help Töltonaut improve!",
-    "heroTitle": "Improve the AI",
-    "heroDescription": "Upload a video with a known gait and grant training consent. Töltonaut extracts keypoints and stores them as training data – only with your explicit consent.",
-    "consent": "I grant training consent for the use of this video for AI training of Töltonaut.",
-    "consentRequired": "Required",
-    "jobs": "Training jobs",
-    "noJobs": "No training started yet. Upload videos and annotate keypoints, then click \"Train with released videos\".",
-    "cocoExport": "COCO export",
-    "oneClickTitle": "1-Click Training",
-    "oneClickVideosAvailable": "{{count}} video with training consent available",
-    "oneClickVideosAvailable_other": "{{count}} videos with training consent available",
-    "oneClickNoVideos": "No videos with training consent – upload a training video first.",
-    "oneClickStart": "Train with released videos",
-    "oneClickPhase1": "[1/2] Starting training…",
-    "oneClickPhase2": "[2/2] Training running…",
-    "oneClickPhase2Pct": "[2/2] Training running… {{pct}}%",
-    "learnVideoTitle": "Upload training video",
-    "learnVideoContribute": "+ Contribute",
-    "learnVideoStarted": "Upload started",
-    "learnVideoProcessing": "being processed…",
-    "learnVideoCancel": "Cancel",
-    "trainingJobsTitle": "Training jobs",
-    "trainingAdvanced": "Advanced options",
-    "trainingFineTune": "Start fine-tuning directly",
-    "trainingFineTuneHint": "Starts training without prior confirmation.",
-    "trainingFineTuneButton": "Start fine-tuning",
-    "trainingRunning": "Training running…",
-    "trainingStarting": "Starting…",
-    "trainingEpoch": "Epoch {{epoch}} / {{total}}",
-    "trainingError": "Training failed: {{message}}",
-    "trainingPackageExport": "Export training package ({{count}} videos)",
-    "loading": "Loading training jobs…",
-    "modelActivate": "Activate model",
-    "modelRollback": "Roll back to this model",
-    "modelActivating": "Activating…",
-    "modelActive": "Currently active",
-    "modelActiveBadge": "ACTIVE",
-    "modelNoTag": "No model tag",
-    "modelNoMetrics": "No metrics yet",
-    "waitingForVideo": "Waiting for video processing…"
   },
   "trainingUpload": {
     "dropzoneLabel": "Drag training video here",
@@ -487,7 +459,9 @@
     "datasetImportRunning": "Import running…",
     "datasetImportStarted": "{{message}}",
     "datasetImportError": "Dataset import failed",
-    "loginRequired": "Admin functions (backup, reset, import, training) require signing in as an administrator. Admins are the accounts listed in ADMIN_EMAILS – if empty, the first registered account."
+    "loginRequired": "Admin functions (backup, reset, import, training) require signing in as an administrator. Admins are the accounts listed in ADMIN_EMAILS – if empty, the first registered account.",
+    "cocoBulk": "Learning dataset (COCO)",
+    "cocoBulkDesc": "Keypoints and annotations of all videos with learning consent as ZIP – data basis for later fine-tuning"
   },
   "videoPlayer": {
     "prevFrame": "Previous frame (←)",
@@ -551,7 +525,7 @@
   },
   "hoofValidation": {
     "title": "Hoof validation",
-    "intro": "Measures how accurately the model hits the fetlocks: in a 2 s segment you correct only the 4 fetlocks (Q = occluded) and save each frame.",
+    "intro": "Measures how accurately the model places the fetlocks: in 3 sections of 2 s each you correct only the 4 fetlocks (Q = occluded) and save every frame.",
     "start": "Create test segment",
     "starting": "Creating …",
     "segment": "Frames {{start}}–{{end}}",
@@ -571,7 +545,7 @@
     "leg": "Leg",
     "errorOfLift": "Error / lift height",
     "footOn": "Foot-ons detected",
-    "offset": "Mean offset",
+    "offset": "Offset median/p90",
     "stance": "Stance corr./model",
     "strides": "Per stride",
     "strideStart": "Start frame",
@@ -589,7 +563,33 @@
       "keypoint_error_high": "Keypoint error up to {{pct}} % of lift height ({{leg}}) – larger than the contact band ({{band_pct}} %); ground-contact detection there is dominated by model error.",
       "keypoint_error_ok": "Keypoint error at most {{pct}} % of lift height – smaller than the contact band ({{band_pct}} %); the model is good enough for contact detection.",
       "takt_agreement": "Beat: the model flags {{model_irregular}}/{{total}} strides as irregular, after correction {{human_irregular}}/{{total}} (agreement {{agree}}/{{total}}).",
-      "stance_compare": "Stance hind/front: model {{model_hind}} %/{{model_front}} %, corrected {{human_hind}} %/{{human_front}} %."
-    }
+      "stance_compare": "Stance hind/front: model {{model_hind}} %/{{model_front}} %, corrected {{human_hind}} %/{{human_front}} %.",
+      "foot_on_offset": "Foot-ons: {{matched}}/{{human}} corrected foot-ons have a model match within ±{{match_ms}} ms (offset median {{median}} ms, p90 {{p90}} ms); unmatched: {{unmatched_human}} corrected, {{unmatched_model}} model."
+    },
+    "progressAll": "{{done}}/{{total}} frames corrected in {{n}} sections",
+    "kinds": {
+      "most_errors": "Most rhythm faults",
+      "no_errors": "No reported faults",
+      "other_pass": "Another pass",
+      "manual": "Check section"
+    },
+    "recreate": "Choose sections again",
+    "recreateConfirm": "Choose sections again? Saved corrections are kept but may no longer belong to a section.",
+    "resultPendingSegment": "Result for this section from {{pct}} % corrected frames",
+    "showResultAll": "Show overall result",
+    "showResultSegment": "Result section {{nr}}",
+    "resultAll": "All {{n}} sections",
+    "rasterOriginal": "Grid: {{hz}} Hz from the original – every analysed frame.",
+    "rasterOutput": "Grid: {{hz}} Hz (output video) – the analysis uses {{analysisHz}} Hz. Attach the original for {{analysisHz}} Hz.",
+    "rasterOutputResult": "Checked on the output grid ({{hz}} Hz); in-between analysis frames ({{analysisHz}} Hz) are interpolated.",
+    "attachOriginal": "Attach original ({{hz}} Hz)",
+    "attaching": "Uploading original …",
+    "originalAttached": "Original attached – checking at {{hz}} Hz now.",
+    "alignmentWarning": "Original attached, but frames differ from the output video (offset {{shifts}} frames) – corrections might point to the wrong frames.",
+    "humanInterval": "correction every {{ms}} ms",
+    "heuristicNote": "Ground contact is derived with the same heuristic for model and correction – this measures the keypoint error and its effect, not true ground contact.",
+    "footOnTitle": "Foot-on timing",
+    "footOnSummary": "{{matched}}/{{human}} corrected foot-ons have a model match (±{{match}} ms) · offset median {{median}}, p90 {{p90}} · unmatched: {{unH}} corrected / {{unM}} model",
+    "unmatched": "Unmatched corr./model"
   }
 }

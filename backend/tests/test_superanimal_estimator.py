@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from app.onnx_pose_estimator import HORSE10_KEYPOINTS
+from app.horse10_schema import HORSE10_KEYPOINTS
 from app.superanimal_estimator import (
     HORSE10_FROM_SUPERANIMAL,
     INPUT_SIZE,

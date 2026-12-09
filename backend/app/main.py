@@ -1,5 +1,6 @@
 import asyncio
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -10,9 +11,23 @@ from fastapi.staticfiles import StaticFiles
 from .config import CORS_ORIGINS, MAX_UPLOAD_MB, SECRET_KEY, _DEFAULT_SECRET
 from .core import _recover_completed_jobs, _recover_unfinished_jobs, logger
 from .migrations import run_migrations
+from .versioning import scorer_version
 from .routers import jobs, analysis, auth, annotations, export, training, admin, validation
 
-app = FastAPI(title="Töltonaut API", version="0.1.0", docs_url="/api/docs", redoc_url="/api/redoc")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if SECRET_KEY == _DEFAULT_SECRET:
+        logger.warning("⚠ SECRET_KEY ist der Standard-Entwicklungswert – bitte in .env setzen!")
+    loop = asyncio.get_running_loop()
+    # Schema per Alembic auf den neuesten Stand bringen (R3.4)
+    await loop.run_in_executor(None, run_migrations)
+    await loop.run_in_executor(None, _recover_completed_jobs)
+    await loop.run_in_executor(None, _recover_unfinished_jobs)
+    yield
+
+
+app = FastAPI(title="Töltonaut API", version="0.1.0", docs_url="/api/docs", redoc_url="/api/redoc",
+              lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -44,20 +59,9 @@ if _DOCS_DIR:
     app.mount("/docs", StaticFiles(directory=str(_DOCS_DIR), html=True), name="docs")
 
 
-@app.on_event("startup")
-async def startup() -> None:
-    if SECRET_KEY == _DEFAULT_SECRET:
-        logger.warning("⚠ SECRET_KEY ist der Standard-Entwicklungswert – bitte in .env setzen!")
-    loop = asyncio.get_running_loop()
-    # Schema per Alembic auf den neuesten Stand bringen (R3.4)
-    await loop.run_in_executor(None, run_migrations)
-    await loop.run_in_executor(None, _recover_completed_jobs)
-    await loop.run_in_executor(None, _recover_unfinished_jobs)
-
-
 @app.get("/health")
 async def health() -> dict:
-    return {"status": "ok", "version": "0.1.0"}
+    return {"status": "ok", "version": "0.1.0", "scorer_version": scorer_version()}
 
 app.include_router(jobs.router)
 app.include_router(analysis.router)

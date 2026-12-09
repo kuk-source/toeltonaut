@@ -11,6 +11,11 @@ LIFT = 0.08
 TOELT = {"HL": 0.0, "VL": 0.25, "HR": 0.5, "VR": 0.75}
 TRAB = {"HL": 0.0, "VR": 0.0, "HR": 0.5, "VL": 0.5}
 PASS = {"HL": 0.0, "VL": 0.0, "HR": 0.5, "VR": 0.5}
+# Vorderbeine vom Pose-Modell links/rechts vertauscht: HL → VR → HR → VL (Diagonalfolge)
+TOELT_FRONT_SWAPPED = {"HL": 0.0, "VR": 0.25, "HR": 0.5, "VL": 0.75}
+# Realistische Hubformen: vorn Aktion (Hubmaximum früher, doppelt so hoch), hinten später
+REAL_SKEW = {"VL": 0.7, "VR": 0.7, "HL": 1.4, "HR": 1.4}
+REAL_LIFT = {"VL": 0.20, "VR": 0.20, "HL": 0.10, "HR": 0.10}  # gemessen an Kappi (p90−p10 der Boxhöhe)
 
 
 def make_tracks(
@@ -25,10 +30,20 @@ def make_tracks(
     gap_frames: range | None = None,
     leg_offset_ms: dict[str, float] | None = None,
     seed: int = 0,
+    swing_skew: dict[str, float] | None = None,
+    lift: dict[str, float] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[int, float]]:
-    """Liefert (tracks, frame_times) wie aus der DB: Original-frame_nr im Raster vid_stride."""
+    """Liefert (tracks, frame_times) wie aus der DB: Original-frame_nr im Raster vid_stride.
+
+    noise      : Gauß-Rauschen auf y (Anteil der Bild-/Boxhöhe), realistisch 0,01–0,02
+    swing_skew : Exponent der Schwungbogen-Form je Bein (<1 Hubmaximum früher, >1 später;
+                 Standard 1 = symmetrischer Sinus) – Vorder- und Hinterbeine heben verschieden
+    lift       : Hubhöhe je Bein (Standard LIFT)
+    """
     rng = np.random.default_rng(seed)
     leg_offset_ms = leg_offset_ms or {}
+    swing_skew = swing_skew or {}
+    lift = lift or {}
     n_frames = int(duration_ms / 1000.0 * fps)
     frames = list(range(0, n_frames, vid_stride))
     frame_times = {f: f * 1000.0 / fps for f in frames}
@@ -42,7 +57,8 @@ def make_tracks(
             if u < duty:
                 y = GROUND
             else:
-                y = GROUND - LIFT * np.sin(np.pi * (u - duty) / (1.0 - duty))
+                x = ((u - duty) / (1.0 - duty)) ** swing_skew.get(leg, 1.0)
+                y = GROUND - lift.get(leg, LIFT) * np.sin(np.pi * x)
             if noise:
                 y += rng.normal(0.0, noise)
             tracks[leg].append({"frame": f, "y_norm": float(y)})

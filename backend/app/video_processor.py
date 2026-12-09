@@ -9,7 +9,7 @@ import numpy as np
 from ultralytics import YOLO
 
 from .config import (DATABASE_URL, YOLO_MODEL, YOLO_CONF, YOLO_IMGSZ, VID_STRIDE, MAX_OUTPUT_WIDTH,
-                     RIDER_MASKING, ANALYSIS_TARGET_HZ, OUTPUT_TARGET_FPS)
+                     ANALYSIS_TARGET_HZ, OUTPUT_TARGET_FPS)
 from .strides import choose_strides
 from .gait_detector import GaitDetector, detect_facing
 from .pose_factory import get_pose_estimator
@@ -80,6 +80,65 @@ _HIST_RATIO_MIN     = 1.25  # Bester Score muss ≥25% besser sein als zweitbest
 _PENDING_ID_CONFIRM = 8     # Frames bis neue ByteTrack-ID als Fokus akzeptiert wird
 _MIN_ABSENT_FRAMES  = 8     # Mindest-Absenz-Frames vor Re-ID-Versuch
 _BBOX_SIZE_RATIO    = 0.45  # Kandidat-Bbox muss ≥45% der Referenz-Höhe haben
+
+
+class FrameClock:
+    """Zeitstempel je analysiertem Bild aus dem Video (PTS), nicht synthetisch (W5).
+
+    Quelle: ``CAP_PROP_POS_MSEC`` des Decoders nach dem Lesen des Bildes (bei Handy-Videos
+    mit variabler Bildrate weicht das von frame_nr·1000/fps ab). Unplausible Werte
+    (fehlend, 0 nach dem ersten Bild, nicht steigend) → Fallback frame_nr·1000/fps
+    (mindestens ein Analyse-Intervall nach dem vorigen Stempel); wird mitgezählt und geloggt.
+    """
+
+    def __init__(self, fps: float, stride: int) -> None:
+        self.fps = fps if fps and fps > 0 else 25.0
+        self.step_ms = 1000.0 * max(1, stride) / self.fps
+        self.prev: float | None = None
+        self.fallbacks = 0
+        self.total = 0
+
+    def stamp(self, frame_nr: int, pos_msec: float | None) -> float:
+        self.total += 1
+        ts = None
+        try:
+            if pos_msec is not None:
+                ts = float(pos_msec)
+        except (TypeError, ValueError):
+            ts = None
+        ok = (
+            ts is not None and np.isfinite(ts) and ts >= 0.0
+            and not (ts == 0.0 and (frame_nr > 0 or self.prev is not None))
+            and (self.prev is None or ts > self.prev)
+        )
+        if not ok:
+            self.fallbacks += 1
+            if self.fallbacks == 1:
+                logger.warning("Zeitstempel aus Video unplausibel (frame %d: %r) – Fallback frame_nr/fps",
+                               frame_nr, pos_msec)
+            ts = frame_nr * 1000.0 / self.fps
+            if self.prev is not None and ts <= self.prev:
+                ts = self.prev + self.step_ms
+        self.prev = ts
+        return ts
+
+    def log_summary(self) -> None:
+        if self.fallbacks:
+            logger.warning("Zeitstempel: %d von %d Bildern per Fallback frame_nr/fps",
+                           self.fallbacks, self.total)
+
+
+def _capture_pos_msec(model) -> float | None:
+    """Position (ms) des zuletzt gelesenen Bildes aus dem Ultralytics-Videoloader."""
+    cap = getattr(getattr(getattr(model, "predictor", None), "dataset", None), "cap", None)
+    if cap is None:
+        return None
+    try:
+        if not cap.isOpened():
+            return None
+        return float(cap.get(cv2.CAP_PROP_POS_MSEC))
+    except Exception:
+        return None
 
 
 def _iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
@@ -156,6 +215,14 @@ class _DbWriter:
         # nächsten Batch, und Fortschritts-Updates (job_store) warten darauf.
         self._conn.commit()
 
+    def set_pose_model(self, name: str | None, sha256: str | None) -> None:
+        """Herkunft der Keypoints (W5): Modellname + SHA-256 der Gewichte."""
+        self._cur.execute(
+            "UPDATE videos SET pose_model = %s, pose_model_sha256 = %s WHERE job_id = %s",
+            (name, sha256, self._video_id),
+        )
+        self._conn.commit()
+
     def set_stride_plan(self, fps: float, analysis_stride: int, output_stride: int) -> None:
         """Quell-fps und Strides – nötig, um Frame-Nummern aufs Ausgabevideo abzubilden."""
         self._cur.execute(
@@ -188,14 +255,6 @@ def get_processor() -> "VideoProcessor":
 class VideoProcessor:
     def __init__(self) -> None:
         self.model = YOLO(YOLO_MODEL)
-        self._rider_masker = None
-        if RIDER_MASKING:
-            try:
-                from .rider_masker import RiderMasker
-                self._rider_masker = RiderMasker()
-                logger.info("Reiter-Maskierung aktiviert (YOLOv8n-seg)")
-            except Exception:
-                logger.exception("RiderMasker konnte nicht geladen werden – Maskierung deaktiviert")
 
     def _reset_tracker(self) -> None:
         """ByteTrack-State aus vorherigem Video löschen, sonst Dimensions-Fehler beim nächsten Video."""
@@ -218,6 +277,8 @@ class VideoProcessor:
         """Verarbeitet Video: Pferd erkennen, Skelett zeichnen, Gangart erkennen, H.264 kodieren.
         Gibt (erkannte_gangart, erkannter_kamerawinkel, speed_ms, output_fps) zurück."""
         self._reset_tracker()
+        # Pose-Modell zuerst: nicht ladbar → Job-Fehler, bevor irgendetwas geschrieben wird
+        pose_est = get_pose_estimator()
         cap = cv2.VideoCapture(input_path)
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
@@ -243,8 +304,8 @@ class VideoProcessor:
             (out_w, out_h),
         )
 
-        pose_est = get_pose_estimator()
         fetlock_indices = getattr(pose_est, "FETLOCK_INDICES", None)
+        clock = FrameClock(fps, stride)
         gait_detector = GaitDetector(fps=fps, vid_stride=stride, fetlock_indices=fetlock_indices, stockmass_cm=stockmass_cm)
         current_gait: str | None = None
         gait_counts: dict[str, int] = {}   # für dominante Gangart am Ende
@@ -269,6 +330,8 @@ class VideoProcessor:
                 db_writer = _DbWriter(video_db_id)
                 db_writer.set_frame_aspect(round(out_w / out_h, 4))
                 db_writer.set_stride_plan(fps, stride, plan.output_stride)
+                db_writer.set_pose_model(getattr(pose_est, "MODEL_NAME", type(pose_est).__name__),
+                                         getattr(pose_est, "model_sha256", None))
             except Exception:
                 logger.exception("DB-Verbindung fehlgeschlagen – Keypoints werden nicht gespeichert")
 
@@ -291,6 +354,8 @@ class VideoProcessor:
                 if scale != 1.0:
                     frame = cv2.resize(frame, (out_w, out_h), interpolation=cv2.INTER_AREA)
                 curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                actual_frame_nr = i * stride
+                timestamp_ms = clock.stamp(actual_frame_nr, _capture_pos_msec(self.model))
 
                 kpts: list[tuple[int, int]] | None = None
                 if result.boxes is not None and len(result.boxes):
@@ -432,6 +497,9 @@ class VideoProcessor:
 
                     b = boxes[best_idx]
                     x1, y1, x2, y2 = [int(v * scale) for v in b.xyxy[0].tolist()]
+                    # Box des vorigen Frames merken, bevor sie überschrieben wird (N1: sonst
+                    # gilt prev = curr und die Bewegungsrichtung im Facing ist wirkungslos)
+                    prev_box = last_known_box
                     last_known_box = (x1, y1, x2, y2)
                     # Histogramm + Referenz-Höhe nur aktualisieren wenn Fokus-ID direkt bestätigt
                     # (nicht während Pending-Phase, um Histogramm-Drift durch falsches Pferd zu verhindern)
@@ -456,7 +524,7 @@ class VideoProcessor:
                     )
 
                     # Facing-Erkennung mit Bbox-Bewegungsrichtung (für Front-/Rückansicht-Fallback)
-                    prev_cx_val = last_known_box[0] + (last_known_box[2] - last_known_box[0]) / 2.0 if last_known_box else None
+                    prev_cx_val = (prev_box[0] + prev_box[2]) / 2.0 if prev_box else None
                     curr_cx_val = x1 + w_bbox / 2.0
                     facing = detect_facing(frame, x1, y1, x2, y2,
                                            prev_cx=prev_cx_val,
@@ -465,19 +533,13 @@ class VideoProcessor:
                         facing_left_frames += 1
                     else:
                         facing_right_frames += 1
-                    # Reiter-Maskierung: Reiter-Pixel neutral füllen, damit Horse-10
-                    # Schulter/Widerrist korrekt lokalisiert. Zeichnen bleibt auf originalem frame.
-                    if self._rider_masker is not None:
-                        frame_for_pose = self._rider_masker.mask_frame(frame, (x1, y1, x2, y2))
-                    else:
-                        frame_for_pose = frame
-                    kpts = pose_est.estimate(frame_for_pose, (x1, y1, x2, y2), facing)
+                    kpts = pose_est.estimate(frame, (x1, y1, x2, y2), facing)
                     bg_flow = (
                         _compute_bg_flow(prev_gray, curr_gray, (x1, y1, x2, y2), out_w)
                         if prev_gray is not None else 0.0
                     )
                     gait_detector.update(kpts, (x1, y1, x2, y2), is_side_view=is_analyzable,
-                                         bg_flow_px=bg_flow)
+                                         bg_flow_px=bg_flow, t_ms=timestamp_ms)
                     gait_result = gait_detector.detect()
                     if is_analyzable and gait_result.confidence > 0.40:
                         if gait_result.name == pending_gait:
@@ -489,8 +551,6 @@ class VideoProcessor:
                             current_gait = pending_gait
                         gait_counts[gait_result.name] = gait_counts.get(gait_result.name, 0) + 1
                     if db_writer and kpts:
-                        actual_frame_nr = i * stride
-                        timestamp_ms = actual_frame_nr * 1000.0 / fps
                         kp_names = pose_est.keypoint_names()
                         kp_data = [
                             {
@@ -518,6 +578,7 @@ class VideoProcessor:
                     progress_callback(pct, f"Frame {i}/{expected} – {current_gait or '...'}")
 
         finally:
+            clock.log_summary()
             writer.release()
             if db_writer:
                 try:

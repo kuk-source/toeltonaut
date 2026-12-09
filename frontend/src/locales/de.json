@@ -99,7 +99,7 @@
     "expand": "Aufklappen",
     "disclaimer": "Experimentelle Analyse – kein offizieller FEIF-Befund.",
     "subtypeUncertain": "unsicher",
-    "subtypeUncertainHint": "Zeitauflösung zu gering für sichere Einordnung – Video mit ≥60 fps aufnehmen",
+    "subtypeUncertainHint": "LAP-Bereich überschreitet eine Klassengrenze (22 %/28 %) – Zeitauflösung oder Streuung zu groß für eine sichere Einordnung",
     "lapReference": "Quelle: {{ref}}",
     "scopeToeltSegments": "Nur Tölt-Abschnitte bewertet",
     "scopeWholeVideo": "Ganzes Video bewertet (keine Tölt-Abschnitte erkannt)",
@@ -117,8 +117,10 @@
       "reasons": {
         "lowRate": "zu wenige Bilder pro Sekunde (60 fps empfohlen)",
         "fewStrides": "wenige auswertbare Schrittzyklen",
-        "lowConfidence": "Hufe oft unsicher erkannt",
-        "lapUncertain": "Tölt-Unterklasse nicht sicher bestimmbar"
+        "lapUncertain": "Tölt-Unterklasse nicht sicher bestimmbar",
+        "lowCoverage": "geringe Datenabdeckung",
+        "nonLateral": "Zyklen mit nicht-lateraler Fußfolge (mögliche Bein-Verwechslung)",
+        "wideRange": "Richtwert streut stark über die Zyklen"
       }
     },
     "lapTempo": {
@@ -174,8 +176,44 @@
       "pass_einlage": "Pass-Einlage",
       "unregelmaessiger_takt": "Unregelmäßiger Takt",
       "aus_der_gangart": "Aus der Gangart",
-      "galopp_einlage": "Galoppsprung"
-    }
+      "galopp_einlage": "Galoppsprung",
+      "fussfolge_nicht_lateral": "Fußfolge nicht lateral",
+      "takt_systematisch": "Systematische Takt-Abweichung"
+    },
+    "subtypeUndecided": "nicht entscheidbar ({{classes}})",
+    "raw": {
+      "beatDeviation": "Takt-Abweichung",
+      "beatDeviationUnit": "größte Beat-Abweichung je Zyklus, % des Zyklus",
+      "beatDeviationHint": "Median je Zyklus, % des Zyklus (p90: {{p90}} %)",
+      "range": "[{{lo}}–{{hi}}]",
+      "lapHint": "Median, ± {{unc}} Pp. Auflösung/Streuung",
+      "einlagen": "Zyklen mit Einlage",
+      "einlagenHint_one": "Trab/Pass/Galopp, von {{count}} Zyklus",
+      "einlagenHint_other": "Trab/Pass/Galopp, von {{count}} Zyklen"
+    },
+    "guideValue": {
+      "label": "Richtwert (nicht an Richterurteilen kalibriert)",
+      "range": "{{lo}}–{{hi}} (Punktwert {{point}})",
+      "hint": "Bereich = 90-%-Bootstrap über die Schrittzyklen; systematische Messfehler (Keypoints, Bodenkontakt-Definition) sind nicht enthalten."
+    },
+    "taktSystematic": "Systematische Abweichung {{interval}}: im Median {{share}} % statt 25 % des Zyklus ({{n}}/{{total}} Zyklen). Evtl. Messartefakt der verdeckten Seite – echte Taktunreinheit ist davon nicht zu unterscheiden. Kein Notenabzug; zur Klärung ein Video in Gegenrichtung aufnehmen.",
+    "passes": {
+      "title": "Kennzahlen je Durchgang",
+      "frames": "Frames",
+      "strides": "Zyklen",
+      "beatDeviation": "Takt-Abw.",
+      "einlagen": "Einlagen",
+      "nonLateral_one": "{{count}} Zyklus mit nicht-lateraler Fußfolge nicht bewertet",
+      "nonLateral_other": "{{count}} Zyklen mit nicht-lateraler Fußfolge nicht bewertet",
+      "hint": "Durchgang = zusammenhängender ausgewerteter Abschnitt (Lücken über 1 s ohne Seitenansicht trennen)."
+    },
+    "contactShare": {
+      "label": "Kontaktanteil",
+      "hint": "Huf im unteren Viertel seiner Hubhöhe; nicht validiert, kein echter Duty Factor"
+    },
+    "dataCoverage": "Datenabdeckung {{pct}} % (Anteil auswertbarer Daten – kein Maß für die Messgenauigkeit)",
+    "nonLateralStrides_one": "{{count}} Zyklus mit nicht-lateraler Fußfolge nicht bewertet",
+    "nonLateralStrides_other": "{{count}} Zyklen mit nicht-lateraler Fußfolge nicht bewertet"
   },
   "rennpass": {
     "title": "Rennpass-Analyse",
@@ -194,7 +232,8 @@
     "offsetNotMeasurable": "Lateraler Versatz bei {{ms}} ms Auflösung nicht messbar – für Rennpass ≥120 fps empfohlen",
     "offsetNotMeasurableNoMs": "Lateraler Versatz bei dieser Zeitauflösung nicht messbar – für Rennpass ≥120 fps empfohlen",
     "lateralOffsetMedian": "Lateraler Versatz (Median)",
-    "suspensionRatio": "Schwebephasen-Anteil"
+    "suspensionRatio": "Schwebephasen-Anteil",
+    "speedEstimate": "Schätzung aus Boxhöhe und Stockmaß – nicht validiert"
   },
   "timeline": {
     "title": "Takt-Timeline",
@@ -265,73 +304,6 @@
     "start": "Analyse starten",
     "fullNeedsOriginal": "Das Originalvideo wird nach der Analyse gelöscht. Für die volle Neuanalyse bitte dieselbe Datei erneut auswählen – Metadaten und Annotationen bleiben erhalten.",
     "chooseOriginal": "Originalvideo auswählen…"
-  },
-  "auth": {
-    "login": "Anmelden",
-    "register": "Registrieren",
-    "logout": "Abmelden",
-    "email": "E-Mail",
-    "password": "Passwort",
-    "submit": "Bestätigen",
-    "loading": "…"
-  },
-  "account": {
-    "title": "Mein Account",
-    "subtitle": "Accountdaten und Datenschutz",
-    "emailLabel": "E-Mail",
-    "createdLabel": "Account erstellt",
-    "privacy": "Datenschutz",
-    "deleteWarning": "Du kannst deinen Account jederzeit dauerhaft löschen. Dabei werden alle deine Videos, Analysen und Keypoints unwiderruflich gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
-    "deleteButton": "Account löschen",
-    "confirmTitle": "Account endgültig löschen",
-    "confirmWarning": "Alle deine Videos, Analysen und Keypoints werden dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
-    "confirmEmailLabel": "Gib deine E-Mail-Adresse ein, um zu bestätigen:",
-    "confirmDelete": "Endgültig löschen",
-    "deleting": "Wird gelöscht…",
-    "cancel": "Abbrechen"
-  },
-  "training": {
-    "title": "Beitragen",
-    "subtitle": "Helfe Töltonaut besser zu werden!",
-    "heroTitle": "KI verbessern",
-    "heroDescription": "Lade ein Video mit bekannter Gangart hoch und erteile Lernfreigabe. Töltonaut extrahiert Keypoints und speichert sie als Trainingsdaten – nur mit deiner expliziten Zustimmung.",
-    "consent": "Ich erteile Lernfreigabe und stimme der Nutzung dieses Videos für das KI-Training von Töltonaut zu.",
-    "consentRequired": "Pflichtfeld",
-    "jobs": "Training-Jobs",
-    "noJobs": "Noch kein Training gestartet. Lade Videos hoch und annotiere Keypoints, dann „Mit freigegebenen Videos trainieren“.",
-    "cocoExport": "COCO-Export",
-    "oneClickTitle": "1-Klick-Training",
-    "oneClickVideosAvailable": "{{count}} Video mit Lernfreigabe verfügbar",
-    "oneClickVideosAvailable_other": "{{count}} Videos mit Lernfreigabe verfügbar",
-    "oneClickNoVideos": "Keine Videos mit Lernfreigabe vorhanden – lade zuerst ein Lern-Video hoch.",
-    "oneClickStart": "Mit freigegebenen Videos trainieren",
-    "oneClickPhase1": "[1/2] Starte Training…",
-    "oneClickPhase2": "[2/2] Training läuft…",
-    "oneClickPhase2Pct": "[2/2] Training läuft… {{pct}}%",
-    "learnVideoTitle": "Lern-Video hochladen",
-    "learnVideoContribute": "+ Beitrag leisten",
-    "learnVideoStarted": "Upload gestartet",
-    "learnVideoProcessing": "wird verarbeitet…",
-    "learnVideoCancel": "Abbrechen",
-    "trainingJobsTitle": "Training-Jobs",
-    "trainingAdvanced": "Erweiterte Optionen",
-    "trainingFineTune": "Fine-tuning direkt starten",
-    "trainingFineTuneHint": "Startet das Training ohne vorherige Bestätigung.",
-    "trainingFineTuneButton": "Fine-tuning starten",
-    "trainingRunning": "Training läuft…",
-    "trainingStarting": "Startet…",
-    "trainingEpoch": "Epoche {{epoch}} / {{total}}",
-    "trainingError": "Training fehlgeschlagen: {{message}}",
-    "trainingPackageExport": "Trainingspaket exportieren ({{count}} Videos)",
-    "loading": "Lade Training-Jobs…",
-    "modelActivate": "Modell aktivieren",
-    "modelRollback": "Rollback auf dieses Modell",
-    "modelActivating": "Aktiviere…",
-    "modelActive": "Aktuell aktiv",
-    "modelActiveBadge": "AKTIV",
-    "modelNoTag": "Kein Modell-Tag",
-    "modelNoMetrics": "Noch keine Metriken",
-    "waitingForVideo": "Wartet auf Videoverarbeitung…"
   },
   "trainingUpload": {
     "dropzoneLabel": "Lern-Video hierher ziehen",
@@ -487,7 +459,9 @@
     "datasetImportRunning": "Import läuft…",
     "datasetImportStarted": "{{message}}",
     "datasetImportError": "Fehler beim Dataset-Import",
-    "loginRequired": "Admin-Funktionen (Backup, Leeren, Import, Training) erfordern eine Anmeldung als Administrator. Admin ist, wer in ADMIN_EMAILS steht – ohne Eintrag das zuerst registrierte Konto."
+    "loginRequired": "Admin-Funktionen (Backup, Leeren, Import, Training) erfordern eine Anmeldung als Administrator. Admin ist, wer in ADMIN_EMAILS steht – ohne Eintrag das zuerst registrierte Konto.",
+    "cocoBulk": "Lern-Datensatz (COCO)",
+    "cocoBulkDesc": "Keypoints und Annotationen aller Videos mit Lernfreigabe als ZIP – Datenbasis für ein späteres Fine-Tuning"
   },
   "videoPlayer": {
     "prevFrame": "Voriger Frame (←)",
@@ -551,7 +525,7 @@
   },
   "hoofValidation": {
     "title": "Huf-Validierung",
-    "intro": "Misst, wie genau das Modell die Fesselgelenke trifft: Du korrigierst in einem 2-s-Abschnitt nur die 4 Fesselgelenke (Q = verdeckt) und speicherst jeden Frame.",
+    "intro": "Misst, wie genau das Modell die Fesselgelenke trifft: Du korrigierst in 3 Abschnitten à 2 s nur die 4 Fesselgelenke (Q = verdeckt) und speicherst jeden Frame.",
     "start": "Prüfabschnitt anlegen",
     "starting": "Lege an …",
     "segment": "Frames {{start}}–{{end}}",
@@ -571,7 +545,7 @@
     "leg": "Bein",
     "errorOfLift": "Fehler / Hubhöhe",
     "footOn": "Fußungen erkannt",
-    "offset": "Versatz Ø",
+    "offset": "Versatz Median/p90",
     "stance": "Standphase Korr./Modell",
     "strides": "Je Schrittzyklus",
     "strideStart": "Start-Frame",
@@ -589,7 +563,33 @@
       "keypoint_error_high": "Keypoint-Fehler bis {{pct}} % der Hubhöhe ({{leg}}) – größer als das Kontaktband ({{band_pct}} %); die Bodenkontakt-Erkennung ist dort vom Modellfehler bestimmt.",
       "keypoint_error_ok": "Keypoint-Fehler höchstens {{pct}} % der Hubhöhe – kleiner als das Kontaktband ({{band_pct}} %); das Modell reicht für die Kontakt-Erkennung.",
       "takt_agreement": "Takt: Modell meldet {{model_irregular}}/{{total}} Zyklen unregelmäßig, nach den Korrekturen {{human_irregular}}/{{total}} (Übereinstimmung {{agree}}/{{total}}).",
-      "stance_compare": "Standphase hinten/vorn: Modell {{model_hind}} %/{{model_front}} %, korrigiert {{human_hind}} %/{{human_front}} %."
-    }
+      "stance_compare": "Standphase hinten/vorn: Modell {{model_hind}} %/{{model_front}} %, korrigiert {{human_hind}} %/{{human_front}} %.",
+      "foot_on_offset": "Fußungen: {{matched}}/{{human}} korrigierte Foot-Ons haben ein Modell-Gegenstück innerhalb ±{{match_ms}} ms (Versatz Median {{median}} ms, p90 {{p90}} ms); ohne Gegenstück: {{unmatched_human}} korrigiert, {{unmatched_model}} Modell."
+    },
+    "progressAll": "{{done}}/{{total}} Frames in {{n}} Abschnitten korrigiert",
+    "kinds": {
+      "most_errors": "Meiste Taktfehler",
+      "no_errors": "Ohne gemeldete Fehler",
+      "other_pass": "Anderer Durchgang",
+      "manual": "Prüfabschnitt"
+    },
+    "recreate": "Abschnitte neu wählen",
+    "recreateConfirm": "Abschnitte neu wählen? Gespeicherte Korrekturen bleiben erhalten, gehören aber evtl. zu keinem Abschnitt mehr.",
+    "resultPendingSegment": "Ergebnis dieses Abschnitts ab {{pct}} % korrigierter Frames",
+    "showResultAll": "Gesamtergebnis anzeigen",
+    "showResultSegment": "Ergebnis Abschnitt {{nr}}",
+    "resultAll": "Alle {{n}} Abschnitte",
+    "rasterOriginal": "Raster: {{hz}} Hz aus dem Original – jeder analysierte Frame.",
+    "rasterOutput": "Raster: {{hz}} Hz (Ausgabevideo) – die Analyse rechnet mit {{analysisHz}} Hz. Original anhängen für {{analysisHz}} Hz.",
+    "rasterOutputResult": "Geprüft auf dem Ausgabe-Raster ({{hz}} Hz); Zwischenbilder der Analyse ({{analysisHz}} Hz) sind interpoliert.",
+    "attachOriginal": "Original anhängen ({{hz}} Hz)",
+    "attaching": "Lade Original hoch …",
+    "originalAttached": "Original angehängt – Prüfung jetzt mit {{hz}} Hz.",
+    "alignmentWarning": "Original angehängt, aber Bilder weichen vom Ausgabevideo ab (Versatz {{shifts}} Bilder) – Korrekturen könnten auf falsche Bilder zeigen.",
+    "humanInterval": "Korrektur alle {{ms}} ms",
+    "heuristicNote": "Bodenkontakt wird für Modell und Korrektur mit derselben Heuristik bestimmt – gemessen wird der Keypoint-Fehler und seine Wirkung, nicht der echte Bodenkontakt.",
+    "footOnTitle": "Fußungszeitpunkte",
+    "footOnSummary": "{{matched}}/{{human}} korrigierte Fußungen mit Modell-Gegenstück (±{{match}} ms) · Versatz Median {{median}}, p90 {{p90}} · ohne Gegenstück: {{unH}} korrigiert / {{unM}} Modell",
+    "unmatched": "Ohne Gegenstück Korr./Modell"
   }
 }

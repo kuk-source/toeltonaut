@@ -19,8 +19,10 @@ from ..models import (
 )
 from fastapi import APIRouter
 from ..coco_export import _COCO_KEYPOINT_NAMES
+from ..gait_detector import SPEED_NOTE
 from ..disciplines import DISCIPLINES, ROUNDS, normalize_discipline, normalize_round
 from ..job_store import get_job, list_jobs
+from ..original_video import frame_jpeg, image_stride, original_path
 from .. import job_store
 from ..core import ALLOWED_ANGLES, ALLOWED_EXTENSIONS, ALLOWED_GAITS, _enqueue, _normalize_angle, _normalize_gait, _output_stride, _queued_status_message, _probe_video, _require_job_id, _require_owner, logger
 
@@ -142,6 +144,9 @@ async def get_status(job_id: str, db: AsyncSession = Depends(get_db)) -> JobStat
         output_fps=job.output_fps,
         discipline=job.discipline,
         competition_round=job.competition_round,
+        pose_model=job.pose_model,
+        pose_model_sha256=job.pose_model_sha256,
+        speed_note=SPEED_NOTE if job.speed_ms is not None else None,
     )
 
 
@@ -183,6 +188,9 @@ async def list_videos(db: AsyncSession = Depends(get_db)) -> List[VideoListItem]
             output_fps=j.output_fps,
             discipline=j.discipline,
             competition_round=j.competition_round,
+            pose_model=j.pose_model,
+            pose_model_sha256=j.pose_model_sha256,
+            speed_note=SPEED_NOTE if j.speed_ms is not None else None,
         )
         for j in snapshot
     ]
@@ -312,7 +320,7 @@ async def reanalyse_job(
     mit erneut hochgeladenem Originalvideo."""
     import cv2 as _cv2  # type: ignore
     from collections import Counter as _Counter
-    from ..mmpose_estimator import MMPosePoseEstimator
+    from ..horse10_schema import FETLOCK_INDICES
     from ..gait_detector import GaitDetector
 
     mode = body.get("mode", "gait-only")
@@ -372,7 +380,7 @@ async def reanalyse_job(
         fps = 25.0
 
     # Alle Frames sind bereits stride-gefiltert → vid_stride=1 für GaitDetector
-    detector = GaitDetector(fps=fps, vid_stride=1, fetlock_indices=MMPosePoseEstimator.FETLOCK_INDICES)
+    detector = GaitDetector(fps=fps, vid_stride=1, fetlock_indices=FETLOCK_INDICES)
 
     _DEBOUNCE = 10
     current_gait: str | None = None
@@ -441,6 +449,14 @@ async def get_frame(job_id: str, frame_nr: int, db: AsyncSession = Depends(get_d
     if not job or job.status != "done":
         raise HTTPException(404, "Job nicht gefunden oder noch nicht abgeschlossen.")
 
+    # Aufbewahrtes Original (Huf-Validierung): jedes analysierte Bild, nicht nur das Ausgabe-Raster
+    original = await original_path(db, job_id)
+    if original:
+        jpeg = await asyncio.get_running_loop().run_in_executor(None, frame_jpeg, original, frame_nr)
+        if jpeg is None:
+            raise HTTPException(416, f"Frame {frame_nr} außerhalb des gültigen Bereichs.")
+        return Response(content=jpeg, media_type="image/jpeg")
+
     output_path = job.output_path
     if not Path(output_path).exists():
         raise HTTPException(404, "Ausgabedatei nicht gefunden.")
@@ -497,7 +513,8 @@ async def get_frame_keypoints(
     else:
         # Nur Bilder, die auch im Ausgabevideo stehen – sonst zeigt das Annotations-Tool
         # Keypoints eines analysierten Zwischenbilds über dem Nachbarbild.
-        ostride = await _output_stride(db, job_id)
+        # Mit aufbewahrtem Original gibt es zu jedem analysierten Frame ein Bild.
+        ostride = await image_stride(db, job_id)
         in_output = (Frame.frame_nr % ostride) == 0
         if direction != 0:
             stmt = select(Frame).where(Frame.video_id == job_id, in_output)

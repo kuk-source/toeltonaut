@@ -129,7 +129,7 @@ function drawGaitOverlay(
   const lines: { text: string; color: string; bold: boolean }[] = []
   if (gait)            lines.push({ text: gait,                               color: '#00C896', bold: true })
   if (horseName)       lines.push({ text: horseName,                          color: '#F0F4F8', bold: false })
-  if (speedMs != null) lines.push({ text: `${(speedMs * 3.6).toFixed(1)} km/h`, color: '#A8D8EA', bold: false })
+  if (speedMs != null) lines.push({ text: `≈ ${(speedMs * 3.6).toFixed(1)} km/h`, color: '#A8D8EA', bold: false })
   if (!lines.length) return
   const pad = 8, lineH = 18
   const bx = b.x + 10, by = b.y + 10

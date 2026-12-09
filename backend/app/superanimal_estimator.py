@@ -10,7 +10,9 @@ Pipeline (repliziert DeepLabCut 3.0 Top-Down-Inferenz, verifiziert gegen DLC-Aus
   1. Box (x1,y1,x2,y2) → quadratischer Ausschnitt um die Box-Mitte, Seite = max(w, h)
      (DLC top_down_crop, crop_with_context=True, margin=0), außerhalb des Bildes 0-Padding
   2. Resize auf 256×256, BGR→RGB, ImageNet-Normalisierung
-  3. 39 Heatmaps 64×64 (Stride 4): argmax → x = ix*4 + 2, Score = Maximum (0…1)
+  3. 39 Heatmaps 64×64 (Stride 4): argmax + Sub-Pixel-Verfeinerung (Taylor-Entwicklung
+     2. Ordnung um das Maximum, DARK-ähnlich, siehe `refine_subpixel`) → x = (ix+dx)*4 + 2,
+     Score = Maximum (0…1)
   4. Rückprojektion in Frame-Koordinaten
 
 Kein Spiegeln nach Blickrichtung: SuperAnimal unterscheidet linkes/rechtes Bein anatomisch.
@@ -26,6 +28,7 @@ Lizenz: DeepLabCut LGPL-3.0; SuperAnimal-Gewichte siehe docs/developer.html (nic
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -33,7 +36,7 @@ import cv2
 import numpy as np
 
 from .base_pose_estimator import BasePoseEstimator
-from .onnx_pose_estimator import HORSE10_KEYPOINTS, OnnxPoseEstimator
+from .horse10_schema import FETLOCK_INDICES, HORSE10_KEYPOINTS
 
 _DEFAULT_MODEL = Path("/app/models/superanimal_quadruped_hrnet_w32.onnx")
 
@@ -122,16 +125,58 @@ def preprocess(frame_bgr: np.ndarray, bbox) -> tuple[np.ndarray, tuple[int, int,
     return np.ascontiguousarray(inp, dtype=np.float32), (x0, y0, scale)
 
 
+# Maximaler Sub-Pixel-Versatz (Zellen). Das wahre Maximum liegt höchstens eine halbe Zelle
+# neben dem argmax (bei Gleichstand genau ½); Spielraum bis 1 für Rauschen,
+# größere Schätzwerte stammen aus flachen/verrauschten Spitzen.
+_MAX_SUBPIXEL_SHIFT = 1.0
+
+
+def refine_subpixel(heatmaps: np.ndarray, ix: np.ndarray, iy: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Sub-Pixel-Lage des Maximums je Heatmap (W4, DARK-ähnlich).
+
+    Taylor-Entwicklung 2. Ordnung der log-Heatmap um das argmax: Gradient und Hesse-Matrix
+    per zentraler Differenzen, Versatz = −H⁻¹·∇. Für eine Gauß-Spitze ist log(h) exakt
+    quadratisch – der Versatz ist dann exakt. Randzellen, nicht negativ definite Hesse-
+    Matrix (Sattel/Plateau) oder zu große Versätze → keine Verfeinerung (Ganzzahl-Lage).
+    Rückgabe: (x, y) in Heatmap-Zellen (float).
+    """
+    k, h, w = heatmaps.shape
+    x = ix.astype(np.float64)
+    y = iy.astype(np.float64)
+    eps = 1e-10
+    for j in range(k):
+        cx, cy = int(ix[j]), int(iy[j])
+        if not (1 <= cx < w - 1 and 1 <= cy < h - 1):
+            continue
+        patch = np.log(np.maximum(heatmaps[j, cy - 1:cy + 2, cx - 1:cx + 2].astype(np.float64), eps))
+        dx = 0.5 * (patch[1, 2] - patch[1, 0])
+        dy = 0.5 * (patch[2, 1] - patch[0, 1])
+        dxx = patch[1, 2] - 2 * patch[1, 1] + patch[1, 0]
+        dyy = patch[2, 1] - 2 * patch[1, 1] + patch[0, 1]
+        dxy = 0.25 * (patch[2, 2] - patch[2, 0] - patch[0, 2] + patch[0, 0])
+        det = dxx * dyy - dxy * dxy
+        if not (dxx < 0 and det > 1e-12):
+            continue
+        ox = -(dyy * dx - dxy * dy) / det
+        oy = -(dxx * dy - dxy * dx) / det
+        if abs(ox) > _MAX_SUBPIXEL_SHIFT or abs(oy) > _MAX_SUBPIXEL_SHIFT:
+            continue
+        x[j] += ox
+        y[j] += oy
+    return x, y
+
+
 def decode(heatmaps: np.ndarray, params: tuple[int, int, float]) -> np.ndarray:
-    """(39, 64, 64) Heatmaps → (39, 3) Frame-Koordinaten + Score."""
+    """(39, 64, 64) Heatmaps → (39, 3) Frame-Koordinaten + Score (Sub-Pixel-genau)."""
     x0, y0, scale = params
     k, h, w = heatmaps.shape
     flat = heatmaps.reshape(k, -1)
     idx = flat.argmax(axis=1)
     iy, ix = np.divmod(idx, w)
+    fx, fy = refine_subpixel(heatmaps, ix, iy)
     out = np.empty((k, 3), dtype=np.float32)
-    out[:, 0] = x0 + (ix * STRIDE + STRIDE / 2) / scale
-    out[:, 1] = y0 + (iy * STRIDE + STRIDE / 2) / scale
+    out[:, 0] = x0 + (fx * STRIDE + STRIDE / 2) / scale
+    out[:, 1] = y0 + (fy * STRIDE + STRIDE / 2) / scale
     out[:, 2] = np.clip(flat[np.arange(k), idx], 0.0, 1.0)
     return out
 
@@ -148,12 +193,25 @@ def to_horse10(sa: np.ndarray) -> list[tuple[int, int, float]]:
     return result
 
 
+# Name für videos.pose_model (Herkunft der gespeicherten Keypoints, W5)
+MODEL_NAME = "superanimal_quadruped_hrnet_w32"
+
+
+def file_sha256(path: Path, chunk: int = 1 << 20) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while block := f.read(chunk):
+            h.update(block)
+    return h.hexdigest()
+
+
 class SuperAnimalPoseEstimator(BasePoseEstimator):
     NUM_KEYPOINTS = len(HORSE10_KEYPOINTS)
     KEYPOINT_NAMES = HORSE10_KEYPOINTS
-    # Gleiche Indizes wie Horse-10 – ohne diese Angabe fiel der GaitDetector auf das
-    # v0.1-Schema zurück (Widerrist als Huf vorne links → Live-Gangart „Trab“ bei Tölt).
-    FETLOCK_INDICES = OnnxPoseEstimator.FETLOCK_INDICES
+    # Horse-10-Indizes – ohne diese Angabe las der GaitDetector den Widerrist als Huf
+    # (Live-Gangart „Trab“ bei Tölt, R5.1).
+    FETLOCK_INDICES = FETLOCK_INDICES
+    MODEL_NAME = MODEL_NAME
 
     def __init__(self, model_path: str | Path = _DEFAULT_MODEL, num_threads: int = 0) -> None:
         import onnxruntime as ort
@@ -171,6 +229,8 @@ class SuperAnimalPoseEstimator(BasePoseEstimator):
             opts.intra_op_num_threads = num_threads
         self._session = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
         self._input_name = self._session.get_inputs()[0].name
+        # Einmal beim Laden: Prüfsumme der Gewichte je Analyse speichern (W5)
+        self.model_sha256: str = file_sha256(path)
 
     def estimate_raw(self, frame: np.ndarray, bbox) -> np.ndarray:
         """Alle 39 SuperAnimal-Punkte (x, y, score) in Frame-Koordinaten."""

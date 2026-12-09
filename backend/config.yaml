@@ -1,19 +1,10 @@
 ai:
-  # v0.1        = YOLOv8 BBox + proportionale Keypoints (kein Modell-Download)
-  # v0.2-rtmpose = ONNX-Runtime HRNet-W32 Horse-10 (kein mmcv nötig, ~1.4× schneller)
-  # v0.2-mmpose  = MMPose hrnet_w32_horse10 (22 KP, mAP ~88) – Fallback
-  # v0.3-superanimal = DeepLabCut SuperAnimal-Quadruped HRNet-W32 via ONNX (39 KP → Horse-10-Schema);
-  #                    deutlich robuster bei gerittenen Pferden (Benchmark Dez 2026)
-  model_version: "v0.3-superanimal"
-
   model_path: "yolov8n.pt"  # YOLO detection model
 
+  # Einziges Pose-Modell: DeepLabCut SuperAnimal-Quadruped HRNet-W32 via ONNX (39 KP →
+  # Horse-10-Schema). Kein Fallback: ist die Datei nicht ladbar, endet die Analyse mit Fehler.
   pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"
-  pose_model_fallback: "/app/models/horse10_hrnet_w32.onnx"  # falls SuperAnimal fehlt
-  pose_model_rider: "/app/models/horse10_hrnet_w32_rider.onnx"  # Fine-tuned für Reiter
-  pose_config: "/app/models/horse10_hrnet_w32_1x.py"  # nur für v0.2-mmpose Fallback
 
-  device: "cpu"                  # cpu only (GTX 1070 sm_61 inkompatibel mit PyTorch 2.1+)
   yolo_conf: 0.3
   yolo_imgsz: 640
   # Analyse-Takt: "auto" = pro Video so viele Bilder, dass ≥ analysis_target_hz analysiert
@@ -22,9 +13,6 @@ ai:
   analysis_target_hz: 50
   output_target_fps: 30         # Ausgabevideo (nur zum Ansehen)
   max_output_width: 1920
-  # YOLOv8n-seg Reiter-Maskierung. Aus seit v0.3-superanimal: SuperAnimal wurde ohne Maske
-  # validiert, und bei Horse-10 brachte die Maske im Benchmark keinen messbaren Vorteil.
-  rider_masking: false
 
 upload:
   ttl_hours: 0    # 0 = sofort löschen nach Verarbeitung; >0 = Stunden behalten (Re-Analyse)

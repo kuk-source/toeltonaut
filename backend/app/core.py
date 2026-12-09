@@ -17,7 +17,6 @@ from .models import (
 )
 from . import job_store
 from .job_queue import JobQueue
-from .cpu_slot import cpu_slot, kind_of
 from .video_processor import get_processor
 
 
@@ -38,9 +37,6 @@ def _require_job_id(job_id: str) -> None:
 
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
-
-
-WAIT_FOR_TRAINING_MSG = "Wartet auf laufendes Fine-Tuning – startet danach automatisch."
 
 
 ALLOWED_GAITS = {"Tölt", "Trab", "Schritt", "Galopp", "Rennpass", "Gemischt"}
@@ -116,25 +112,10 @@ def _recover_completed_jobs() -> None:
             logger.exception("DB-Eintrag für Recovery-Job %s fehlgeschlagen", job_id)
 
 
-def _run_processing(job_id: str) -> None:
+def _process_job(job_id: str) -> None:
     job = job_store.get_sync(job_id)
     if job is None:  # gelöscht, während er in der Warteschlange stand
         logger.info("Job %s vor der Verarbeitung gelöscht – übersprungen", job_id)
-        return
-
-    def _on_wait(blocker: str) -> None:
-        if kind_of(blocker) == "training":
-            job_store.update_sync(job_id, message=WAIT_FOR_TRAINING_MSG)
-
-    # Nie gleichzeitig mit einem Fine-Tuning (CPU-Doppellast) – wartet ggf. auf dessen Ende
-    with cpu_slot.hold(f"video:{job_id}", on_wait=_on_wait):
-        _process_job(job_id)
-
-
-def _process_job(job_id: str) -> None:
-    job = job_store.get_sync(job_id)  # neu lesen: Warten auf das Training kann lange dauern
-    if job is None:
-        logger.info("Job %s während des Wartens gelöscht – übersprungen", job_id)
         return
     job_store.update_sync(job_id, status="processing", progress=0,
                           message="Verarbeitung gestartet...")
@@ -149,7 +130,8 @@ def _process_job(job_id: str) -> None:
             job.input_path, job.output_path, job_store.ProgressWriter(job_id),
             video_db_id=job_id, stockmass_cm=job.stockmass_cm,
         )
-        if UPLOAD_TTL_HOURS == 0:
+        # keep_original (Huf-Validierung, Testvideos): Original nie automatisch löschen
+        if UPLOAD_TTL_HOURS == 0 and not job.keep_original:
             Path(job.input_path).unlink(missing_ok=True)
         message = "Analyse abgeschlossen!"
         try:
@@ -162,7 +144,7 @@ def _process_job(job_id: str) -> None:
                         " (Annotation bleibt erhalten).")
         done = dict(status="done", progress=100, message=message,
                     gait_detected=detected_gait, speed_ms=speed_ms, output_fps=output_fps)
-        if UPLOAD_TTL_HOURS == 0:
+        if UPLOAD_TTL_HOURS == 0 and not job.keep_original:
             done["input_path"] = ""
         # Erkannten Winkel nur verwenden, wenn der Nutzer keinen angegeben hat
         if not job.camera_angle and detected_angle:
@@ -178,7 +160,7 @@ def _process_job(job_id: str) -> None:
 
 
 # Eine Warteschlange, ein Worker: immer nur ein Video gleichzeitig (Sprint 3, R3.3)
-_queue = JobQueue(_run_processing)
+_queue = JobQueue(_process_job)
 
 
 def _probe_video(path: str) -> tuple[float, int]:
@@ -204,8 +186,6 @@ def _queued_status_message(job_id: str) -> str | None:
     ahead = _queue.position(job_id)
     if ahead is None:
         return None
-    if ahead == 0 and _queue.current == job_id and cpu_slot.holder_kind() == "training":
-        return WAIT_FOR_TRAINING_MSG
     return _queue_message(ahead)
 
 
@@ -270,6 +250,7 @@ def _cleanup_expired_files() -> None:
             cur.execute(
                 "UPDATE videos v SET input_path = '' FROM "
                 "(SELECT job_id, input_path FROM videos WHERE input_path <> '' "
+                " AND NOT keep_original "
                 " AND status NOT IN ('queued', 'processing') "
                 " AND COALESCE(processed_at, created_at) < now() - make_interval(hours => %s)"
                 " FOR UPDATE) old "

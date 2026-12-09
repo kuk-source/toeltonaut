@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { adminResetAll, downloadAdminBackupFull, downloadAdminBackupLearned, getMe, startDatasetImport } from '../api/client'
+import { adminResetAll, downloadAdminBackupFull, downloadAdminBackupLearned, downloadBulkCocoExport, getMe, startDatasetImport } from '../api/client'
 import LernStatus from './LernStatus'
-import TrainingManager from './TrainingManager'
 
 const WIKIMEDIA_CATEGORIES = [
   'Tolting Icelandic horses',
@@ -84,7 +83,6 @@ export default function AdminPanel({ onReset }: Props) {
         </div>
       )}
       <LernStatus />
-      <TrainingManager />
 
       <hr className="border-lava/40 my-2" />
 
@@ -180,6 +178,23 @@ export default function AdminPanel({ onReset }: Props) {
               type="button"
               onClick={() => download(downloadAdminBackupLearned)}
               className="ml-4 shrink-0 text-xs px-3 py-1.5 rounded-lg border border-nordlicht/40 text-nordlicht/80 hover:bg-nordlicht/10 hover:border-nordlicht transition-colors"
+            >
+              {t('admin.download')}
+            </button>
+          </div>
+
+          {/* Lern-Datensatz (COCO, alle Videos mit Lernfreigabe) */}
+          <div className="flex items-center justify-between px-4 py-3">
+            <div>
+              <p className="text-geysirweiss text-sm">{t('admin.cocoBulk')}</p>
+              <p className="text-geysirweiss/40 text-xs mt-0.5">
+                {t('admin.cocoBulkDesc')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => download(downloadBulkCocoExport)}
+              className="ml-4 shrink-0 text-xs px-3 py-1.5 rounded-lg border border-gletscherblau/40 text-gletscherblau/80 hover:bg-gletscherblau/10 hover:border-gletscherblau transition-colors"
             >
               {t('admin.download')}
             </button>

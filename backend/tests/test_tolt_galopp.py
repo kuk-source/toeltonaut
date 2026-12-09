@@ -112,5 +112,5 @@ def test_pure_toelt_unchanged():
     assert r.galopp_strides == 0
     assert "aus_der_gangart_abzug" not in r.score_breakdown
     assert set(r.score_breakdown) == {
-        "basis", "takt_bonus", "trabeinlagen_abzug", "passeinlagen_abzug", "taktfehler_abzug"}
+        "basis", "takt", "trabeinlagen_abzug", "passeinlagen_abzug"}
     assert not any(e.type == "galopp_einlage" for e in r.errors)

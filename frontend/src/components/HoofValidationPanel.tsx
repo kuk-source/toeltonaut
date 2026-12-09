@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createHoofValidation, deleteHoofValidation, getHoofValidation } from '../api/client'
-import type { HoofValidation, HoofValidationResult } from '../types'
+import { attachOriginalVideo, createHoofValidation, deleteHoofValidation, getHoofValidation } from '../api/client'
+import type { HoofValidation, HoofValidationResult, HoofValidationSegment } from '../types'
 
 interface Props {
   jobId: string
@@ -14,14 +14,31 @@ interface Props {
 const LEGS = ['HL', 'VL', 'HR', 'VR'] as const
 const pct = (v: number | null | undefined, digits = 0) =>
   v === null || v === undefined ? '–' : `${(v * 100).toFixed(digits)} %`
+const ms = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${Math.round(v)} ms`)
 
-/** Sprint 5 (R5.3): Aufgaben-Panel „Huf-Validierung“ in der Sidebar des Annotationstools. */
+/** Abschnitte – ältere Antworten ohne ``segments`` als ein Abschnitt. */
+function segmentsOf(data: HoofValidation): HoofValidationSegment[] {
+  if (data.segments) return data.segments
+  if (!data.segment) return []
+  const done = data.done ?? []
+  return [{
+    index: 0, kind: 'manual', start_frame: data.segment.start_frame, end_frame: data.segment.end_frame,
+    frames: data.frames ?? [], done, next_open: data.next_open ?? null,
+    complete: !!data.result, result: data.result ?? null,
+  }]
+}
+
+/** Sprint 5 (R5.3, Review W3): Aufgaben-Panel „Huf-Validierung“ in der Sidebar des Annotationstools. */
 export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFrame }: Props) {
   const { t } = useTranslation()
   const [data, setData] = useState<HoofValidation | null>(null)
   const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [showResult, setShowResult] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [shown, setShown] = useState<{ result: HoofValidationResult; title: string } | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const load = useCallback(() => {
     getHoofValidation(jobId).then(setData).catch(() => setData(null))
@@ -32,10 +49,12 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
   if (!data) return null
 
   const handleCreate = async () => {
+    if (data.segment && !window.confirm(t('hoofValidation.recreateConfirm'))) return
     setBusy(true)
     setError(null)
     try {
       setData(await createHoofValidation(jobId))
+      setSelected(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -47,10 +66,31 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
     if (!window.confirm(t('hoofValidation.removeConfirm'))) return
     try {
       await deleteHoofValidation(jobId)
-      setShowResult(false)
+      setShown(null)
+      setSelected(null)
       load()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const handleAttach = async (file: File | undefined) => {
+    if (!file) return
+    setUploading(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await attachOriginalVideo(jobId, file)
+      setData(res)
+      if (res.original?.aligned === false) setNotice(t('hoofValidation.alignmentWarning', { shifts: res.original.alignment_shifts.join(', ') }))
+      else setNotice(t('hoofValidation.originalAttached', { hz: res.raster?.hz ?? '–' }))
+      // Mit dem Original kommen Zwischenbilder dazu → zum ersten offenen Frame springen
+      if (res.next_open != null && res.next_open !== frameNr) goToFrame(res.next_open)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
     }
   }
 
@@ -60,11 +100,43 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
     </div>
   )
 
-  if (!data.segment) {
+  const raster = data.raster
+  const rasterBox = raster && (
+    <div className="space-y-1">
+      {raster.source === 'original' ? (
+        <div className="text-[11px] text-nordlicht/80">
+          {t('hoofValidation.rasterOriginal', { hz: raster.hz ?? '–' })}
+        </div>
+      ) : (
+        <>
+          <div className="text-[11px] text-geysirweiss/50 leading-relaxed">
+            {t('hoofValidation.rasterOutput', { hz: raster.hz ?? '–', analysisHz: raster.analysis_hz ?? '–' })}
+          </div>
+          <input
+            ref={fileRef} type="file" accept="video/*,.mp4,.mov,.avi,.mkv,.webm" className="hidden"
+            onChange={e => void handleAttach(e.target.files?.[0])}
+          />
+          <button
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+            className="w-full py-1.5 rounded-xl border border-geysirweiss/20 text-geysirweiss/70 hover:bg-islandblau/20 disabled:opacity-40 text-xs transition-colors"
+          >
+            {uploading ? t('hoofValidation.attaching') : t('hoofValidation.attachOriginal', { hz: raster.analysis_hz ?? '–' })}
+          </button>
+        </>
+      )}
+      {notice && <div className="text-[11px] text-gletscherblau">{notice}</div>}
+    </div>
+  )
+
+  const segs = segmentsOf(data)
+
+  if (!segs.length) {
     return (
       <div className="p-4 border-b border-geysirweiss/10 space-y-2">
         {header}
         <p className="text-geysirweiss/50 text-xs leading-relaxed">{t('hoofValidation.intro')}</p>
+        {rasterBox}
         <button
           onClick={() => void handleCreate()}
           disabled={busy}
@@ -77,77 +149,122 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
     )
   }
 
-  const frames = data.frames ?? []
-  const done = new Set(data.done ?? [])
-  const total = frames.length
-  const ratio = total ? done.size / total : 0
-  const isTask = frames.includes(frameNr)
+  const minRatio = data.min_done_ratio ?? 0.8
+  const totalAll = segs.reduce((n, s) => n + s.frames.length, 0)
+  const doneAll = segs.reduce((n, s) => n + s.done.length, 0)
+  const here = segs.find(s => s.frames.includes(frameNr))
+  const active = segs.find(s => s.index === selected)
+    ?? here
+    ?? segs.find(s => s.next_open !== null)
+    ?? segs[0]
+  const activeDone = new Set(active.done)
+  const nextOpen = active.next_open ?? segs.find(s => s.next_open !== null)?.next_open ?? null
+  const ratio = totalAll ? doneAll / totalAll : 0
+  const segLabel = (s: HoofValidationSegment) =>
+    `${s.index + 1}. ${t(`hoofValidation.kinds.${s.kind}`)}`
 
   return (
     <div className="p-4 border-b border-geysirweiss/10 space-y-2">
-      <div className="flex items-center justify-between">
-        {header}
-        <span className="text-geysirweiss/30 text-[10px]">
-          {t('hoofValidation.segment', { start: data.segment.start_frame, end: data.segment.end_frame })}
-        </span>
-      </div>
+      {header}
 
       <div
         className="h-1.5 rounded-full bg-vulkan overflow-hidden"
-        role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done.size}
+        role="progressbar" aria-valuemin={0} aria-valuemax={totalAll} aria-valuenow={doneAll}
       >
         <div className="h-full bg-nordlicht transition-all" style={{ width: `${ratio * 100}%` }} />
       </div>
       <div className="text-geysirweiss/60 text-xs">
-        {t('hoofValidation.progress', { done: done.size, total })}
+        {t('hoofValidation.progressAll', { done: doneAll, total: totalAll, n: segs.length })}
       </div>
 
-      {isTask && (
-        <div className={`text-[11px] px-2 py-1 rounded-lg ${done.has(frameNr) ? 'bg-nordlicht/10 text-nordlicht' : 'bg-islandblau/20 text-gletscherblau'}`}>
-          {done.has(frameNr) ? `✓ ${t('hoofValidation.currentDone')}` : `● ${t('hoofValidation.currentTask')} – ${t('hoofValidation.hint')}`}
+      <div className="space-y-1" role="list">
+        {segs.map(s => {
+          const isActive = s.index === active.index
+          return (
+            <button
+              key={s.index} role="listitem"
+              onClick={() => { setSelected(s.index); const nr = s.next_open ?? s.frames[0]; if (nr !== undefined) goToFrame(nr) }}
+              className={`w-full text-left px-2 py-1 rounded-lg text-[11px] transition-colors ${isActive ? 'bg-islandblau/30 text-geysirweiss' : 'text-geysirweiss/60 hover:bg-islandblau/10'}`}
+              aria-current={isActive}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate">{s.complete ? '✓ ' : ''}{segLabel(s)}</span>
+                <span className="tabular-nums text-geysirweiss/40">{s.done.length}/{s.frames.length}</span>
+              </div>
+              <div className="text-geysirweiss/30 text-[10px]">
+                {t('hoofValidation.segment', { start: s.start_frame, end: s.end_frame })}
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      {here && (
+        <div className={`text-[11px] px-2 py-1 rounded-lg ${activeDone.has(frameNr) ? 'bg-nordlicht/10 text-nordlicht' : 'bg-islandblau/20 text-gletscherblau'}`}>
+          {activeDone.has(frameNr) ? `✓ ${t('hoofValidation.currentDone')}` : `● ${t('hoofValidation.currentTask')} – ${t('hoofValidation.hint')}`}
         </div>
       )}
 
-      {data.next_open !== null && data.next_open !== undefined ? (
-        data.next_open !== frameNr && (
+      {nextOpen !== null ? (
+        nextOpen !== frameNr && (
           <button
-            onClick={() => goToFrame(data.next_open as number)}
+            onClick={() => goToFrame(nextOpen)}
             className="w-full py-1.5 rounded-xl border border-gletscherblau/40 text-gletscherblau hover:bg-islandblau/20 text-xs transition-colors"
           >
-            {t('hoofValidation.next', { nr: data.next_open })}
+            {t('hoofValidation.next', { nr: nextOpen })}
           </button>
         )
       ) : (
         <div className="text-nordlicht text-xs">✓ {t('hoofValidation.allDone')}</div>
       )}
 
-      {data.result ? (
-        <button
-          onClick={() => setShowResult(true)}
-          className="w-full py-1.5 rounded-xl bg-nordlicht text-vulkan hover:bg-nordlicht/90 text-xs font-medium transition-colors"
-        >
-          {t('hoofValidation.showResult')}
-        </button>
-      ) : (
-        <div className="text-geysirweiss/30 text-[11px]">
-          {t('hoofValidation.resultPending', { pct: Math.round((data.min_done_ratio ?? 0.8) * 100) })}
-        </div>
-      )}
+      {rasterBox}
 
-      <button onClick={() => void handleRemove()} className="text-geysirweiss/30 hover:text-flaggenrot-text text-[10px] underline">
-        {t('hoofValidation.remove')}
-      </button>
+      <div className="space-y-1">
+        {data.result && (
+          <button
+            onClick={() => setShown({ result: data.result as HoofValidationResult, title: t('hoofValidation.resultAll', { n: segs.length }) })}
+            className="w-full py-1.5 rounded-xl bg-nordlicht text-vulkan hover:bg-nordlicht/90 text-xs font-medium transition-colors"
+          >
+            {t('hoofValidation.showResultAll')}
+          </button>
+        )}
+        {active.result ? (
+          <button
+            onClick={() => setShown({ result: active.result as HoofValidationResult, title: segLabel(active) })}
+            className="w-full py-1.5 rounded-xl border border-nordlicht/50 text-nordlicht hover:bg-nordlicht/10 text-xs transition-colors"
+          >
+            {t('hoofValidation.showResultSegment', { nr: active.index + 1 })}
+          </button>
+        ) : (
+          <div className="text-geysirweiss/30 text-[11px]">
+            {t('hoofValidation.resultPendingSegment', { pct: Math.round(minRatio * 100) })}
+          </div>
+        )}
+      </div>
+
+      <div className="flex gap-3">
+        <button onClick={() => void handleCreate()} disabled={busy} className="text-geysirweiss/30 hover:text-gletscherblau text-[10px] underline disabled:opacity-40">
+          {t('hoofValidation.recreate')}
+        </button>
+        <button onClick={() => void handleRemove()} className="text-geysirweiss/30 hover:text-flaggenrot-text text-[10px] underline">
+          {t('hoofValidation.remove')}
+        </button>
+      </div>
       {error && <div className="text-xs text-flaggenrot-text">{error}</div>}
 
-      {showResult && data.result && (
-        <HoofValidationResultModal result={data.result} onClose={() => setShowResult(false)} goToFrame={goToFrame} />
+      {shown && (
+        <HoofValidationResultModal result={shown.result} title={shown.title} raster={raster}
+          onClose={() => setShown(null)} goToFrame={goToFrame} />
       )}
     </div>
   )
 }
 
-export function HoofValidationResultModal({ result, onClose, goToFrame }: {
+export function HoofValidationResultModal({ result, title, raster, onClose, goToFrame }: {
   result: HoofValidationResult
+  title?: string
+  raster?: HoofValidation['raster']
   onClose: () => void
   goToFrame: (nr: number) => void
 }) {
@@ -174,7 +291,10 @@ export function HoofValidationResultModal({ result, onClose, goToFrame }: {
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{t('hoofValidation.resultTitle')}</h2>
+          <div>
+            <h2 className="text-lg font-semibold">{t('hoofValidation.resultTitle')}</h2>
+            {title && <div className="text-geysirweiss/50 text-xs">{title}</div>}
+          </div>
           <button onClick={onClose} className="text-geysirweiss/50 hover:text-geysirweiss" aria-label={t('hoofValidation.close')}>✕</button>
         </div>
 
@@ -191,8 +311,26 @@ export function HoofValidationResultModal({ result, onClose, goToFrame }: {
             {t('hoofValidation.stanceHindFront')}: {t('hoofValidation.human')} {pct(result.stance.human.hind)} / {pct(result.stance.human.front)}
             {' · '}{t('hoofValidation.model')} {pct(result.stance.model.hind)} / {pct(result.stance.model.front)}
             {result.sample_interval_ms !== null && <> · {t('hoofValidation.sampleInterval', { ms: result.sample_interval_ms })}</>}
+            {result.human_interval_ms != null && <> · {t('hoofValidation.humanInterval', { ms: result.human_interval_ms })}</>}
           </div>
+          {raster?.source === 'output' && (
+            <div className="text-[11px] text-geysirweiss/40">{t('hoofValidation.rasterOutputResult', { hz: raster.hz ?? '–', analysisHz: raster.analysis_hz ?? '–' })}</div>
+          )}
+          <div className="text-[11px] text-geysirweiss/40 leading-relaxed">{t('hoofValidation.heuristicNote')}</div>
         </section>
+
+        {result.foot_on && (
+          <section className="space-y-1">
+            <h3 className="text-geysirweiss/50 text-xs uppercase tracking-wider">{t('hoofValidation.footOnTitle')}</h3>
+            <div className="text-xs tabular-nums">
+              {t('hoofValidation.footOnSummary', {
+                matched: result.foot_on.matched, human: result.foot_on.human, match: Math.round(result.foot_on.match_ms),
+                median: ms(result.foot_on.offset_ms_median), p90: ms(result.foot_on.offset_ms_p90),
+                unH: result.foot_on.unmatched_human, unM: result.foot_on.unmatched_model,
+              })}
+            </div>
+          </section>
+        )}
 
         <section className="space-y-1">
           <h3 className="text-geysirweiss/50 text-xs uppercase tracking-wider">{t('hoofValidation.legs')}</h3>
@@ -202,6 +340,7 @@ export function HoofValidationResultModal({ result, onClose, goToFrame }: {
               <th className={th}>{t('hoofValidation.errorOfLift')}</th>
               <th className={th}>{t('hoofValidation.footOn')}</th>
               <th className={th}>{t('hoofValidation.offset')}</th>
+              <th className={th}>{t('hoofValidation.unmatched')}</th>
               <th className={th}>{t('hoofValidation.stance')}</th>
             </tr></thead>
             <tbody>
@@ -214,7 +353,8 @@ export function HoofValidationResultModal({ result, onClose, goToFrame }: {
                     <td className={`${td} font-medium`}>{leg}</td>
                     <td className={`${td} ${bad ? 'text-flaggenrot-text' : ''}`}>{pct(l.error_of_lift)}</td>
                     <td className={td}>{l.foot_on_matched}/{l.foot_on_human}</td>
-                    <td className={td}>{l.foot_on_offset_ms_median === null ? '–' : `${l.foot_on_offset_ms_median} ms`}</td>
+                    <td className={td}>{ms(l.foot_on_offset_ms_median)} / {ms(l.foot_on_offset_ms_p90)}</td>
+                    <td className={td}>{l.foot_on_unmatched_human ?? '–'} / {l.foot_on_unmatched_model ?? '–'}</td>
                     <td className={td}>{pct(l.stance_human)} / {pct(l.stance_model)}</td>
                   </tr>
                 )

@@ -1,4 +1,4 @@
-import type { AppStats, AuthTokens, CurrentUser, FrameKeypoints, GaitSegment, HoofValidation, JobState, KeypointEntry, LearningStatus, RennpassScoreData, TaktTimeline, ToltScoreData, TrainingJobItem, TrainingStatusResponse, UploadResponse, VideoEntry } from '../types'
+import type { AppStats, CurrentUser, FrameKeypoints, GaitSegment, HoofValidation, JobState, KeypointEntry, LearningStatus, RennpassScoreData, TaktTimeline, ToltScoreData, UploadResponse, VideoEntry } from '../types'
 import { authHeader } from '../auth'
 
 const BASE = ((import.meta as unknown as { env: Record<string, string> }).env?.VITE_API_BASE) ?? '/api'
@@ -105,41 +105,10 @@ export async function getRennpassScore(jobId: string): Promise<RennpassScoreData
   return res.json() as Promise<RennpassScoreData>
 }
 
-export async function register(email: string, password: string): Promise<AuthTokens> {
-  const res = await fetch(`${BASE}/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { detail?: string }
-    throw new Error(err.detail ?? `Registrierung fehlgeschlagen: ${res.status}`)
-  }
-  return res.json() as Promise<AuthTokens>
-}
-
-export async function login(email: string, password: string): Promise<AuthTokens> {
-  const body = new URLSearchParams({ username: email, password })
-  const res = await fetch(`${BASE}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body.toString(),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { detail?: string }
-    throw new Error(err.detail ?? `Anmeldung fehlgeschlagen: ${res.status}`)
-  }
-  return res.json() as Promise<AuthTokens>
-}
-
 export async function getMe(): Promise<CurrentUser> {
   const res = await fetch(`${BASE}/auth/me`, { headers: authHeader() })
   if (!res.ok) throw new Error(`Benutzer nicht abrufbar: ${res.status}`)
   return res.json() as Promise<CurrentUser>
-}
-
-export function getCocoExportUrl(jobId: string): string {
-  return `${BASE}/export-coco/${jobId}`
 }
 
 export function getMetricsCsvUrl(jobId: string): string {
@@ -150,25 +119,6 @@ export async function getStats(): Promise<AppStats> {
   const res = await fetch(`${BASE}/stats`)
   if (!res.ok) throw new Error(`Stats nicht abrufbar: ${res.status}`)
   return res.json() as Promise<AppStats>
-}
-
-export async function getTrainingJobs(): Promise<TrainingJobItem[]> {
-  const res = await fetch(`${BASE}/training/jobs`)
-  if (!res.ok) throw new Error(`Training-Jobs nicht abrufbar: ${res.status}`)
-  return res.json() as Promise<TrainingJobItem[]>
-}
-
-export async function createTrainingJob(
-  model_version?: string,
-  dataset_snapshot?: Record<string, unknown>,
-): Promise<TrainingJobItem> {
-  const res = await fetch(`${BASE}/training/jobs`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(authHeader() as Record<string, string>) },
-    body: JSON.stringify({ model_version, dataset_snapshot }),
-  })
-  if (!res.ok) throw new Error(`Training-Job erstellen fehlgeschlagen: ${res.status}`)
-  return res.json() as Promise<TrainingJobItem>
 }
 
 export function getFrameUrl(jobId: string, frameNr: number): string {
@@ -228,6 +178,22 @@ export async function createHoofValidation(jobId: string): Promise<HoofValidatio
   if (!res.ok) {
     const err = await res.json().catch(() => ({})) as { detail?: string }
     throw new Error(err.detail ?? `Prüfabschnitt konnte nicht angelegt werden: ${res.status}`)
+  }
+  return res.json() as Promise<HoofValidation>
+}
+
+/** Original an einen fertigen Job anhängen (ohne Neuverarbeitung) → Prüfung auf dem Analyse-Raster */
+export async function attachOriginalVideo(jobId: string, file: File): Promise<HoofValidation> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(`${BASE}/validation/original/${jobId}`, {
+    method: 'POST',
+    headers: authHeader(),
+    body: form,
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { detail?: string }
+    throw new Error(err.detail ?? `Original konnte nicht angehängt werden: ${res.status}`)
   }
   return res.json() as Promise<HoofValidation>
 }
@@ -295,36 +261,6 @@ export async function updateVideoMetadata(jobId: string, data: {
   if (!res.ok) throw new Error(await res.text())
 }
 
-export async function deleteAccount(): Promise<{ deleted: string }> {
-  const res = await fetch(`${BASE}/auth/account`, {
-    method: 'DELETE',
-    headers: authHeader(),
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { detail?: string }
-    throw new Error(err.detail ?? `Account-Löschung fehlgeschlagen: ${res.status}`)
-  }
-  return res.json() as Promise<{ deleted: string }>
-}
-
-export async function startTraining(): Promise<TrainingJobItem> {
-  const res = await fetch(`${BASE}/training/start`, {
-    method: 'POST',
-    headers: authHeader() as Record<string, string>,
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { detail?: string }
-    throw new Error(err.detail ?? `Training starten fehlgeschlagen: ${res.status}`)
-  }
-  return res.json() as Promise<TrainingJobItem>
-}
-
-export async function getTrainingStatus(jobId: number): Promise<TrainingStatusResponse> {
-  const res = await fetch(`${BASE}/training/status/${jobId}`)
-  if (!res.ok) throw new Error(`Training-Status nicht abrufbar: ${res.status}`)
-  return res.json() as Promise<TrainingStatusResponse>
-}
-
 export async function reanalyseJob(jobId: string, mode: 'gait-only' = 'gait-only'): Promise<{
   job_id: string
   updated_frames: number
@@ -362,18 +298,6 @@ export async function reanalyseJobFull(jobId: string, file: File): Promise<{
     throw new Error(err.detail ?? `Neuanalyse fehlgeschlagen: ${res.status}`)
   }
   return res.json()
-}
-
-export async function activateModel(jobId: number): Promise<{ activated: string; job_id: number }> {
-  const res = await fetch(`${BASE}/training/activate/${jobId}`, {
-    method: 'POST',
-    headers: authHeader() as Record<string, string>,
-  })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { detail?: string }
-    throw new Error(err.detail ?? `Modell aktivieren fehlgeschlagen: ${res.status}`)
-  }
-  return res.json() as Promise<{ activated: string; job_id: number }>
 }
 
 export interface DatasetImportParams {

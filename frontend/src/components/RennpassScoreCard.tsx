@@ -155,9 +155,10 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
           <div className="flex items-center justify-between text-sm">
             <span className="text-geysirweiss/60">{t('rennpass.speed')}</span>
             <span className="tabular-nums font-semibold" style={{ color: speedColor(speedMs) }}>
-              {(speedMs * 3.6).toFixed(1)} km/h
+              ≈ {(speedMs * 3.6).toFixed(1)} km/h
             </span>
           </div>
+          <p className="text-geysirweiss/40 text-xs">{t('rennpass.speedEstimate')}</p>
           {speedMs < 5.0 && (
             <p className="text-yellow-300 text-xs bg-yellow-500/10 border border-yellow-500/25 rounded-lg px-3 py-1.5">
               {t('rennpass.speedTooSlow')}
