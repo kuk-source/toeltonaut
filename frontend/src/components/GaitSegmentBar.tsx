@@ -43,7 +43,7 @@ export default function GaitSegmentBar({ jobId, onSeek }: Props) {
   }, [jobId])
 
   if (loading) return (
-    <div className="bg-lava rounded-xl px-4 py-3 text-geysirweiss/40 text-sm">
+    <div className="bg-lava rounded-xl px-4 py-3 text-geysirweiss/60 text-sm">
       {t('gaitSegment.loading')}
     </div>
   )
@@ -60,9 +60,9 @@ export default function GaitSegmentBar({ jobId, onSeek }: Props) {
         onClick={() => setCollapsed(c => !c)}
         className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 transition-colors rounded-xl"
       >
-        <span className="text-geysirweiss/50 text-xs">{label}</span>
+        <span className="text-geysirweiss/60 text-xs">{label}</span>
         <span
-          className="text-geysirweiss/30 text-[10px] transition-transform duration-200"
+          className="text-geysirweiss/55 text-[10px] transition-transform duration-200"
           style={{ display: 'inline-block', transform: collapsed ? 'rotate(0deg)' : 'rotate(180deg)' }}
         >
           ▲
@@ -107,7 +107,7 @@ export default function GaitSegmentBar({ jobId, onSeek }: Props) {
                     <div key={s.gait} className="flex items-center gap-1.5">
                       <span className={`w-3 h-3 rounded-sm flex-shrink-0 ${color}`} />
                       <span className="text-geysirweiss/70 text-xs">{s.gait}</span>
-                      <span className="text-geysirweiss/35 text-xs">{pct}%</span>
+                      <span className="text-geysirweiss/55 text-xs">{pct}%</span>
                     </div>
                   )
                 })}

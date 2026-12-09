@@ -10,10 +10,10 @@ interface Props {
 }
 
 function gradeColor(feifGrade: string, score: number): string {
-  if (feifGrade === '–') return 'text-geysirweiss/40'
+  if (feifGrade === '–') return 'text-geysirweiss/60'
   if (score >= 8.0) return 'text-nordlicht'
   if (score >= 6.0) return 'text-gletscherblau'
-  return 'text-flaggenrot'
+  return 'text-flaggenrot-text'
 }
 
 function speedColor(speedMs: number): string {
@@ -69,7 +69,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
 
   if (error === '404') {
     return (
-      <div className="bg-lava rounded-2xl p-6 text-geysirweiss/50 text-sm">
+      <div className="bg-lava rounded-2xl p-6 text-geysirweiss/60 text-sm">
         {t('rennpass.notAvailable404')}
       </div>
     )
@@ -77,7 +77,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
 
   if (error) {
     return (
-      <div className="bg-lava rounded-2xl p-6 text-flaggenrot text-sm">
+      <div className="bg-lava rounded-2xl p-6 text-flaggenrot-text text-sm">
         {t('rennpass.loadError')}
       </div>
     )
@@ -110,7 +110,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
           <span className="text-geysirweiss/60">{t('rennpass.lateralSync')}</span>
           <span className="text-geysirweiss/80 tabular-nums">
             {syncPct}%
-            <span className="text-geysirweiss/40 ml-2">{t('rennpass.stepsDetected', { count: data.stride_count })}</span>
+            <span className="text-geysirweiss/60 ml-2">{t('rennpass.stepsDetected', { count: data.stride_count })}</span>
           </span>
         </div>
         <div className="w-full bg-vulkan rounded-full h-2 overflow-hidden">
@@ -126,7 +126,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
         {data.suspension_detected ? (
           <span className="text-nordlicht font-semibold">{t('rennpass.suspensionYes')}</span>
         ) : (
-          <span className="text-flaggenrot font-semibold">{t('rennpass.suspensionNo')}</span>
+          <span className="text-flaggenrot-text font-semibold">{t('rennpass.suspensionNo')}</span>
         )}
       </div>
 
@@ -158,7 +158,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
               ≈ {(speedMs * 3.6).toFixed(1)} km/h
             </span>
           </div>
-          <p className="text-geysirweiss/40 text-xs">{t('rennpass.speedEstimate')}</p>
+          <p className="text-geysirweiss/60 text-xs">{t('rennpass.speedEstimate')}</p>
           {speedMs < 5.0 && (
             <p className="text-yellow-300 text-xs bg-yellow-500/10 border border-yellow-500/25 rounded-lg px-3 py-1.5">
               {t('rennpass.speedTooSlow')}
@@ -186,7 +186,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
       </div>
 
       {data.disclaimer && (
-        <p className="text-geysirweiss/30 text-xs border-t border-geysirweiss/10 pt-3">
+        <p className="text-geysirweiss/55 text-xs border-t border-geysirweiss/10 pt-3">
           ℹ {data.disclaimer}
         </p>
       )}

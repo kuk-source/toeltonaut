@@ -71,7 +71,7 @@ export default function StatsDashboard({ videos }: Props) {
         ? isToelt(stats.topGait)
           ? 'text-nordlicht'
           : 'text-gletscherblau'
-        : 'text-geysirweiss/40',
+        : 'text-geysirweiss/60',
     },
     {
       value: String(stats.contributions),
@@ -90,7 +90,7 @@ export default function StatsDashboard({ videos }: Props) {
             <div className={['text-2xl font-bold leading-tight', card.valueClass].join(' ')}>
               {card.value}
             </div>
-            <div className="text-geysirweiss/40 text-xs mt-1">{card.label}</div>
+            <div className="text-geysirweiss/60 text-xs mt-1">{card.label}</div>
           </div>
         ))}
       </div>
@@ -108,7 +108,7 @@ export default function StatsDashboard({ videos }: Props) {
                   style={{ width: `${Math.round(row.pct * 100)}%` }}
                 />
               </div>
-              <span className="text-geysirweiss/35 text-xs w-6 text-right shrink-0">{row.count}</span>
+              <span className="text-geysirweiss/55 text-xs w-6 text-right shrink-0">{row.count}</span>
             </div>
           ))}
         </div>

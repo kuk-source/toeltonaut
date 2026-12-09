@@ -88,10 +88,10 @@ export default function AdminPanel({ onReset }: Props) {
 
       {/* Dataset-Import */}
       <div className="space-y-3">
-        <h3 className="text-geysirweiss/50 text-xs uppercase tracking-widest font-semibold">
+        <h3 className="text-geysirweiss/60 text-xs uppercase tracking-widest font-semibold">
           {t('admin.datasetImportTitle')}
         </h3>
-        <p className="text-geysirweiss/40 text-xs leading-relaxed">
+        <p className="text-geysirweiss/60 text-xs leading-relaxed">
           {t('admin.datasetImportDesc')}
         </p>
 
@@ -134,10 +134,10 @@ export default function AdminPanel({ onReset }: Props) {
           </button>
 
           {importResult && (
-            <p className="text-nordlicht/80 text-xs leading-relaxed">{importResult}</p>
+            <p className="text-nordlicht text-xs leading-relaxed">{importResult}</p>
           )}
           {importError && (
-            <p className="text-flaggenrot text-xs leading-relaxed">{importError}</p>
+            <p className="text-flaggenrot-text text-xs leading-relaxed">{importError}</p>
           )}
         </div>
       </div>
@@ -145,7 +145,7 @@ export default function AdminPanel({ onReset }: Props) {
       <hr className="border-lava/40 my-2" />
 
       <div className="space-y-4">
-        <h3 className="text-geysirweiss/50 text-xs uppercase tracking-widest font-semibold">{t('admin.dbTitle')}</h3>
+        <h3 className="text-geysirweiss/60 text-xs uppercase tracking-widest font-semibold">{t('admin.dbTitle')}</h3>
 
         <div className="rounded-xl border border-lava bg-lava/40 divide-y divide-lava">
 
@@ -153,7 +153,7 @@ export default function AdminPanel({ onReset }: Props) {
           <div className="flex items-center justify-between px-4 py-3">
             <div>
               <p className="text-geysirweiss text-sm">{t('admin.backupFull')}</p>
-              <p className="text-geysirweiss/40 text-xs mt-0.5">
+              <p className="text-geysirweiss/60 text-xs mt-0.5">
                 {t('admin.backupFullDesc')}
               </p>
             </div>
@@ -170,14 +170,14 @@ export default function AdminPanel({ onReset }: Props) {
           <div className="flex items-center justify-between px-4 py-3">
             <div>
               <p className="text-geysirweiss text-sm">{t('admin.backupLearned')}</p>
-              <p className="text-geysirweiss/40 text-xs mt-0.5">
+              <p className="text-geysirweiss/60 text-xs mt-0.5">
                 {t('admin.backupLearnedDesc')}
               </p>
             </div>
             <button
               type="button"
               onClick={() => download(downloadAdminBackupLearned)}
-              className="ml-4 shrink-0 text-xs px-3 py-1.5 rounded-lg border border-nordlicht/40 text-nordlicht/80 hover:bg-nordlicht/10 hover:border-nordlicht transition-colors"
+              className="ml-4 shrink-0 text-xs px-3 py-1.5 rounded-lg border border-nordlicht/40 text-nordlicht hover:bg-nordlicht/10 hover:border-nordlicht transition-colors"
             >
               {t('admin.download')}
             </button>
@@ -187,7 +187,7 @@ export default function AdminPanel({ onReset }: Props) {
           <div className="flex items-center justify-between px-4 py-3">
             <div>
               <p className="text-geysirweiss text-sm">{t('admin.cocoBulk')}</p>
-              <p className="text-geysirweiss/40 text-xs mt-0.5">
+              <p className="text-geysirweiss/60 text-xs mt-0.5">
                 {t('admin.cocoBulkDesc')}
               </p>
             </div>
@@ -204,13 +204,13 @@ export default function AdminPanel({ onReset }: Props) {
           <div className="flex items-center justify-between px-4 py-3">
             <div>
               <p className="text-geysirweiss text-sm">{t('admin.resetAll')}</p>
-              <p className="text-geysirweiss/40 text-xs mt-0.5">
+              <p className="text-geysirweiss/60 text-xs mt-0.5">
                 {t('admin.resetAllDesc')}
               </p>
             </div>
             <button
               onClick={() => { setResult(null); setError(null); setShowConfirm(true) }}
-              className="ml-4 shrink-0 text-xs px-3 py-1.5 rounded-lg border border-flaggenrot/50 text-flaggenrot/80 hover:bg-flaggenrot/10 hover:border-flaggenrot transition-colors"
+              className="ml-4 shrink-0 text-xs px-3 py-1.5 rounded-lg border border-flaggenrot/50 text-flaggenrot-text hover:bg-flaggenrot/10 hover:border-flaggenrot transition-colors"
             >
               {t('admin.clearDb')}
             </button>
@@ -218,8 +218,8 @@ export default function AdminPanel({ onReset }: Props) {
 
         </div>
 
-        {result && <p className="text-nordlicht/80 text-sm px-1">{result}</p>}
-        {error  && <p className="text-flaggenrot  text-sm px-1">{error}</p>}
+        {result && <p className="text-nordlicht text-sm px-1">{result}</p>}
+        {error  && <p className="text-flaggenrot-text  text-sm px-1">{error}</p>}
       </div>
 
       {/* Bestätigungs-Modal */}
@@ -231,7 +231,7 @@ export default function AdminPanel({ onReset }: Props) {
           <div className="bg-lava rounded-2xl shadow-2xl w-full max-w-sm mx-4">
             <div className="px-6 py-5 space-y-4">
               <div className="flex items-start gap-3">
-                <span className="text-flaggenrot text-2xl leading-none mt-0.5">⚠</span>
+                <span className="text-flaggenrot-text text-2xl leading-none mt-0.5">⚠</span>
                 <div>
                   <h2 className="text-geysirweiss font-semibold text-base">{t('admin.confirmTitle')}</h2>
                   <p className="text-geysirweiss/55 text-sm mt-1 leading-relaxed">
@@ -250,7 +250,7 @@ export default function AdminPanel({ onReset }: Props) {
                 <button
                   onClick={() => setShowConfirm(false)}
                   disabled={loading}
-                  className="flex-1 py-2.5 rounded-lg border border-lava/80 text-geysirweiss/50 hover:text-geysirweiss/80 hover:border-geysirweiss/20 disabled:opacity-50 text-sm transition-colors"
+                  className="flex-1 py-2.5 rounded-lg border border-lava/80 text-geysirweiss/60 hover:text-geysirweiss/80 hover:border-geysirweiss/20 disabled:opacity-50 text-sm transition-colors"
                 >
                   {t('admin.cancel')}
                 </button>

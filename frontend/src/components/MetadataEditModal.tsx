@@ -13,7 +13,7 @@ interface Props {
 const GAIT_OPTIONS = ['', 'Tölt', 'Trab', 'Schritt', 'Galopp', 'Rennpass', 'Gemischt'] as const
 
 const inputClass =
-  'w-full bg-vulkan border border-lava rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/30 focus:outline-none focus:border-gletscherblau transition-colors'
+  'w-full bg-vulkan border border-lava rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau transition-colors'
 
 export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
   const { t } = useTranslation()
@@ -89,7 +89,7 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
           <h2 id="metadata-modal-title" className="text-geysirweiss font-semibold text-sm">{t('metadata.title')}</h2>
           <button
             onClick={onClose}
-            className="text-geysirweiss/40 hover:text-geysirweiss/80 transition-colors text-lg leading-none"
+            className="text-geysirweiss/60 hover:text-geysirweiss/80 transition-colors text-lg leading-none"
             aria-label={t('metadata.close')}
           >
             ×
@@ -99,7 +99,7 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
         <form onSubmit={handleSave} className="p-6 space-y-4">
           <div className="space-y-3">
             <div>
-              <label className="block text-geysirweiss/50 text-xs mb-1">{t('metadata.horseName')}</label>
+              <label className="block text-geysirweiss/60 text-xs mb-1">{t('metadata.horseName')}</label>
               <input
                 ref={firstInputRef}
                 type="text"
@@ -111,7 +111,7 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
             </div>
 
             <div>
-              <label className="block text-geysirweiss/50 text-xs mb-1">{t('metadata.gait')}</label>
+              <label className="block text-geysirweiss/60 text-xs mb-1">{t('metadata.gait')}</label>
               <select
                 value={gaitLabel}
                 onChange={(e) => setGaitLabel(e.target.value)}
@@ -129,7 +129,7 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
               onDiscipline={setDiscipline}
               onRound={setCompetitionRound}
               inputClass={inputClass}
-              labelClass="block text-geysirweiss/50 text-xs mb-1"
+              labelClass="block text-geysirweiss/60 text-xs mb-1"
             />
 
             <label className="flex items-start gap-3 cursor-pointer group">
@@ -161,7 +161,7 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="flex-1 border border-lava/80 text-geysirweiss/50 hover:text-geysirweiss/80 hover:border-geysirweiss/20 disabled:opacity-50 py-2.5 rounded-lg text-sm transition-colors"
+              className="flex-1 border border-lava/80 text-geysirweiss/60 hover:text-geysirweiss/80 hover:border-geysirweiss/20 disabled:opacity-50 py-2.5 rounded-lg text-sm transition-colors"
             >
               {t('metadata.cancel')}
             </button>

@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 export default function FeifDisclaimer() {
   const { t } = useTranslation()
   return (
-    <p role="note" className="text-geysirweiss/50 text-xs -mt-2">
+    <p role="note" className="text-geysirweiss/60 text-xs -mt-2">
       {t('common.feifDisclaimer')}
     </p>
   )

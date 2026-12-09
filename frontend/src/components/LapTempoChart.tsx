@@ -84,7 +84,7 @@ export default function LapTempoChart({ data }: { data: LapTempoData }) {
           ? t('tolt.lapTempo.tooltip', { lap: h.pct.toFixed(1), hz: h.hz.toFixed(2), ms: Math.round(h.stride_ms), frame: h.frame })
           : t('tolt.lapTempo.band')}
       </p>
-      <details className="text-xs text-geysirweiss/50">
+      <details className="text-xs text-geysirweiss/60">
         <summary className="cursor-pointer select-none">{t('tolt.lapTempo.table')}</summary>
         <table className="mt-1 w-full tabular-nums">
           <thead><tr className="text-left"><th>Frame</th><th>{t('tolt.lapTempo.strideMs')}</th><th>Hz</th><th>LAP</th></tr></thead>

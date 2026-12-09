@@ -3,12 +3,22 @@ import { useTranslation } from 'react-i18next'
 import { attachOriginalVideo, createHoofValidation, deleteHoofValidation, getHoofValidation } from '../api/client'
 import type { HoofValidation, HoofValidationResult, HoofValidationSegment } from '../types'
 
+/** Prüf-Frames und bereits gespeicherte – für „Speichern & weiter“ im Annotationstool */
+export interface HoofTasks {
+  frames: number[]
+  done: number[]
+}
+
 interface Props {
   jobId: string
   frameNr: number
   /** Wird nach jedem Speichern erhöht, damit der Fortschritt neu geladen wird. */
   refreshKey: number
   goToFrame: (nr: number) => void
+  /** Meldet die Prüf-Frames an das Annotationstool (null = keine Prüfung angelegt) */
+  onTasks?: (tasks: HoofTasks | null) => void
+  /** Im Annotationstool gerade gespeicherte Frames – sofort als erledigt zeigen */
+  savedHere?: Set<number>
 }
 
 const LEGS = ['HL', 'VL', 'HR', 'VR'] as const
@@ -29,7 +39,7 @@ function segmentsOf(data: HoofValidation): HoofValidationSegment[] {
 }
 
 /** Sprint 5 (R5.3, Review W3): Aufgaben-Panel „Huf-Validierung“ in der Sidebar des Annotationstools. */
-export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFrame }: Props) {
+export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFrame, onTasks, savedHere }: Props) {
   const { t } = useTranslation()
   const [data, setData] = useState<HoofValidation | null>(null)
   const [busy, setBusy] = useState(false)
@@ -45,6 +55,14 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
   }, [jobId])
 
   useEffect(() => { load() }, [load, refreshKey])
+
+  useEffect(() => {
+    if (!onTasks || !data) return
+    const segs = segmentsOf(data)
+    onTasks(segs.length
+      ? { frames: segs.flatMap(s => s.frames), done: segs.flatMap(s => s.done) }
+      : null)
+  }, [data, onTasks])
 
   if (!data) return null
 
@@ -95,7 +113,7 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
   }
 
   const header = (
-    <div className="text-geysirweiss/50 text-xs font-medium uppercase tracking-wider">
+    <div className="text-geysirweiss/70 text-xs font-medium uppercase tracking-wider">
       {t('hoofValidation.title')}
     </div>
   )
@@ -104,12 +122,12 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
   const rasterBox = raster && (
     <div className="space-y-1">
       {raster.source === 'original' ? (
-        <div className="text-[11px] text-nordlicht/80">
+        <div className="text-[11px] text-nordlicht">
           {t('hoofValidation.rasterOriginal', { hz: raster.hz ?? '–' })}
         </div>
       ) : (
         <>
-          <div className="text-[11px] text-geysirweiss/50 leading-relaxed">
+          <div className="text-[11px] text-geysirweiss/70 leading-relaxed">
             {t('hoofValidation.rasterOutput', { hz: raster.hz ?? '–', analysisHz: raster.analysis_hz ?? '–' })}
           </div>
           <input
@@ -119,7 +137,7 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
           <button
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
-            className="w-full py-1.5 rounded-xl border border-geysirweiss/20 text-geysirweiss/70 hover:bg-islandblau/20 disabled:opacity-40 text-xs transition-colors"
+            className="w-full py-1.5 rounded-xl border border-geysirweiss/20 text-geysirweiss/80 hover:bg-islandblau/20 disabled:opacity-40 text-xs transition-colors"
           >
             {uploading ? t('hoofValidation.attaching') : t('hoofValidation.attachOriginal', { hz: raster.analysis_hz ?? '–' })}
           </button>
@@ -135,7 +153,7 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
     return (
       <div className="p-4 border-b border-geysirweiss/10 space-y-2">
         {header}
-        <p className="text-geysirweiss/50 text-xs leading-relaxed">{t('hoofValidation.intro')}</p>
+        <p className="text-geysirweiss/70 text-xs leading-relaxed">{t('hoofValidation.intro')}</p>
         {rasterBox}
         <button
           onClick={() => void handleCreate()}
@@ -150,15 +168,25 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
   }
 
   const minRatio = data.min_done_ratio ?? 0.8
+  // Server-Stand + gerade gespeicherte Frames (Panel lädt nach dem Speichern asynchron nach)
+  const doneOf = (s: HoofValidationSegment) => {
+    const d = new Set(s.done)
+    savedHere?.forEach(f => { if (s.frames.includes(f)) d.add(f) })
+    return d
+  }
+  const openOf = (s: HoofValidationSegment) => { const d = doneOf(s); return s.frames.filter(f => !d.has(f)) }
   const totalAll = segs.reduce((n, s) => n + s.frames.length, 0)
-  const doneAll = segs.reduce((n, s) => n + s.done.length, 0)
+  const doneAll = segs.reduce((n, s) => n + doneOf(s).size, 0)
   const here = segs.find(s => s.frames.includes(frameNr))
   const active = segs.find(s => s.index === selected)
     ?? here
-    ?? segs.find(s => s.next_open !== null)
+    ?? segs.find(s => openOf(s).length > 0)
     ?? segs[0]
-  const activeDone = new Set(active.done)
-  const nextOpen = active.next_open ?? segs.find(s => s.next_open !== null)?.next_open ?? null
+  const activeDone = doneOf(active)
+  // Nächster offener Frame: im aktiven Abschnitt nach dem aktuellen, sonst der erste offene überhaupt
+  const activeOpen = openOf(active)
+  const nextOpen = activeOpen.find(f => f > frameNr) ?? activeOpen.find(f => f !== frameNr)
+    ?? segs.flatMap(openOf).find(f => f !== frameNr) ?? null
   const ratio = totalAll ? doneAll / totalAll : 0
   const segLabel = (s: HoofValidationSegment) =>
     `${s.index + 1}. ${t(`hoofValidation.kinds.${s.kind}`)}`
@@ -173,25 +201,30 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
       >
         <div className="h-full bg-nordlicht transition-all" style={{ width: `${ratio * 100}%` }} />
       </div>
-      <div className="text-geysirweiss/60 text-xs">
+      <div className="text-geysirweiss/80 text-xs tabular-nums">
         {t('hoofValidation.progressAll', { done: doneAll, total: totalAll, n: segs.length })}
       </div>
 
       <div className="space-y-1" role="list">
         {segs.map(s => {
           const isActive = s.index === active.index
+          const sDone = doneOf(s).size
+          const sOpen = openOf(s)
           return (
             <button
               key={s.index} role="listitem"
-              onClick={() => { setSelected(s.index); const nr = s.next_open ?? s.frames[0]; if (nr !== undefined) goToFrame(nr) }}
-              className={`w-full text-left px-2 py-1 rounded-lg text-[11px] transition-colors ${isActive ? 'bg-islandblau/30 text-geysirweiss' : 'text-geysirweiss/60 hover:bg-islandblau/10'}`}
+              onClick={() => { setSelected(s.index); const nr = sOpen[0] ?? s.frames[0]; if (nr !== undefined) goToFrame(nr) }}
+              className={`w-full text-left px-2 py-1 rounded-lg text-[11px] transition-colors ${isActive ? 'bg-islandblau/30 text-geysirweiss' : 'text-geysirweiss/75 hover:bg-islandblau/10'}`}
               aria-current={isActive}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate">{s.complete ? '✓ ' : ''}{segLabel(s)}</span>
-                <span className="tabular-nums text-geysirweiss/40">{s.done.length}/{s.frames.length}</span>
+                <span className="tabular-nums text-geysirweiss/70">{sDone}/{s.frames.length}</span>
               </div>
-              <div className="text-geysirweiss/30 text-[10px]">
+              <div className="h-1 rounded-full bg-vulkan overflow-hidden my-0.5" aria-hidden="true">
+                <div className="h-full bg-nordlicht/80" style={{ width: `${s.frames.length ? (sDone / s.frames.length) * 100 : 0}%` }} />
+              </div>
+              <div className="text-geysirweiss/60 text-[10px]">
                 {t('hoofValidation.segment', { start: s.start_frame, end: s.end_frame })}
               </div>
             </button>
@@ -210,8 +243,9 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
           <button
             onClick={() => goToFrame(nextOpen)}
             className="w-full py-1.5 rounded-xl border border-gletscherblau/40 text-gletscherblau hover:bg-islandblau/20 text-xs transition-colors"
+            title="N"
           >
-            {t('hoofValidation.next', { nr: nextOpen })}
+            {t('hoofValidation.next', { nr: nextOpen })} <span className="font-mono text-[10px] opacity-70">N</span>
           </button>
         )
       ) : (
@@ -237,17 +271,17 @@ export default function HoofValidationPanel({ jobId, frameNr, refreshKey, goToFr
             {t('hoofValidation.showResultSegment', { nr: active.index + 1 })}
           </button>
         ) : (
-          <div className="text-geysirweiss/30 text-[11px]">
+          <div className="text-geysirweiss/60 text-[11px]">
             {t('hoofValidation.resultPendingSegment', { pct: Math.round(minRatio * 100) })}
           </div>
         )}
       </div>
 
       <div className="flex gap-3">
-        <button onClick={() => void handleCreate()} disabled={busy} className="text-geysirweiss/30 hover:text-gletscherblau text-[10px] underline disabled:opacity-40">
+        <button onClick={() => void handleCreate()} disabled={busy} className="text-geysirweiss/60 hover:text-gletscherblau text-[11px] underline disabled:opacity-40">
           {t('hoofValidation.recreate')}
         </button>
-        <button onClick={() => void handleRemove()} className="text-geysirweiss/30 hover:text-flaggenrot-text text-[10px] underline">
+        <button onClick={() => void handleRemove()} className="text-geysirweiss/60 hover:text-flaggenrot-text text-[11px] underline">
           {t('hoofValidation.remove')}
         </button>
       </div>
@@ -276,10 +310,10 @@ export function HoofValidationResultModal({ result, title, raster, onClose, goTo
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
-  const th = 'text-left font-medium text-geysirweiss/50 px-2 py-1.5'
+  const th = 'text-left font-medium text-geysirweiss/60 px-2 py-1.5'
   const td = 'px-2 py-1.5 tabular-nums'
   const irr = (v: boolean | null) =>
-    v === null ? <span className="text-geysirweiss/30">{t('hoofValidation.noMatch')}</span>
+    v === null ? <span className="text-geysirweiss/55">{t('hoofValidation.noMatch')}</span>
       : v ? <span className="text-flaggenrot-text">✗ {t('hoofValidation.irregular')}</span>
         : <span className="text-nordlicht">✓ {t('hoofValidation.regular')}</span>
 
@@ -293,13 +327,13 @@ export function HoofValidationResultModal({ result, title, raster, onClose, goTo
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold">{t('hoofValidation.resultTitle')}</h2>
-            {title && <div className="text-geysirweiss/50 text-xs">{title}</div>}
+            {title && <div className="text-geysirweiss/60 text-xs">{title}</div>}
           </div>
-          <button onClick={onClose} className="text-geysirweiss/50 hover:text-geysirweiss" aria-label={t('hoofValidation.close')}>✕</button>
+          <button onClick={onClose} className="text-geysirweiss/60 hover:text-geysirweiss" aria-label={t('hoofValidation.close')}>✕</button>
         </div>
 
         <section className="space-y-1">
-          <h3 className="text-geysirweiss/50 text-xs uppercase tracking-wider">{t('hoofValidation.verdict')}</h3>
+          <h3 className="text-geysirweiss/60 text-xs uppercase tracking-wider">{t('hoofValidation.verdict')}</h3>
           <ul className="space-y-1">
             {result.verdict_items
               ? result.verdict_items.map((v, i) => (
@@ -307,21 +341,21 @@ export function HoofValidationResultModal({ result, title, raster, onClose, goTo
                 ))
               : result.verdict.map((v, i) => <li key={i} className="leading-relaxed">{v}</li>)}
           </ul>
-          <div className="text-geysirweiss/30 text-xs">
+          <div className="text-geysirweiss/55 text-xs">
             {t('hoofValidation.stanceHindFront')}: {t('hoofValidation.human')} {pct(result.stance.human.hind)} / {pct(result.stance.human.front)}
             {' · '}{t('hoofValidation.model')} {pct(result.stance.model.hind)} / {pct(result.stance.model.front)}
             {result.sample_interval_ms !== null && <> · {t('hoofValidation.sampleInterval', { ms: result.sample_interval_ms })}</>}
             {result.human_interval_ms != null && <> · {t('hoofValidation.humanInterval', { ms: result.human_interval_ms })}</>}
           </div>
           {raster?.source === 'output' && (
-            <div className="text-[11px] text-geysirweiss/40">{t('hoofValidation.rasterOutputResult', { hz: raster.hz ?? '–', analysisHz: raster.analysis_hz ?? '–' })}</div>
+            <div className="text-[11px] text-geysirweiss/60">{t('hoofValidation.rasterOutputResult', { hz: raster.hz ?? '–', analysisHz: raster.analysis_hz ?? '–' })}</div>
           )}
-          <div className="text-[11px] text-geysirweiss/40 leading-relaxed">{t('hoofValidation.heuristicNote')}</div>
+          <div className="text-[11px] text-geysirweiss/60 leading-relaxed">{t('hoofValidation.heuristicNote')}</div>
         </section>
 
         {result.foot_on && (
           <section className="space-y-1">
-            <h3 className="text-geysirweiss/50 text-xs uppercase tracking-wider">{t('hoofValidation.footOnTitle')}</h3>
+            <h3 className="text-geysirweiss/60 text-xs uppercase tracking-wider">{t('hoofValidation.footOnTitle')}</h3>
             <div className="text-xs tabular-nums">
               {t('hoofValidation.footOnSummary', {
                 matched: result.foot_on.matched, human: result.foot_on.human, match: Math.round(result.foot_on.match_ms),
@@ -333,7 +367,7 @@ export function HoofValidationResultModal({ result, title, raster, onClose, goTo
         )}
 
         <section className="space-y-1">
-          <h3 className="text-geysirweiss/50 text-xs uppercase tracking-wider">{t('hoofValidation.legs')}</h3>
+          <h3 className="text-geysirweiss/60 text-xs uppercase tracking-wider">{t('hoofValidation.legs')}</h3>
           <table className="w-full text-xs">
             <thead><tr className="border-b border-geysirweiss/10">
               <th className={th}>{t('hoofValidation.leg')}</th>
@@ -365,7 +399,7 @@ export function HoofValidationResultModal({ result, title, raster, onClose, goTo
 
         {result.strides.length > 0 && (
           <section className="space-y-1">
-            <h3 className="text-geysirweiss/50 text-xs uppercase tracking-wider">{t('hoofValidation.strides')}</h3>
+            <h3 className="text-geysirweiss/60 text-xs uppercase tracking-wider">{t('hoofValidation.strides')}</h3>
             <table className="w-full text-xs">
               <thead><tr className="border-b border-geysirweiss/10">
                 <th className={th}>{t('hoofValidation.strideStart')}</th>

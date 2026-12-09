@@ -123,7 +123,7 @@ export default function UploadZone({ onJobStarted }: Props) {
     if (file) readFile(file)
   }
 
-  const inputClass = 'w-full bg-vulkan border border-lava rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/30 focus:outline-none focus:border-gletscherblau transition-colors'
+  const inputClass = 'w-full bg-vulkan border border-lava rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau transition-colors'
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-4">
@@ -144,7 +144,7 @@ export default function UploadZone({ onJobStarted }: Props) {
             <span className="text-2xl select-none">🎬</span>
             <div className="min-w-0">
               <p className="text-geysirweiss text-sm font-medium truncate">{pending.name}</p>
-              <p className="text-geysirweiss/40 text-xs">{(pending.size / 1024 / 1024).toFixed(1)} MB</p>
+              <p className="text-geysirweiss/60 text-xs">{(pending.size / 1024 / 1024).toFixed(1)} MB</p>
             </div>
           </div>
 
@@ -173,7 +173,7 @@ export default function UploadZone({ onJobStarted }: Props) {
                       'text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors select-none',
                       active
                         ? 'bg-islandblau/30 border-gletscherblau/60 text-geysirweiss'
-                        : 'border-geysirweiss/20 text-geysirweiss/50 hover:border-geysirweiss/40 hover:text-geysirweiss/70',
+                        : 'border-geysirweiss/20 text-geysirweiss/60 hover:border-geysirweiss/40 hover:text-geysirweiss/70',
                     ].join(' ')}
                   >
                     {t(labelKey)}
@@ -189,7 +189,7 @@ export default function UploadZone({ onJobStarted }: Props) {
           <div>
             <label className="block text-geysirweiss/60 text-xs mb-1">
               {t('upload.stockmass')}
-              <span className="ml-1 text-geysirweiss/30">{t('upload.stockmassHint')}</span>
+              <span className="ml-1 text-geysirweiss/55">{t('upload.stockmassHint')}</span>
             </label>
             <input
               type="number"
@@ -211,7 +211,7 @@ export default function UploadZone({ onJobStarted }: Props) {
               onRound={setCompetitionRound}
               inputClass={inputClass}
             />
-            <p className="text-geysirweiss/30 text-xs mt-1">{t('competition.hint')}</p>
+            <p className="text-geysirweiss/55 text-xs mt-1">{t('competition.hint')}</p>
           </div>
 
           <div className="flex items-center gap-3">
@@ -231,7 +231,7 @@ export default function UploadZone({ onJobStarted }: Props) {
           <div className="flex gap-3 pt-1">
             <button
               onClick={handleCancel}
-              className="flex-1 py-2 rounded-lg border border-lava/80 text-geysirweiss/50 hover:text-geysirweiss/80 text-sm transition-colors"
+              className="flex-1 py-2 rounded-lg border border-lava/80 text-geysirweiss/60 hover:text-geysirweiss/80 text-sm transition-colors"
             >
               {t('common.cancel')}
             </button>
@@ -271,7 +271,7 @@ export default function UploadZone({ onJobStarted }: Props) {
               <div className="text-geysirweiss font-medium text-lg">
                 {isDragging ? t('upload.dropzoneActive') : t('upload.dropzoneLabel')}
               </div>
-              <div className="text-geysirweiss/30 text-xs mt-1">
+              <div className="text-geysirweiss/55 text-xs mt-1">
                 {t('upload.formats', { maxGb: MAX_MB / 1024 })}
               </div>
             </div>

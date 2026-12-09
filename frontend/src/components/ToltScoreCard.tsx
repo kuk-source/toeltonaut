@@ -20,14 +20,41 @@ function pct(v: number): number {
 function speedColor(speedMs: number): string {
   if (speedMs >= 6.5) return '#00C896'  // Nordlicht-Grün – schneller Tölt, plausibel
   if (speedMs >= 3.0) return '#F0F4F8'  // Geysir-Weiß – mittlerer Tölt
-  return '#C8102E'                       // Flaggenrot – zu langsam für Tölt
+  return '#FF6B81'                       // Flaggenrot (Text-Variante, WCAG AA auf Lava) – zu langsam für Tölt
 }
+
+/** Bereichsbalken: Messbereich (Bootstrap) als Balken, Median als Strich, optional Referenzband.
+ *  Rein visuell (aria-hidden) – dieselben Zahlen stehen als Text daneben. */
+function RangeBar({ value, range, min, max, band }: {
+  value: number
+  range: [number, number] | null | undefined
+  min: number
+  max: number
+  band?: [number, number]
+}) {
+  const pos = (v: number) => `${Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100))}%`
+  const width = (a: number, b: number) =>
+    `${Math.max(0, Math.min(100, ((Math.min(b, max) - Math.max(a, min)) / (max - min)) * 100))}%`
+  return (
+    <div className="relative h-2 mt-1.5 mb-1 rounded-full bg-vulkan" aria-hidden="true">
+      {band && (
+        <div className="absolute inset-y-0 bg-nordlicht/25 border-x border-nordlicht/60" style={{ left: pos(band[0]), width: width(band[0], band[1]) }} />
+      )}
+      {range && (
+        <div className="absolute top-0.5 bottom-0.5 rounded-full bg-gletscherblau/60" style={{ left: pos(range[0]), width: width(range[0], range[1]), minWidth: 3 }} />
+      )}
+      <div className="absolute -top-0.5 -bottom-0.5 w-0.5 bg-geysirweiss rounded" style={{ left: pos(value) }} />
+    </div>
+  )
+}
+
+const ERRORS_SHOWN = 3
 
 function severityClass(severity: ToltError['severity']): string {
   switch (severity) {
     case 'schwer': return 'bg-flaggenrot/20 text-flaggenrot-text border border-flaggenrot/30'
     case 'mittel': return 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30'
-    case 'leicht': return 'bg-geysirweiss/10 text-geysirweiss/60 border border-geysirweiss/20'
+    case 'leicht': return 'bg-geysirweiss/10 text-geysirweiss/80 border border-geysirweiss/20'
   }
 }
 
@@ -53,6 +80,8 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [collapsed, setCollapsed] = useState(!initiallyExpanded)
+  const [showAllErrors, setShowAllErrors] = useState(false)
+  const detailsId = useId()
   const subtypeHintId = useId()
 
   useEffect(() => {
@@ -76,7 +105,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
 
   if (error === '404') {
     return (
-      <div className="bg-lava rounded-2xl p-6 text-geysirweiss/50 text-sm">
+      <div className="bg-lava rounded-2xl p-6 text-geysirweiss/60 text-sm">
         {t('tolt.notAvailable404')}
       </div>
     )
@@ -84,7 +113,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
 
   if (error) {
     return (
-      <div className="bg-lava rounded-2xl p-6 text-flaggenrot text-sm">
+      <div className="bg-lava rounded-2xl p-6 text-flaggenrot-text text-sm">
         {t('tolt.loadError')}
       </div>
     )
@@ -120,20 +149,21 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-geysirweiss font-semibold text-base">{t('tolt.title')}</h3>
         <div className="flex items-center gap-3">
-          {noData && <span className="text-sm text-geysirweiss/40">{t('tolt.noData')}</span>}
+          {noData && <span className="text-sm text-geysirweiss/60">{t('tolt.noData')}</span>}
           <button
             onClick={() => setCollapsed(c => !c)}
-            className="text-geysirweiss/40 hover:text-geysirweiss/80 transition-colors text-xs leading-none select-none"
-            title={collapsed ? t('tolt.expand') : t('tolt.collapse')}
+            aria-expanded={!collapsed}
+            aria-controls={detailsId}
+            className="text-geysirweiss/70 hover:text-geysirweiss transition-colors text-xs select-none px-2 py-1 rounded-lg border border-geysirweiss/15 hover:border-geysirweiss/35"
           >
-            {collapsed ? '▼' : '▲'}
+            {collapsed ? t('tolt.expand') : t('tolt.collapse')} {collapsed ? '▼' : '▲'}
           </button>
         </div>
       </div>
       <FeifDisclaimer />
 
       {data.discipline && (
-        <p className="text-geysirweiss/50 text-xs -mt-2">
+        <p className="text-geysirweiss/60 text-xs -mt-2">
           {t('competition.discipline')}: <span className="text-gletscherblau/80">{data.discipline}</span>
           {data.competition_round && <> · {t(`competition.rounds.${data.competition_round}`)}</>}
         </p>
@@ -148,14 +178,17 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="bg-vulkan/60 rounded-xl px-3 py-2.5">
-              <div className="text-geysirweiss/50 text-xs mb-0.5">{t('tolt.raw.beatDeviation')}</div>
+              <div className="text-geysirweiss/60 text-xs mb-0.5">{t('tolt.raw.beatDeviation')}</div>
               <div className="text-gletscherblau font-semibold tabular-nums text-sm">
                 {data.beat_deviation_median != null ? `${pct(data.beat_deviation_median)} %` : '–'}
                 {data.beat_deviation_range && (
-                  <span className="font-normal text-geysirweiss/50 text-xs ml-1">{rangeText(data.beat_deviation_range)}</span>
+                  <span className="font-normal text-geysirweiss/70 text-xs ml-1.5">{rangeText(data.beat_deviation_range)}</span>
                 )}
               </div>
-              <div className="text-geysirweiss/40 text-xs">
+              {data.beat_deviation_median != null && (
+                <RangeBar value={data.beat_deviation_median} range={data.beat_deviation_range} min={0} max={0.3} />
+              )}
+              <div className="text-geysirweiss/60 text-xs">
                 {data.beat_deviation_p90 != null
                   ? t('tolt.raw.beatDeviationHint', { p90: pct(data.beat_deviation_p90) })
                   : t('tolt.raw.beatDeviationUnit')}
@@ -163,14 +196,15 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
             </div>
             {data.lap != null && (
               <div className="bg-vulkan/60 rounded-xl px-3 py-2.5">
-                <div className="text-geysirweiss/50 text-xs mb-0.5">LAP</div>
+                <div className="text-geysirweiss/60 text-xs mb-0.5">LAP</div>
                 <div className="text-gletscherblau font-semibold tabular-nums text-sm">
                   {pct(data.lap)} %
                   {data.lap_range && (
-                    <span className="font-normal text-geysirweiss/50 text-xs ml-1">{rangeText(data.lap_range)}</span>
+                    <span className="font-normal text-geysirweiss/70 text-xs ml-1.5">{rangeText(data.lap_range)}</span>
                   )}
                 </div>
-                <div className="text-geysirweiss/40 text-xs">
+                <RangeBar value={data.lap} range={data.lap_range} min={0.1} max={0.4} band={[0.22, 0.28]} />
+                <div className="text-geysirweiss/60 text-xs">
                   {data.lap_uncertainty != null
                     ? t('tolt.raw.lapHint', { unc: pct(data.lap_uncertainty) })
                     : t('tolt.lateralAdv')}
@@ -179,12 +213,17 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
             )}
             {data.einlage_share != null && (
               <div className="bg-vulkan/60 rounded-xl px-3 py-2.5">
-                <div className="text-geysirweiss/50 text-xs mb-0.5">{t('tolt.raw.einlagen')}</div>
+                <div className="text-geysirweiss/60 text-xs mb-0.5">{t('tolt.raw.einlagen')}</div>
                 <div className="text-gletscherblau font-semibold tabular-nums text-sm">{pct(data.einlage_share)} %</div>
-                <div className="text-geysirweiss/40 text-xs">{t('tolt.raw.einlagenHint', { count: strideTotal })}</div>
+                <RangeBar value={data.einlage_share} range={null} min={0} max={1} />
+                <div className="text-geysirweiss/60 text-xs">{t('tolt.raw.einlagenHint', { count: strideTotal })}</div>
               </div>
             )}
           </div>
+
+          {(data.lap_range || data.beat_deviation_range) && (
+            <p className="text-geysirweiss/60 text-xs -mt-1">{t('tolt.raw.rangeLegend')}</p>
+          )}
 
           {candidates.length > 0 && (
             <p className="text-sm">
@@ -201,18 +240,18 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
             </p>
           )}
           {subUncertain && (
-            <p id={subtypeHintId} className="text-geysirweiss/50 text-xs -mt-2">{t('tolt.subtypeUncertainHint')}</p>
+            <p id={subtypeHintId} className="text-geysirweiss/60 text-xs -mt-2">{t('tolt.subtypeUncertainHint')}</p>
           )}
 
           {/* Note nur als unkalibrierter Richtwert, als Bereich, ohne FEIF-0,5-Raster und Ampelfarbe */}
           <div className="text-xs text-geysirweiss/70 border-t border-geysirweiss/10 pt-2">
-            <span className="text-geysirweiss/50">{t('tolt.guideValue.label')}: </span>
+            <span className="text-geysirweiss/60">{t('tolt.guideValue.label')}: </span>
             <span className="tabular-nums">
               {data.score_range
                 ? t('tolt.guideValue.range', { lo: num(data.score_range[0]), hi: num(data.score_range[1]), point: num(data.score) })
                 : num(data.score)}
             </span>
-            <span className="block text-geysirweiss/40 mt-0.5">{t('tolt.guideValue.hint')}</span>
+            <span className="block text-geysirweiss/60 mt-0.5">{t('tolt.guideValue.hint')}</span>
           </div>
         </div>
       )}
@@ -223,7 +262,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
         </div>
       )}
 
-      {!collapsed && (<>
+      {!collapsed && (<div id={detailsId} className="space-y-5">
       {data.takt_systematic && (
         <p className="text-yellow-300/90 text-xs bg-yellow-500/10 border border-yellow-500/25 rounded-lg px-3 py-2">
           ℹ {t('tolt.taktSystematic', {
@@ -240,7 +279,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
           <h4 className="text-geysirweiss/70 text-sm font-medium">{t('tolt.passes.title')}</h4>
           <table className="w-full text-xs tabular-nums">
             <thead>
-              <tr className="text-geysirweiss/50 text-left">
+              <tr className="text-geysirweiss/60 text-left">
                 <th className="font-normal py-1">{t('tolt.passes.frames')}</th>
                 <th className="font-normal py-1 text-right">{t('tolt.passes.strides')}</th>
                 <th className="font-normal py-1 text-right">LAP</th>
@@ -265,7 +304,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
               ))}
             </tbody>
           </table>
-          <p className="text-geysirweiss/40 text-xs">{t('tolt.passes.hint')}</p>
+          <p className="text-geysirweiss/60 text-xs">{t('tolt.passes.hint')}</p>
         </div>
       )}
 
@@ -285,7 +324,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
             ))}
           </ul>
           {data.out_of_gait.some(ep => ep.kind === 'galopp') && (
-            <p className="text-geysirweiss/40 text-xs">{t('tolt.outOfGait.galoppHint')}</p>
+            <p className="text-geysirweiss/60 text-xs">{t('tolt.outOfGait.galoppHint')}</p>
           )}
         </div>
       )}
@@ -293,12 +332,12 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
       {data.df != null && (
         <p className="text-xs text-geysirweiss/60">
           {t('tolt.contactShare.label')}: <span className="tabular-nums text-geysirweiss/80">{pct(data.df)} %</span>
-          <span className="text-geysirweiss/40"> – {t('tolt.contactShare.hint')}</span>
+          <span className="text-geysirweiss/60"> – {t('tolt.contactShare.hint')}</span>
         </p>
       )}
 
       {data.subclassification && data.lap_reference && (
-        <p className="text-geysirweiss/40 text-xs">
+        <p className="text-geysirweiss/60 text-xs">
           {t('tolt.lapReference', { ref: data.lap_reference })}
         </p>
       )}
@@ -337,7 +376,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
             </p>
           )}
           {(data.stride_count != null || data.sample_interval_ms != null) && (
-            <p className="text-geysirweiss/50 tabular-nums">
+            <p className="text-geysirweiss/60 tabular-nums">
               {[
                 data.stride_count != null ? t('tolt.strideCount', { count: data.stride_count }) : null,
                 data.implausible_strides ? t('tolt.implausibleStrides', { count: data.implausible_strides }) : null,
@@ -363,7 +402,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
               ? t(`tolt.lapTempo.reason.${data.lap_tempo.reason}`)
               : null}
           </p>
-          <p className="text-geysirweiss/40 text-xs">{t('tolt.lapTempo.proxyHint')}</p>
+          <p className="text-geysirweiss/60 text-xs">{t('tolt.lapTempo.proxyHint')}</p>
         </div>
       )}
 
@@ -385,10 +424,10 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
               : data.stance.hind_longer === false
               ? t('tolt.stance.shorter')
               : t('tolt.stance.unclear')}
-            {` (${data.stance.diff >= 0 ? '+' : ''}${Math.round(data.stance.diff * 100)} ± ${Math.round(data.stance.uncertainty * 100)} Pp., `}
+            {` (${data.stance.diff >= 0 ? '+' : ''}${Math.round(data.stance.diff * 100)} ± ${Math.round(data.stance.uncertainty * 100)} ${t('tolt.stance.pp')}, `}
             {t(`tolt.stance.scope.${data.stance.scope}`, { n: data.stance.strides })})
           </p>
-          <p className="text-geysirweiss/40 text-xs">{t('tolt.stance.explain')}</p>
+          <p className="text-geysirweiss/60 text-xs">{t('tolt.stance.explain')}</p>
           <p className="text-yellow-300/80 text-xs">ℹ {t('tolt.stance.unvalidated')}</p>
         </div>
       )}
@@ -418,30 +457,48 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
         {data.errors.length === 0 ? (
           <p className="text-nordlicht text-sm font-medium">{t('tolt.noErrors')}</p>
         ) : (
+          <>
+          <h4 className="text-geysirweiss/80 text-sm font-medium">{t('tolt.errorsTitle', { count: data.errors.length })}</h4>
           <ul className="space-y-2">
-            {data.errors.map((err, i) => (
-              <li key={i} className={`flex items-start gap-3 rounded-lg px-3 py-2 text-sm ${severityClass(err.severity)}`}>
-                <span className="shrink-0 font-semibold">
-                  {t(`tolt.errorTypes.${err.type}`, {
-                    defaultValue: err.type.charAt(0).toUpperCase() + err.type.slice(1).replace(/_/g, ' '),
-                  })}
-                </span>
-                <span className="text-xs opacity-80 mt-px">{err.description}</span>
-                <span className="ml-auto shrink-0 font-mono text-xs opacity-60">
-                  Fr.{err.frame_range[0]}–{err.frame_range[1]}
-                </span>
-              </li>
-            ))}
+            {(showAllErrors ? data.errors : data.errors.slice(0, ERRORS_SHOWN)).map((err, i) => {
+              const label = t(`tolt.errorTypes.${err.type}`, {
+                defaultValue: err.type.charAt(0).toUpperCase() + err.type.slice(1).replace(/_/g, ' '),
+              })
+              // Beschreibung wiederholt oft den Typ („Unregelmäßiger Takt: …“) – Dopplung entfernen
+              // (Backend-Text ist deutsch → auch das deutsche Label prüfen)
+              const labelDe = t(`tolt.errorTypes.${err.type}`, { lng: 'de', defaultValue: label })
+              const prefix = [label, labelDe].find(l => err.description.startsWith(`${l}:`))
+              const desc = prefix ? err.description.slice(prefix.length + 1).trim() : err.description
+              return (
+                <li key={i} className={`flex items-start gap-3 rounded-lg px-3 py-2 text-sm ${severityClass(err.severity)}`}>
+                  <span className="shrink-0 font-semibold">{label}</span>
+                  <span className="text-xs opacity-90 mt-px">{desc}</span>
+                  <span className="ml-auto shrink-0 font-mono text-xs opacity-75">
+                    Fr.{err.frame_range[0]}–{err.frame_range[1]}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
+          {data.errors.length > ERRORS_SHOWN && (
+            <button
+              onClick={() => setShowAllErrors(v => !v)}
+              aria-expanded={showAllErrors}
+              className="text-gletscherblau hover:underline text-xs"
+            >
+              {showAllErrors ? t('tolt.errorsLess') : t('tolt.errorsMore', { count: data.errors.length - ERRORS_SHOWN })}
+            </button>
+          )}
+          </>
         )}
       </div>
 
       {data.disclaimer && (
-        <p className="text-geysirweiss/30 text-xs border-t border-geysirweiss/10 pt-3">
+        <p className="text-geysirweiss/60 text-xs border-t border-geysirweiss/10 pt-3">
           ℹ {data.disclaimer}
         </p>
       )}
-      </>)}
+      </div>)}
 
     </div>
   )

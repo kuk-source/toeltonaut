@@ -16,7 +16,7 @@ export default function RecordingGuide() {
     <div className="w-full max-w-xl mx-auto">
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-center gap-2 text-geysirweiss/30 hover:text-geysirweiss/55 text-xs py-2 transition-colors group"
+        className="w-full flex items-center justify-center gap-2 text-geysirweiss/60 hover:text-geysirweiss text-xs py-2 transition-colors group"
       >
         <span className="border-b border-dashed border-geysirweiss/20 group-hover:border-geysirweiss/40 transition-colors">
           {t('recordingGuide.toggle')}
@@ -33,7 +33,7 @@ export default function RecordingGuide() {
               <span className="text-base leading-none mt-0.5 shrink-0">{tip.icon}</span>
               <div>
                 <span className="text-geysirweiss/75 text-xs font-medium">{t(tip.titleKey)}: </span>
-                <span className="text-geysirweiss/45 text-xs">{t(tip.textKey)}</span>
+                <span className="text-geysirweiss/60 text-xs">{t(tip.textKey)}</span>
               </div>
             </div>
           ))}

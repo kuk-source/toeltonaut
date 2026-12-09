@@ -553,7 +553,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
           <div ref={speedMenuRef} className="relative" style={{ flexShrink: 0 }}>
             <button
               onClick={() => setShowSpeedMenu(v => !v)}
-              title="Wiedergabegeschwindigkeit"
+              title={t('videoPlayer.playbackRate')}
               className="flex items-center gap-2 rounded-lg font-mono tabular-nums transition-colors select-none"
               style={{
                 height: '52px',

@@ -32,7 +32,7 @@ class DetailErrorBoundary extends Component<
       return (
         <div role="alert" className="w-full max-w-2xl mx-auto p-6 bg-flaggenrot/20 border border-flaggenrot/40 rounded-xl text-flaggenrot-text text-sm space-y-2">
           <strong>Render error:</strong>
-          <pre className="text-xs text-flaggenrot-text/80 whitespace-pre-wrap">{this.state.error.message}</pre>
+          <pre className="text-xs text-flaggenrot-text whitespace-pre-wrap">{this.state.error.message}</pre>
           <button
             onClick={() => this.setState({ error: null })}
             className="text-xs text-geysirweiss/60 underline"
@@ -110,7 +110,7 @@ export default function App() {
               href="/docs/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs px-3 py-1.5 rounded-lg text-geysirweiss/25 hover:text-gletscherblau hover:bg-lava/60 transition-colors"
+              className="text-xs px-3 py-1.5 rounded-lg text-geysirweiss/55 hover:text-gletscherblau hover:bg-lava/60 transition-colors"
               title="Dokumentation öffnen"
             >
               Docs
@@ -121,13 +121,13 @@ export default function App() {
                 'text-xs px-3 py-1.5 rounded-lg transition-colors',
                 screen === 'admin'
                   ? 'bg-flaggenrot/80 text-geysirweiss'
-                  : 'text-geysirweiss/25 hover:text-geysirweiss/50 hover:bg-lava/60',
+                  : 'text-geysirweiss/60 hover:text-geysirweiss hover:bg-lava/60',
               ].join(' ')}
             >
               {t('app_screen.navAdmin')}
             </button>
             <LanguageSwitcher />
-            <span className="text-geysirweiss/25 text-xs font-mono">v1.1</span>
+            <span className="text-geysirweiss/55 text-xs font-mono">v1.1</span>
           </div>
         </div>
       </header>
@@ -148,14 +148,14 @@ export default function App() {
                 >
                   {t('app_screen.backToLibrary')}
                 </button>
-                <span className="text-geysirweiss/30 text-sm">/</span>
+                <span className="text-geysirweiss/55 text-sm">/</span>
                 <span className="text-geysirweiss/60 text-sm truncate max-w-xs">
                   {selectedVideo.horse_name ?? selectedVideo.filename}
                 </span>
               </div>
 
               {(selectedVideo.gait_label || selectedVideo.gait_detected || selectedVideo.horse_name) && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-geysirweiss/45">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-geysirweiss/60">
                   {selectedVideo.horse_name && (
                     <span className="bg-lava px-2 py-0.5 rounded">{selectedVideo.horse_name}</span>
                   )}
@@ -191,7 +191,7 @@ export default function App() {
                     )
                   })()}
                   {selectedVideo.training_consent && (
-                    <span className="text-nordlicht/70 border border-nordlicht/30 px-2 py-0.5 rounded">✓ Training</span>
+                    <span className="text-nordlicht border border-nordlicht/30 px-2 py-0.5 rounded">✓ Training</span>
                   )}
                   <VideoActions jobId={selectedVideo.job_id} />
                 </div>
@@ -265,7 +265,7 @@ export default function App() {
                 <div className="flex justify-end">
                   <button
                     onClick={handleReset}
-                    className="text-geysirweiss/25 hover:text-geysirweiss/55 text-sm transition-colors"
+                    className="text-geysirweiss/60 hover:text-geysirweiss text-sm transition-colors"
                   >
                     {t('job.newVideo')}
                   </button>
@@ -301,7 +301,7 @@ export default function App() {
 
       </main>
 
-      <footer className="border-t border-lava/40 py-4 text-center text-geysirweiss/20 text-xs">
+      <footer className="border-t border-lava/40 py-4 text-center text-geysirweiss/55 text-xs">
         {t('app_screen.footer')}
       </footer>
 

@@ -21,9 +21,9 @@ const GAIT_COLOR: Record<string, string> = {
   Schritt:        'text-gletscherblau',
   Galopp:         'text-gletscherblau',
   Rennpass:       'text-gletscherblau',
-  Unbekannt:      'text-flaggenrot',
-  'Nicht erkannt':'text-geysirweiss/40',
-  '---':          'text-geysirweiss/40',
+  Unbekannt:      'text-flaggenrot-text',
+  'Nicht erkannt':'text-geysirweiss/60',
+  '---':          'text-geysirweiss/60',
 }
 
 export default function JobProgress({ jobId, filename, onReset }: Props) {
@@ -65,7 +65,7 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
   }
 
   if (!job) return (
-    <div className="flex items-center justify-center h-32 text-geysirweiss/40 text-sm">
+    <div className="flex items-center justify-center h-32 text-geysirweiss/60 text-sm">
       {t('job.loadingStatus')}
     </div>
   )
@@ -74,7 +74,7 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
   const isDone  = job.status === 'done'
   const isError = job.status === 'error'
   const gaitKey = job.gait_detected ?? '---'
-  const gaitColor = GAIT_COLOR[gaitKey] ?? 'text-geysirweiss/50'
+  const gaitColor = GAIT_COLOR[gaitKey] ?? 'text-geysirweiss/60'
 
   return (
     <div className="w-full max-w-4xl mx-auto">
@@ -84,12 +84,12 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
         <div className="flex items-center gap-3 flex-wrap">
           <div className="min-w-0 flex items-center gap-2">
             <span className="text-geysirweiss font-semibold truncate text-base">{filename}</span>
-            <span className="text-geysirweiss/30 text-xs font-mono hidden sm:inline">{jobId.slice(0, 8)}</span>
+            <span className="text-geysirweiss/55 text-xs font-mono hidden sm:inline">{jobId.slice(0, 8)}</span>
           </div>
           <div className={[
             'shrink-0 text-xs font-medium px-2.5 py-0.5 rounded-full',
             isDone  ? 'bg-nordlicht/20 text-nordlicht' :
-            isError ? 'bg-flaggenrot/20 text-flaggenrot' :
+            isError ? 'bg-flaggenrot/20 text-flaggenrot-text' :
                       'bg-islandblau/20 text-gletscherblau',
           ].join(' ')}>
             {isDone ? t('job.done') : isError ? t('job.error') : t('job.analysing')}
@@ -120,18 +120,18 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
         {(isDone || isProcessing) && gaitKey !== '---' && (
           <div className="flex items-center gap-4 text-sm flex-wrap">
             <div className="flex items-center gap-2">
-              <span className="text-geysirweiss/50">{t('job.detectedGait')}</span>
+              <span className="text-geysirweiss/60">{t('job.detectedGait')}</span>
               <span className={`font-semibold ${gaitColor}`}>{gaitKey}</span>
             </div>
             {job.camera_angle && (
               <div className="flex items-center gap-2">
-                <span className="text-geysirweiss/50">{t('job.cameraAngle')}</span>
+                <span className="text-geysirweiss/60">{t('job.cameraAngle')}</span>
                 <span className="font-medium text-gletscherblau/80">{job.camera_angle.replace('_', ' ')}</span>
               </div>
             )}
             {job.discipline && (
               <div className="flex items-center gap-2">
-                <span className="text-geysirweiss/50">{t('competition.discipline')}</span>
+                <span className="text-geysirweiss/60">{t('competition.discipline')}</span>
                 <span className="font-medium text-gletscherblau/80">
                   {job.discipline}
                   {job.competition_round && ` · ${t(`competition.rounds.${job.competition_round}`)}`}
@@ -165,16 +165,16 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
             </button>
             {confirmDelete ? (
               <div className="flex items-center gap-2">
-                <span className="text-sm text-flaggenrot/80">{t('job.deletingConfirm')}</span>
+                <span className="text-sm text-flaggenrot-text">{t('job.deletingConfirm')}</span>
                 <button
                   onClick={() => void handleDelete()}
-                  className="px-3 py-2 rounded-xl bg-flaggenrot/20 text-flaggenrot hover:bg-flaggenrot/30 transition-colors text-sm font-medium"
+                  className="px-3 py-2 rounded-xl bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/30 transition-colors text-sm font-medium"
                 >
                   {t('job.deletingYes')}
                 </button>
                 <button
                   onClick={() => setConfirmDelete(false)}
-                  className="px-3 py-2 rounded-xl border border-geysirweiss/20 text-geysirweiss/50 hover:border-gletscherblau hover:text-gletscherblau transition-colors text-sm"
+                  className="px-3 py-2 rounded-xl border border-geysirweiss/20 text-geysirweiss/60 hover:border-gletscherblau hover:text-gletscherblau transition-colors text-sm"
                 >
                   {t('common.cancel')}
                 </button>
@@ -182,7 +182,7 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
             ) : (
               <button
                 onClick={() => setConfirmDelete(true)}
-                className="px-4 py-2.5 rounded-xl border border-geysirweiss/20 text-geysirweiss/60 hover:border-flaggenrot hover:text-flaggenrot transition-colors text-sm"
+                className="px-4 py-2.5 rounded-xl border border-geysirweiss/20 text-geysirweiss/60 hover:border-flaggenrot hover:text-flaggenrot-text transition-colors text-sm"
               >
                 {t('job.delete')}
               </button>

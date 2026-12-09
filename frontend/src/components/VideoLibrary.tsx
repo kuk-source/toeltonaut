@@ -20,11 +20,11 @@ const STATUS_LABEL_KEY: Record<VideoEntry['status'], string> = {
 }
 
 const STATUS_COLOR: Record<VideoEntry['status'], string> = {
-  queued:     'text-geysirweiss/50 bg-lava/60',
+  queued:     'text-geysirweiss/60 bg-lava/60',
   processing: 'text-gletscherblau bg-islandblau/30',
   done:       'text-nordlicht bg-nordlicht/15',
-  error:      'text-flaggenrot bg-flaggenrot/15',
-  expired:    'text-geysirweiss/30 bg-lava/40',
+  error:      'text-flaggenrot-text bg-flaggenrot/15',
+  expired:    'text-geysirweiss/55 bg-lava/40',
 }
 
 const GAIT_OPTIONS = ['Alle', 'Tölt', 'Trab', 'Schritt', 'Galopp', 'Rennpass', 'Gemischt'] as const
@@ -81,7 +81,7 @@ function formatDate(iso: string): string {
 }
 
 const CHIP_ACTIVE   = 'bg-islandblau text-geysirweiss'
-const CHIP_INACTIVE = 'border border-lava/60 text-geysirweiss/50 hover:border-gletscherblau/40 hover:text-geysirweiss/70'
+const CHIP_INACTIVE = 'border border-lava/60 text-geysirweiss/60 hover:border-gletscherblau/40 hover:text-geysirweiss/70'
 const CHIP_BASE     = 'text-xs px-3 py-1 rounded-full font-medium transition-colors cursor-pointer select-none'
 
 interface Props {
@@ -183,13 +183,13 @@ export default function VideoLibrary({ onSelect }: Props) {
 
   const reanalyseButton = (entry: VideoEntry) => (
     reanalysingId === entry.job_id ? (
-      <span className="text-xs text-gletscherblau/60 px-1">{t('library.reanalysing')}</span>
+      <span className="text-xs text-gletscherblau/70 px-1">{t('library.reanalysing')}</span>
     ) : reanalyseOkId === entry.job_id ? (
       <span className="text-xs text-nordlicht px-1">{t('library.reanalyseOk')}</span>
     ) : (
       <button
         onClick={(e) => { e.stopPropagation(); setReanalyseError(null); setReanalyseModalId(entry.job_id) }}
-        className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/40 hover:text-gletscherblau hover:border-gletscherblau/40 transition-colors"
+        className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:text-gletscherblau hover:border-gletscherblau/40 transition-colors"
         title={reanalyseError?.jobId === entry.job_id ? reanalyseError.message : undefined}
       >
         {t('library.reanalyse')}
@@ -235,7 +235,7 @@ export default function VideoLibrary({ onSelect }: Props) {
   if (loading) {
     return (
       <div className="w-full max-w-4xl mx-auto mt-2">
-        <div className="text-geysirweiss/30 text-sm text-center py-8">{t('library.loading')}</div>
+        <div className="text-geysirweiss/55 text-sm text-center py-8">{t('library.loading')}</div>
       </div>
     )
   }
@@ -299,12 +299,12 @@ export default function VideoLibrary({ onSelect }: Props) {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder={t('library.searchPlaceholder')}
-            className="text-xs bg-lava border border-lava/60 text-geysirweiss/80 placeholder-geysirweiss/25 rounded-lg pl-2.5 pr-6 py-1 w-36 focus:outline-none focus:border-gletscherblau/40 focus:w-44 transition-all"
+            className="text-xs bg-lava border border-lava/60 text-geysirweiss/80 placeholder-geysirweiss/50 rounded-lg pl-2.5 pr-6 py-1 w-36 focus:outline-none focus:border-gletscherblau/40 focus:w-44 transition-all"
           />
           {search !== '' && (
             <button
               onClick={() => setSearch('')}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-geysirweiss/30 hover:text-geysirweiss/70 transition-colors leading-none"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-geysirweiss/55 hover:text-geysirweiss/70 transition-colors leading-none"
               aria-label={t('library.searchReset')}
             >
               ×
@@ -314,7 +314,7 @@ export default function VideoLibrary({ onSelect }: Props) {
       </div>
 
       {/* Ergebnis-Zähler */}
-      <div className="text-geysirweiss/30 text-xs px-1 mb-3">
+      <div className="text-geysirweiss/55 text-xs px-1 mb-3">
         {filtersActive
           ? t('library.videosFiltered', { shown: filtered.length, total: videos.length })
           : t('library.videos', { count: videos.length })}
@@ -323,11 +323,11 @@ export default function VideoLibrary({ onSelect }: Props) {
       {videos.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-14 text-center bg-lava/40 rounded-2xl border border-lava">
           <div className="text-4xl select-none opacity-40">📂</div>
-          <p className="text-geysirweiss/40 text-sm">{t('library.empty')}</p>
+          <p className="text-geysirweiss/60 text-sm">{t('library.empty')}</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-10 text-center bg-lava/40 rounded-2xl border border-lava">
-          <p className="text-geysirweiss/40 text-sm">{t('library.noMatch')}</p>
+          <p className="text-geysirweiss/60 text-sm">{t('library.noMatch')}</p>
           <button
             onClick={() => { setGaitFilter('Alle'); setStatusFilter('Alle'); setSearch('') }}
             className="text-xs text-gletscherblau/70 hover:text-gletscherblau transition-colors underline underline-offset-2"
@@ -356,15 +356,17 @@ export default function VideoLibrary({ onSelect }: Props) {
                     {entry.horse_name ?? entry.filename}
                   </span>
                   {entry.horse_name && (
-                    <span className="text-geysirweiss/35 text-xs truncate">{entry.filename}</span>
+                    <span className="text-geysirweiss/60 text-xs truncate">{entry.filename}</span>
                   )}
+                  {/* Kurz-ID: gleichnamige Videos (z. B. Neuanalysen) unterscheidbar machen */}
+                  <span className="text-geysirweiss/55 text-[11px] font-mono" title={entry.job_id}>#{entry.job_id.slice(0, 8)}</span>
                   {entry.is_training_contribution && (
                     <span className="text-nordlicht text-xs px-1.5 py-0.5 rounded bg-nordlicht/15 font-medium leading-none">
                       {t('library.trainingBadge')}
                     </span>
                   )}
                   {entry.training_consent && (
-                    <span title={t('upload.trainingConsent')} className="text-nordlicht/70 text-xs px-1.5 py-0.5 rounded border border-nordlicht/30 font-medium leading-none">
+                    <span title={t('upload.trainingConsent')} className="text-nordlicht text-xs px-1.5 py-0.5 rounded border border-nordlicht/30 font-medium leading-none">
                       {t('library.trainingConsentBadge')}
                     </span>
                   )}
@@ -396,7 +398,7 @@ export default function VideoLibrary({ onSelect }: Props) {
                         </span>
                       ))
                     : entry.gait_detected && entry.gait_detected !== 'Unbekannt' && (
-                        <span className="text-xs text-gletscherblau/60">
+                        <span className="text-xs text-gletscherblau/70">
                           {gaitTranslationKey(entry.gait_detected) ? t(gaitTranslationKey(entry.gait_detected)!) : entry.gait_detected}
                         </span>
                       )
@@ -420,16 +422,16 @@ export default function VideoLibrary({ onSelect }: Props) {
 
 
                   {entry.status === 'processing' && (
-                    <span className="text-geysirweiss/40 text-xs">{entry.progress}%</span>
+                    <span className="text-geysirweiss/60 text-xs">{entry.progress}%</span>
                   )}
 
-                  <span className="text-geysirweiss/25 text-xs">{formatDate(entry.created_at)}</span>
+                  <span className="text-geysirweiss/55 text-xs">{formatDate(entry.created_at)}</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                 {reanalyseError?.jobId === entry.job_id && (
-                  <span className="text-xs text-flaggenrot max-w-[16rem] truncate" title={reanalyseError.message}>
+                  <span className="text-xs text-flaggenrot-text max-w-[16rem] truncate" title={reanalyseError.message}>
                     {reanalyseError.message}
                   </span>
                 )}
@@ -453,7 +455,7 @@ export default function VideoLibrary({ onSelect }: Props) {
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); setEditingId(entry.job_id) }}
-                    className="text-xs px-2.5 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/40 hover:border-gletscherblau/50 hover:text-gletscherblau transition-colors"
+                    className="text-xs px-2.5 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:border-gletscherblau/50 hover:text-gletscherblau transition-colors"
                     title={t('metadata.title')}
                   >
                     ✏
@@ -462,8 +464,8 @@ export default function VideoLibrary({ onSelect }: Props) {
                     href={getExportUrl(entry.job_id)}
                     download={`toeltonaut_export_${entry.job_id.slice(0, 8)}.json`}
                     onClick={e => e.stopPropagation()}
-                    className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/40 hover:text-geysirweiss/70 hover:border-geysirweiss/30 transition-colors"
-                    title="Keypoints als COCO JSON exportieren"
+                    className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:text-geysirweiss/70 hover:border-geysirweiss/30 transition-colors"
+                    title={t('library.exportTitle')}
                   >
                     {t('library.export')}
                   </a>
@@ -471,35 +473,35 @@ export default function VideoLibrary({ onSelect }: Props) {
                     href={getCocoZipUrl(entry.job_id)}
                     download={`toeltonaut_coco_${entry.job_id.slice(0, 8)}.zip`}
                     onClick={e => e.stopPropagation()}
-                    className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/40 hover:text-geysirweiss/70 hover:border-geysirweiss/30 transition-colors"
-                    title="COCO ZIP mit Frames + Keypoints für MMPose Fine-tuning"
+                    className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:text-geysirweiss/70 hover:border-geysirweiss/30 transition-colors"
+                    title={t('library.cocoTitle')}
                   >
                     COCO
                   </a>
                   {resettingId === entry.job_id ? (
-                    <span className="text-xs text-geysirweiss/30 px-2">…</span>
+                    <span className="text-xs text-geysirweiss/55 px-2">…</span>
                   ) : resetErrorId === entry.job_id ? (
                     <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                      <span className="text-xs text-flaggenrot">{t('library.annotResetError')}</span>
+                      <span className="text-xs text-flaggenrot-text">{t('library.annotResetError')}</span>
                       <button
                         onClick={(e) => { e.stopPropagation(); setResetErrorId(null); setConfirmResetId(entry.job_id) }}
-                        className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot hover:bg-flaggenrot/35 transition-colors"
+                        className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors"
                       >
                         {t('library.annotResetRetry')}
                       </button>
                     </div>
                   ) : confirmResetId === entry.job_id ? (
                     <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                      <span className="text-xs text-flaggenrot/80">{t('library.annotResetConfirm')}</span>
+                      <span className="text-xs text-flaggenrot-text">{t('library.annotResetConfirm')}</span>
                       <button
                         onClick={() => void handleResetAnnotations(entry.job_id)}
-                        className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot hover:bg-flaggenrot/35 transition-colors font-medium"
+                        className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors font-medium"
                       >
                         {t('library.annotResetYes')}
                       </button>
                       <button
                         onClick={() => setConfirmResetId(null)}
-                        className="text-xs px-2.5 py-1.5 rounded-lg bg-geysirweiss/10 text-geysirweiss/50 hover:bg-geysirweiss/20 transition-colors"
+                        className="text-xs px-2.5 py-1.5 rounded-lg bg-geysirweiss/10 text-geysirweiss/60 hover:bg-geysirweiss/20 transition-colors"
                       >
                         {t('library.annotResetNo')}
                       </button>
@@ -507,8 +509,8 @@ export default function VideoLibrary({ onSelect }: Props) {
                   ) : (
                     <button
                       onClick={e => { e.stopPropagation(); setConfirmResetId(entry.job_id) }}
-                      className="text-xs px-3 py-1.5 rounded-lg border border-lava/80 text-geysirweiss/30 hover:text-flaggenrot/70 hover:border-flaggenrot/40 transition-colors"
-                      title="Manuelle Annotationen löschen"
+                      className="text-xs px-3 py-1.5 rounded-lg border border-lava/80 text-geysirweiss/55 hover:text-flaggenrot-text hover:border-flaggenrot/40 transition-colors"
+                      title={t('library.annotResetTitle')}
                     >
                       {t('library.annotReset')}
                     </button>
@@ -517,36 +519,36 @@ export default function VideoLibrary({ onSelect }: Props) {
                 {(entry.status === 'processing' || entry.status === 'queued') && (
                   <button
                     onClick={(e) => { e.stopPropagation(); setEditingId(entry.job_id) }}
-                    className="text-xs px-2.5 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/40 hover:border-gletscherblau/50 hover:text-gletscherblau transition-colors"
+                    className="text-xs px-2.5 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:border-gletscherblau/50 hover:text-gletscherblau transition-colors"
                     title={t('metadata.title')}
                   >
                     ✏
                   </button>
                 )}
                 {deletingId === entry.job_id ? (
-                  <span className="text-xs text-geysirweiss/30 px-2">…</span>
+                  <span className="text-xs text-geysirweiss/55 px-2">…</span>
                 ) : deleteErrorId === entry.job_id ? (
                   <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                    <span className="text-xs text-flaggenrot">{t('library.deleteError')}</span>
+                    <span className="text-xs text-flaggenrot-text">{t('library.deleteError')}</span>
                     <button
                       onClick={(e) => { e.stopPropagation(); setDeleteErrorId(null); setConfirmDeleteId(entry.job_id) }}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot hover:bg-flaggenrot/35 transition-colors"
+                      className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors"
                     >
                       {t('library.deleteRetry')}
                     </button>
                   </div>
                 ) : confirmDeleteId === entry.job_id ? (
                   <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                    <span className="text-xs text-flaggenrot/80">{t('library.deleteConfirm')}</span>
+                    <span className="text-xs text-flaggenrot-text">{t('library.deleteConfirm')}</span>
                     <button
                       onClick={() => void handleDelete(entry.job_id)}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot hover:bg-flaggenrot/35 transition-colors font-medium"
+                      className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors font-medium"
                     >
                       {t('library.deleteYes')}
                     </button>
                     <button
                       onClick={() => setConfirmDeleteId(null)}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-geysirweiss/10 text-geysirweiss/50 hover:bg-geysirweiss/20 transition-colors"
+                      className="text-xs px-2.5 py-1.5 rounded-lg bg-geysirweiss/10 text-geysirweiss/60 hover:bg-geysirweiss/20 transition-colors"
                     >
                       {t('library.deleteNo')}
                     </button>
@@ -554,7 +556,7 @@ export default function VideoLibrary({ onSelect }: Props) {
                 ) : (
                   <button
                     onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(entry.job_id) }}
-                    className="text-xs px-3 py-1.5 rounded-lg border border-lava/80 text-flaggenrot/70 hover:text-flaggenrot hover:border-flaggenrot/40 transition-colors"
+                    className="text-xs px-3 py-1.5 rounded-lg border border-lava/80 text-flaggenrot-text hover:text-flaggenrot-text hover:border-flaggenrot/40 transition-colors"
                   >
                     {t('library.delete')}
                   </button>
@@ -569,7 +571,7 @@ export default function VideoLibrary({ onSelect }: Props) {
         <div className="flex justify-center mt-4">
           <button
             onClick={() => setVisibleCount(n => n + 12)}
-            className="text-xs px-4 py-2 rounded-lg border border-lava/60 text-geysirweiss/50 hover:border-gletscherblau/40 hover:text-geysirweiss/70 transition-colors"
+            className="text-xs px-4 py-2 rounded-lg border border-lava/60 text-geysirweiss/60 hover:border-gletscherblau/40 hover:text-geysirweiss/70 transition-colors"
           >
             {t('library.loadMore', { count: filtered.length - visibleCount })}
           </button>

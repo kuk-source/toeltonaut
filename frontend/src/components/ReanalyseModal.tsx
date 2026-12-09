@@ -73,7 +73,7 @@ export default function ReanalyseModal({ onClose, onConfirm, fullOnly = false }:
           </h2>
           <button
             onClick={onClose}
-            className="text-geysirweiss/40 hover:text-geysirweiss/80 transition-colors text-lg leading-none"
+            className="text-geysirweiss/60 hover:text-geysirweiss/80 transition-colors text-lg leading-none"
             aria-label={t('common.close')}
           >
             ×
@@ -104,7 +104,7 @@ export default function ReanalyseModal({ onClose, onConfirm, fullOnly = false }:
                   </span>
                 </div>
                 <p className="text-geysirweiss/70 text-xs leading-relaxed">{t(m.descKey)}</p>
-                <p className="text-geysirweiss/35 text-xs mt-1">{t(m.detailKey)}</p>
+                <p className="text-geysirweiss/55 text-xs mt-1">{t(m.detailKey)}</p>
               </button>
             )
           })}
@@ -142,7 +142,7 @@ export default function ReanalyseModal({ onClose, onConfirm, fullOnly = false }:
           </button>
           <button
             onClick={onClose}
-            className="flex-1 border border-white/10 text-geysirweiss/50 hover:text-geysirweiss/80 hover:border-white/20 py-2.5 rounded-lg text-sm transition-colors"
+            className="flex-1 border border-white/10 text-geysirweiss/60 hover:text-geysirweiss/80 hover:border-white/20 py-2.5 rounded-lg text-sm transition-colors"
           >
             {t('common.cancel')}
           </button>

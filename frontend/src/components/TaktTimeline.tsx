@@ -372,7 +372,7 @@ export default function TaktTimeline({ jobId, currentFrame, onSeek, onFpsDetecte
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-20 text-geysirweiss/40 text-sm">
+      <div className="flex items-center justify-center h-20 text-geysirweiss/60 text-sm">
         {t('timeline.loading')}
       </div>
     )
@@ -380,7 +380,7 @@ export default function TaktTimeline({ jobId, currentFrame, onSeek, onFpsDetecte
 
   if (error || !data || TRACK_KEYS.every((k) => data.tracks[k].length === 0)) {
     return (
-      <div className="rounded-xl bg-lava border border-geysirweiss/10 p-4 text-center text-sm text-geysirweiss/50">
+      <div className="rounded-xl bg-lava border border-geysirweiss/10 p-4 text-center text-sm text-geysirweiss/60">
         {t('timeline.notAvailable')}
       </div>
     )
@@ -388,7 +388,7 @@ export default function TaktTimeline({ jobId, currentFrame, onSeek, onFpsDetecte
 
   return (
     <div className="space-y-3">
-      <div className="text-xs font-semibold text-geysirweiss/50 uppercase tracking-wider">
+      <div className="text-xs font-semibold text-geysirweiss/60 uppercase tracking-wider">
         {t('timeline.title')}
       </div>
       <div
@@ -408,7 +408,7 @@ export default function TaktTimeline({ jobId, currentFrame, onSeek, onFpsDetecte
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1">
-        <span className="text-xs text-geysirweiss/40 shrink-0">
+        <span className="text-xs text-geysirweiss/60 shrink-0">
           {t('timeline.toeltPattern')}&nbsp;
           <span className="font-mono text-geysirweiss/60">HL → VL → HR → VR</span>
         </span>
@@ -427,18 +427,18 @@ export default function TaktTimeline({ jobId, currentFrame, onSeek, onFpsDetecte
           ))}
           <div className="flex items-center gap-1.5 ml-1">
             <span className="inline-block w-5 h-2.5 rounded-sm bg-gletscherblau/40" />
-            <span className="text-xs text-geysirweiss/40">{t('timeline.groundContact')}</span>
+            <span className="text-xs text-geysirweiss/60">{t('timeline.groundContact')}</span>
           </div>
           {(data?.non_side_view_frames?.length ?? 0) > 0 && (
             <div className="flex items-center gap-1.5 ml-1">
               <span className="inline-block w-5 h-2.5 rounded-sm bg-vulkan/80 border border-geysirweiss/15" style={{ backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(240,244,248,0.12) 2px, rgba(240,244,248,0.12) 3px)' }} />
-              <span className="text-xs text-geysirweiss/35">{t('timeline.notEvaluable')}</span>
+              <span className="text-xs text-geysirweiss/55">{t('timeline.notEvaluable')}</span>
             </div>
           )}
           {(toltData?.errors.length ?? 0) > 0 && (
             <div className="flex items-center gap-1.5 ml-1">
               <span className="inline-block w-5 h-1 rounded-sm" style={{ backgroundColor: 'rgba(200,16,46,0.8)' }} />
-              <span className="text-xs text-geysirweiss/50">{t('timeline.errors')}</span>
+              <span className="text-xs text-geysirweiss/60">{t('timeline.errors')}</span>
             </div>
           )}
         </div>
