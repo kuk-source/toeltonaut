@@ -221,8 +221,11 @@ async def update_job_metadata(
     # Validate
     if body.gait_label is not None and body.gait_label != "" and body.gait_label not in ALLOWED_GAITS:
         raise HTTPException(400, f"Unbekannte Gangart: {body.gait_label}")
-    if body.camera_angle is not None and body.camera_angle != "" and body.camera_angle not in ALLOWED_ANGLES:
-        raise HTTPException(400, f"Unbekannte Kameraposition: {body.camera_angle}")
+    if body.camera_angle:
+        body.camera_angle = _normalize_angle(body.camera_angle)
+        if body.camera_angle not in ALLOWED_ANGLES:
+            raise HTTPException(400, f"Unbekannte Kameraposition: {body.camera_angle}. "
+                                     f"Erlaubt: {', '.join(sorted(ALLOWED_ANGLES))}")
 
     # Build update dict – only fields that are explicitly set (not None)
     values = {k: v for k, v in body.model_dump().items() if v is not None}

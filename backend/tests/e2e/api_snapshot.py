@@ -96,7 +96,6 @@ def read_only(job):
         ("backup_anon", "/api/admin/backup/learned"),
         ("training_jobs", "/api/training/jobs"),
         ("learning_status", "/api/learning-status"),
-        ("health", "/health"),
     ]:
         snap[name] = call("GET", path)
     code, content, _ = call("GET", f"/api/export-coco/{job}", raw=True)

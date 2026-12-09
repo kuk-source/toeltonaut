@@ -48,13 +48,13 @@ class TestNormalizeAngle:
         assert _normalize_angle("") is None
 
     def test_schraeg_vorn_ascii(self):
-        assert _normalize_angle("schraeg_vorn") == "schräg_vorn"
+        assert _normalize_angle("schraeg_vorn") == "schraeg_vorn"
 
     def test_schraeg_hinten_ascii(self):
-        assert _normalize_angle("schraeg_hinten") == "schräg_hinten"
+        assert _normalize_angle("schraeg_hinten") == "schraeg_hinten"
 
     def test_canonical_umlaut_passthrough(self):
-        assert _normalize_angle("schräg_vorn") == "schräg_vorn"
+        assert _normalize_angle("schräg_vorn") == "schraeg_vorn"
 
     def test_seitlich_links(self):
         assert _normalize_angle("seitlich_links") == "seitlich_links"
@@ -64,3 +64,15 @@ class TestNormalizeAngle:
 
     def test_unknown_value_passes_through(self):
         assert _normalize_angle("diagonal") == "diagonal"
+
+
+def test_angle_legacy_display_names_map_to_codes():
+    assert _normalize_angle("Seitenansicht links") == "seitlich_links"
+    assert _normalize_angle("Schräg von vorne") == "schraeg_vorn"
+    assert _normalize_angle("Frontalansicht") == "frontal"
+
+
+def test_detected_angles_are_allowed():
+    from app.core import ALLOWED_ANGLES
+    # Werte aus video_processor (automatische Erkennung) müssen auch per API setzbar sein
+    assert {"seitlich_links", "seitlich_rechts"} <= ALLOWED_ANGLES

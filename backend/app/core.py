@@ -42,10 +42,9 @@ ALLOWED_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 ALLOWED_GAITS = {"Tölt", "Trab", "Schritt", "Galopp", "Rennpass", "Gemischt"}
 
 
-ALLOWED_ANGLES = {
-    "Seitenansicht links", "Seitenansicht rechts",
-    "Schräg von vorne", "Schräg von hinten", "Frontalansicht",
-}
+# Kanonische Codes – so liefert sie auch die automatische Erkennung (video_processor)
+# und so heißen die Schlüssel in den Locales (upload.angles.*).
+ALLOWED_ANGLES = {"seitlich_links", "seitlich_rechts", "schraeg_vorn", "schraeg_hinten", "frontal"}
 
 
 # Normalisierungstabellen – akzeptieren Lowercase/ASCII-Varianten aus dem Frontend
@@ -59,12 +58,14 @@ _GAIT_NORMALIZE: dict[str, str] = {
 
 
 _ANGLE_NORMALIZE: dict[str, str] = {
-    "schraeg_vorn":    "schräg_vorn",
-    "schraeg_hinten":  "schräg_hinten",
-    "schräg_vorn":     "schräg_vorn",
-    "schräg_hinten":   "schräg_hinten",
-    "seitlich_links":  "seitlich_links",
-    "seitlich_rechts": "seitlich_rechts",
+    "schräg_vorn":          "schraeg_vorn",
+    "schräg_hinten":        "schraeg_hinten",
+    # frühere Anzeigenamen, die die API bis R3.4 als einzige akzeptierte
+    "seitenansicht links":  "seitlich_links",
+    "seitenansicht rechts": "seitlich_rechts",
+    "schräg von vorne":     "schraeg_vorn",
+    "schräg von hinten":    "schraeg_hinten",
+    "frontalansicht":       "frontal",
 }
 
 
@@ -77,7 +78,8 @@ def _normalize_gait(value: str | None) -> str | None:
 def _normalize_angle(value: str | None) -> str | None:
     if not value:
         return None
-    return _ANGLE_NORMALIZE.get(value.lower(), value)
+    key = value.strip().lower()
+    return _ANGLE_NORMALIZE.get(key, key)
 
 
 def _recover_completed_jobs() -> None:
