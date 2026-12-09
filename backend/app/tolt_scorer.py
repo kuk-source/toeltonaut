@@ -74,12 +74,14 @@ _MIN_STRIDES = 2
 # Zwei Foot-Ons gelten als gleichzeitig, wenn ihr Phasenabstand < 10 % des Zyklus ist
 # (korrekter Tölt: 25 % Abstand zwischen aufeinanderfolgenden Fußungen).
 _SIMULTANEOUS_PHASE = 0.10
-# Takt unregelmäßig, wenn ein Beat-Intervall um mehr als 5 % des Zyklus + Messauflösung
-# vom Ideal (25 %) abweicht. Die 5 % decken die natürliche Streuung korrekten Tölts ab
-# (LAP 22–28 %); die Auflösung (Sample-Intervall / Zyklusdauer) kommt ADDITIV dazu, weil
-# jedes Beat-Intervall die Differenz zweier quantisierter Zeitpunkte ist. Vorher galt
-# max(5 %, Auflösung) → bei 30 Hz wurde Messrauschen als Taktfehler gezählt.
-_IRREGULAR_PHASE = 0.05
+# Takt unregelmäßig, wenn ein Beat-Intervall um mehr als 10 % des Zyklus vom Ideal (25 %)
+# abweicht – fest, unabhängig von der Bildrate (Entscheidung Sprint 2, Dez 2026).
+# Begründung: Korrekter Tölt (LAP 22–28 %) weicht schon bis 3 % ab, dazu kommt Keypoint-
+# Rauschen. Gemessen am Kappi-Video ist die Beat-Abweichung bei 60 Hz und 30 Hz gleich
+# (Median ≈ 8 %) – stammt also nicht aus der Abtastung. Die frühere Toleranz
+# 5 % + Phasenauflösung wurde bei 60 Hz enger und senkte die Note nur wegen besserer Daten.
+# Zu niedrige Bildraten meldet die Qualitätsampel im Frontend.
+_IRREGULAR_PHASE = 0.10
 
 _DIAGONAL_PAIRS = (("VL", "HR"), ("VR", "HL"))
 _LATERAL_PAIRS = (("VL", "HL"), ("VR", "HR"))
@@ -191,7 +193,7 @@ class ToltScorer:
 
         # ── Fehler pro Schrittzyklus ─────────────────────────────────
         sim = max(_SIMULTANEOUS_PHASE, phase_resolution)
-        irr_tol = _IRREGULAR_PHASE + phase_resolution
+        irr_tol = _IRREGULAR_PHASE
         errors: list[ToltError] = []
         trab_strides = pass_strides = irregular_strides = 0
         beat_intervals_ms: list[float] = []

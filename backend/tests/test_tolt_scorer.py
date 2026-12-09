@@ -135,16 +135,25 @@ def test_real_pass_and_trab_stay_plausible():
 
 
 def test_slightly_uneven_beat_within_resolution_is_no_error():
-    """Regression: Toleranz war max(5 %, Auflösung) → bei 30 Hz wurde jede Abweichung
-    knapp über der Sample-Periode (≈7 % bei 480 ms) als Taktfehler gezählt."""
+    """Regression: Toleranz war max(5 %, Auflösung) → bei 30 Hz Analyse wurde jede Abweichung
+    knapp über der Sample-Periode (≈7 % bei 480 ms) als Taktfehler gezählt.
+    (15 Hz Analyse wird nicht mehr unterstützt – Qualitätsampel „unzureichend“.)"""
     uneven = {"HL": 0.0, "VL": 0.22, "HR": 0.46, "VR": 0.67}  # Kappi-Median, max. Abw. 8 %
-    r = _score(uneven, fps=30.0, vid_stride=2, stride_ms=480.0)
+    r = _score(uneven, fps=60.0, vid_stride=2, stride_ms=480.0)
     assert not [e for e in r.errors if e.type == "unregelmaessiger_takt"]
     assert r.implausible_strides == 0
 
 
+def test_irregular_tolerance_independent_of_rate():
+    """Gleiche Bewegung (max. Abw. 8 %) → bei 60 Hz kein Fehler, genau wie bei 30 Hz."""
+    uneven = {"HL": 0.0, "VL": 0.22, "HR": 0.46, "VR": 0.67}
+    for fps, stride in ((60.0, 1), (60.0, 2), (120.0, 2)):
+        r = _score(uneven, fps=fps, vid_stride=stride, stride_ms=480.0)
+        assert not [e for e in r.errors if e.type == "unregelmaessiger_takt"], (fps, stride)
+
+
 def test_clearly_uneven_beat_is_still_an_error():
-    very_uneven = {"HL": 0.0, "VL": 0.14, "HR": 0.50, "VR": 0.68}  # Beats 14/36/18/32 % → Abw. 11 %
+    very_uneven = {"HL": 0.0, "VL": 0.12, "HR": 0.50, "VR": 0.68}  # Beats 12/38/18/32 % → Abw. 13 %
     r = _score(very_uneven, fps=60.0)
     assert len([e for e in r.errors if e.type == "unregelmaessiger_takt"]) == r.stride_count
     assert r.stride_count >= 8
