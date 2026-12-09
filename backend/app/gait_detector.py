@@ -25,6 +25,8 @@ from typing import Any
 import cv2
 import numpy as np
 
+from .timeseries import LEGS, build_hoof_series, is_plausible, lap_of, strides
+
 
 def _angle(p1: tuple, vertex: tuple, p2: tuple) -> float:
     """2D-Gelenkwinkel am vertex zwischen p1-vertex und vertex-p2 (Grad, 0–180).
@@ -249,6 +251,12 @@ class GaitDetector:
     - Reiter-Hinweise in der note
     """
 
+    # Sprint 2 (R2.0): Foot-On-Quelle ist die gemeinsame Huf-Zeitreihe (app/timeseries.py)
+    # über ein gleitendes Zeitfenster – dieselbe Logik wie ToltScorer/RennpassScorer.
+    TS_WINDOW_MS = 3000.0     # ≥ 3 Schrittzyklen bei Tölt (Zyklus ≈ 0,5–0,8 s)
+    TS_RECOMPUTE_MS = 100.0   # Zeitreihe höchstens alle 100 ms Videozeit neu rechnen
+    TS_MIN_STRIDES = 2        # plausible, vollständige Zyklen im Fenster
+
     WINDOW = 30          # Bilder bei REFERENCE_HZ (≈ 1 s), pro Instanz zeitlich skaliert
     MIN_FRAMES = 10
     REFERENCE_HZ = 30.0
@@ -352,6 +360,12 @@ class GaitDetector:
         self._cached_rh_peaks: list[int] = []
         self._cached_rf_peaks: list[int] = []
         self._frame_count = 0
+        # Zeitreihen-Fenster (R2.0): Zeit + bbox-relative Hufhöhe je Bein, NaN = unbekannt
+        ts_len = int(self.effective_fps * self.TS_WINDOW_MS / 1000.0) + 2
+        self._ts_t: deque[float] = deque(maxlen=ts_len)
+        self._ts_y: dict[str, deque[float]] = {leg: deque(maxlen=ts_len) for leg in LEGS}
+        self._ts_cache: tuple[float, float, float | None, int] | None = None
+        self._ts_cache_t = float("-inf")
 
     def get_landings(self) -> dict[str, list[int]]:
         """Gibt die zuletzt berechneten Foot-On-Events zurück.
@@ -501,6 +515,11 @@ class GaitDetector:
         self._is_side_view.append(is_side_view)
         # Anatomy-Prior (inkl. Reiter-Okklusion)
         keypoints = self._apply_anatomy_prior(list(keypoints), bbox_h=float(h), y_top=float(y1))
+        self._ts_t.append(self._frame_count * 1000.0 / self.effective_fps)
+        for leg, idx in (("HL", self._idx_lh), ("VL", self._idx_lf),
+                         ("HR", self._idx_rh), ("VR", self._idx_rf)):
+            val = self._kp_y(keypoints, idx, y1, h)[0] if is_side_view else None
+            self._ts_y[leg].append(float(val) if val is not None else float("nan"))
         if is_side_view:
             for deq, conf_deq, ground_buf, idx, x_deq in [
                 (self._lf, self._conf_lf, self._ground_buf_lf, self._idx_lf, None),
@@ -802,9 +821,75 @@ class GaitDetector:
             result.note += " (niedrige Keypoint-Konfidenz – möglicherweise durch Reiter verdeckt)"
         return result
 
+    def _timeseries_metrics(self) -> tuple[float, float, float | None, int] | None:
+        """(LAP, DF, Schwebephasen-Anteil, Zyklen) aus der Huf-Zeitreihe des Fensters.
+
+        Nur vollständige, plausible Zyklen (links/rechts im Gegentakt) – Galopp und
+        Keypoint-Verwechslungen fallen dadurch heraus und gehen an den alten Pfad.
+        """
+        if not self._ts_t:
+            return None
+        now = self._ts_t[-1]
+        if now - self._ts_cache_t < self.TS_RECOMPUTE_MS:
+            return self._ts_cache
+        self._ts_cache_t = now
+        self._ts_cache = None
+        times = list(self._ts_t)
+        frame_times = {i: t for i, t in enumerate(times)}
+        tracks = {
+            leg: [{"frame": i, "y_norm": y} for i, y in enumerate(self._ts_y[leg]) if y == y]
+            for leg in LEGS
+        }
+        if any(len(tracks[leg]) < self.MIN_FRAMES for leg in LEGS):
+            return None
+        series = build_hoof_series(tracks, frame_times=frame_times, fps=self.effective_fps)
+        good = [s for s in strides(series) if s.complete and is_plausible(s)]
+        if len(good) < self.TS_MIN_STRIDES:
+            return None
+        laps = [v for v in (lap_of(s) for s in good) if v is not None]
+        dfs = [v for v in (series.duty_factor(leg) for leg in LEGS) if v is not None]
+        if not laps or not dfs:
+            return None
+        self._ts_cache = (float(np.median(laps)), float(np.mean(dfs)),
+                          series.suspension_ratio(), len(good))
+        return self._ts_cache
+
+    def _detect_from_timeseries(self) -> GaitResult | None:
+        ts = self._timeseries_metrics()
+        if ts is None:
+            return None
+        lap, df, susp, n = ts
+        note = f"LAP={lap:.2f} DF={df:.2f} · {n} Zyklen (Zeitreihe)"
+        if 0.40 <= lap <= 0.60:
+            return GaitResult("Trab", min(0.85, 1.0 - abs(lap - 0.50) * 5),
+                              f"{note} – diagonales Zweitakt-Muster")
+        # LAP ≈ 0 bei Gegentakt links/rechts = lateraler Zweitakt. Keine DF-Grenze: die
+        # Zeitreihe zählt das untere Viertel der Hubhöhe als Kontakt (DF ≈ +0,1 zu hoch).
+        if abs(lap) < 0.10:
+            has_susp = susp is not None and susp > 0.02
+            return GaitResult("Rennpass", 0.80 if has_susp else 0.65,
+                              f"{note} – laterale Synchronizität"
+                              + (" + Schwebephase" if has_susp else ""))
+        if 0.15 <= lap <= 0.35:
+            if df >= 0.60:
+                return GaitResult("Schritt", 0.78, f"{note} – hoher Stützphasenanteil")
+            if lap < LAP_PASSIG_UPPER:
+                sub = "PASSIGER Tölt – LAP zu niedrig (<22%)"
+            elif lap > LAP_TRABIG_LOWER:
+                sub = "TRABIGER Tölt – LAP zu hoch (>28%)"
+            else:
+                sub = "korrektes laterales Viergang-Muster"
+            conf = 0.88 if LAP_PASSIG_UPPER <= lap <= LAP_CORRECT_UPPER else 0.72
+            return GaitResult("Tölt", conf, f"{note} – {sub}")
+        return None  # Zwischenbereich → alter Pfad (Galopp, Korrelationen)
+
     def _detect_gait(self) -> GaitResult:
         if self._frame_count < self.MIN_FRAMES:
             return GaitResult("---", 0.0, "Zu wenig Frames")
+
+        ts_result = self._detect_from_timeseries()
+        if ts_result is not None:
+            return ts_result
 
         lf = np.array(self._lf)
         rf = np.array(self._rf)

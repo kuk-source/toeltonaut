@@ -216,7 +216,8 @@
     <!-- GAIT DETECTION -->
     <section id="gait-detection" class="section-anchor">
       <h2>Gangart-Erkennung</h2>
-      <p>Der <code>GaitDetector</code> analysiert ein 30-Frame-Fenster der normalisierten Fesselgelenk-Y-Positionen und berechnet Korrelationskoeffizienten zwischen Beinpaaren. Seit Sprint G wird Foot-On nicht mehr über rohe Y-Maxima, sondern über ein rollendes Minimum der bbox-relativen Fesselgelenk-Y-Werte (~2 s Fenster) als dynamische Bodenlinie erkannt – kameraschwenkrobust.</p>
+      <p><strong>Seit Sprint 2 (R2.0):</strong> Der <code>GaitDetector</code> berechnet LAP, DF und Schwebephase aus der gemeinsamen Huf-Zeitreihe (<code>app/timeseries.py</code>) über ein gleitendes 3-s-Fenster – dieselbe Foot-On-Logik wie Tölt-/Rennpass-Score. Gewertet werden nur vollständige Zyklen mit links/rechts im Gegentakt; Neuberechnung höchstens alle 100 ms Videozeit. Liefert das Fenster keine zwei solchen Zyklen (z. B. Galopp) oder liegt die LAP zwischen den Klassen, greift der bisherige Pfad (unten).</p>
+      <p>Bisheriger Pfad: Der <code>GaitDetector</code> analysiert ein 30-Frame-Fenster der normalisierten Fesselgelenk-Y-Positionen und berechnet Korrelationskoeffizienten zwischen Beinpaaren. Seit Sprint G wird Foot-On nicht mehr über rohe Y-Maxima, sondern über ein rollendes Minimum der bbox-relativen Fesselgelenk-Y-Werte (~2 s Fenster) als dynamische Bodenlinie erkannt – kameraschwenkrobust.</p>
 
       <div class="table-wrap">
         <table>

@@ -97,6 +97,8 @@
 
         <h4 class="text-green">Sprint 2 (R2.1) – Analyse-Takt pro Video (Dezember 2026)</h4>
         <ul>
+          <li><strong>R2.0 Live-Gangart aus der Huf-Zeitreihe:</strong> GaitDetector nutzt <code>app/timeseries.py</code> (3-s-Fenster, nur plausible Zyklen) statt eigener Foot-On-Erkennung; alter Pfad nur noch als Fallback (Galopp).</li>
+          <li><strong>Fix:</strong> <code>SuperAnimalPoseEstimator</code> hatte keine <code>FETLOCK_INDICES</code> – der GaitDetector las seit R5.1 den Widerrist als Huf vorne links und das Sprunggelenk als vorne rechts. Folge: Live-Gangart bei Kappi überwiegend „Trab“. Replay auf den gespeicherten Kappi-Keypoints (60 Hz): vorher 725 Tölt / 439 Trab, nur Index-Fix 557 / 655, mit Zeitreihe 1212 / 0.</li>
           <li><strong>Automatischer Analyse-Stride</strong> (<code>vid_stride: auto</code>, <code>app/strides.py</code>): mindestens 50 Hz Analyse statt fest jedes 2. Bild – 60-fps-Videos werden vollständig analysiert, das Ausgabevideo bleibt bei ~30 fps. Halbiert das Sample-Intervall (33 → 17 ms) und damit die Phasenunsicherheit von LAP und Takt-Fehlern; Verarbeitung dauert bei 60 fps etwa doppelt so lange.</li>
           <li>Neue Spalten <code>videos.source_fps</code>, <code>analysis_stride</code>, <code>output_stride</code>; <code>GET /api/frame</code> und die Frame-Navigation nutzen sie (Altjobs: Stride 2). Navigation landet nur auf Bildern, die im Ausgabevideo stehen.</li>
           <li>GaitDetector: Fenster und Mindestlängen auf gleiche Dauer skaliert (auf 30 Hz abgestimmt), damit das 1-s-Fenster bei 60 Hz nicht auf 0,5 s schrumpft.</li>

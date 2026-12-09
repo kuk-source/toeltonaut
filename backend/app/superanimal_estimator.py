@@ -33,7 +33,7 @@ import cv2
 import numpy as np
 
 from .base_pose_estimator import BasePoseEstimator
-from .onnx_pose_estimator import HORSE10_KEYPOINTS
+from .onnx_pose_estimator import HORSE10_KEYPOINTS, OnnxPoseEstimator
 
 _DEFAULT_MODEL = Path("/app/models/superanimal_quadruped_hrnet_w32.onnx")
 
@@ -151,6 +151,9 @@ def to_horse10(sa: np.ndarray) -> list[tuple[int, int, float]]:
 class SuperAnimalPoseEstimator(BasePoseEstimator):
     NUM_KEYPOINTS = len(HORSE10_KEYPOINTS)
     KEYPOINT_NAMES = HORSE10_KEYPOINTS
+    # Gleiche Indizes wie Horse-10 – ohne diese Angabe fiel der GaitDetector auf das
+    # v0.1-Schema zurück (Widerrist als Huf vorne links → Live-Gangart „Trab“ bei Tölt).
+    FETLOCK_INDICES = OnnxPoseEstimator.FETLOCK_INDICES
 
     def __init__(self, model_path: str | Path = _DEFAULT_MODEL, num_threads: int = 0) -> None:
         import onnxruntime as ort

@@ -677,7 +677,7 @@
             <strong>R1.4</strong> Golden-Tests: synthetische Trajektorien je Gangart mit Stride, Lücken und Rauschen; erstmals RennpassScorer-Tests.
             <strong>R1.5</strong> Fachdoku korrigiert (CLAUDE.md, algorithm.html), LAP-Klassen mit Quellenangabe in der UI. <em>Zusätzlich: Tölt-Score nur über erkannte Tölt-Abschnitte; Takt-Timeline-fps korrigiert (Sprung ins Video war um Faktor 2 versetzt). Offen: GaitDetector auf die Zeitreihe migrieren (→ Sprint 2).</em></td><td><span class="status-pill status-done">✓ Fertig</span></td></tr>
           <tr><td>2 – Zeitauflösung</td><td>
-            <strong>R2.0</strong> GaitDetector nutzt <code>app/timeseries.py</code> (eine Foot-On-Quelle für Live-Gangart und Scores).
+            <strong>R2.0</strong> ✓ GaitDetector nutzt <code>app/timeseries.py</code> (eine Foot-On-Quelle für Live-Gangart und Scores).
             <strong>R2.1</strong> ✓ Automatischer Analyse-Stride (≥ 50 Hz, 60 fps → jedes Bild), Ausgabevideo ~30 fps, <code>fps</code>/Strides pro Video in der DB.
             <strong>R2.2</strong> Sub-Frame-Interpolation der Foot-On-Events (Basis in Sprint 1 gelegt, mit echten Videos validieren).
             <strong>R2.3</strong> ✓ Aufnahme-Qualitätsampel in der Tölt-Karte (grün/gelb/rot mit Gründen: Bildrate, Zyklenzahl, Huf-Konfidenz, LAP-Unterklasse unsicher). Rennpass-Versatz nur ab ≥120fps (bereits im Scorer).
