@@ -39,7 +39,7 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
     try {
       const data = await getJobStatus(jobId)
       setJob(data)
-      if (data.status === 'done' || data.status === 'error') setPolling(false)
+      if (data.status === 'done' || data.status === 'error' || data.status === 'expired') setPolling(false)
     } catch {
       setPolling(false)
     }

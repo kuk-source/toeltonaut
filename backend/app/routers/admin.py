@@ -20,7 +20,7 @@ from ..models import (
     DatasetImportRequest, DatasetImportResponse,
 )
 from fastapi import APIRouter
-from ..core import _DB_URL_SYNC, _lock, jobs, logger
+from ..core import _DB_URL_SYNC, logger
 
 router = APIRouter()
 
@@ -104,9 +104,6 @@ async def admin_reset_all(
     """Löscht ALLE Videos, Frames, Keypoints, Annotationen und Output-Dateien."""
     result = await db.execute(delete(Video))
     await db.commit()
-
-    with _lock:
-        jobs.clear()
 
     deleted_files = 0
     for p in OUTPUTS_DIR.glob("*"):

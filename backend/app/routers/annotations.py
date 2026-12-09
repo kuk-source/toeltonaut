@@ -11,7 +11,8 @@ from ..models import (
     FrameKeypoints,
 )
 from fastapi import APIRouter
-from ..core import _lock, _require_job_id, _require_owner, jobs
+from ..job_store import get_job
+from ..core import _require_job_id, _require_owner
 
 router = APIRouter()
 
@@ -57,8 +58,7 @@ async def save_annotation(
     frame_row = frame_result.scalar_one_or_none()
 
     if frame_row is None:
-        with _lock:
-            job = jobs.get(job_id)
+        job = await get_job(db, job_id)
         if not job:
             raise HTTPException(404, "Job nicht gefunden.")
         # Video-Eintrag sicherstellen (fehlt bei rein per-Dateisystem wiederhergestellten Jobs)

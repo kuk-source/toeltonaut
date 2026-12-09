@@ -14,7 +14,6 @@ from ..models import (
     UserMe,
 )
 from fastapi import APIRouter
-from ..core import _lock, jobs
 
 router = APIRouter()
 
@@ -79,13 +78,10 @@ async def delete_account(
         if video.output_path:
             Path(video.output_path).unlink(missing_ok=True)
 
-    # 3. In-Memory Jobs bereinigen (Upload-Dateien + Jobs-Dict)
-    job_ids_to_remove = [v.job_id for v in user_videos]
-    with _lock:
-        for jid in job_ids_to_remove:
-            job = jobs.pop(jid, None)
-            if job and job.input_path:
-                Path(job.input_path).unlink(missing_ok=True)
+    # 3. Upload-Dateien löschen
+    for video in user_videos:
+        if video.input_path:
+            Path(video.input_path).unlink(missing_ok=True)
 
     # 4. Videos aus DB per Bulk-Delete (Frames + Keypoints + Annotations per CASCADE)
     await db.execute(delete(Video).where(Video.user_id == current_user.id))

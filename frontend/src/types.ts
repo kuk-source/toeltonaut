@@ -1,4 +1,4 @@
-export type JobStatus = 'queued' | 'processing' | 'done' | 'error'
+export type JobStatus = 'queued' | 'processing' | 'done' | 'error' | 'expired'
 
 export interface JobState {
   job_id: string

@@ -19,7 +19,9 @@ from ..models import (
 )
 from fastapi import APIRouter
 from ..coco_export import _COCO_KEYPOINT_NAMES
-from ..core import ALLOWED_ANGLES, ALLOWED_EXTENSIONS, ALLOWED_GAITS, _enqueue, _lock, _normalize_angle, _normalize_gait, _output_stride, _queue, _queue_message, _require_job_id, _require_owner, jobs, logger
+from ..job_store import get_job, list_jobs
+from .. import job_store
+from ..core import ALLOWED_ANGLES, ALLOWED_EXTENSIONS, ALLOWED_GAITS, _enqueue, _normalize_angle, _normalize_gait, _output_stride, _queue, _queue_message, _require_job_id, _require_owner, logger
 
 router = APIRouter()
 
@@ -72,8 +74,7 @@ async def upload_video(
         Path(input_path).unlink(missing_ok=True)
         raise HTTPException(413, f"Datei zu groß. Maximum: {MAX_UPLOAD_MB} MB")
 
-    with _lock:
-        jobs[job_id] = JobState(
+    job = JobState(
             job_id=job_id,
             input_path=input_path,
             output_path=output_path,
@@ -86,16 +87,16 @@ async def upload_video(
             training_consent=training_consent,
             stockmass_cm=stockmass_cm,
         )
-
-    await asyncio.get_running_loop().run_in_executor(None, _enqueue, job_id)
+    loop = asyncio.get_running_loop()
+    await loop.run_in_executor(None, job_store.create_sync, job)
+    await loop.run_in_executor(None, _enqueue, job_id)
     return UploadResponse(job_id=job_id, filename=file.filename or "video")
 
 
 @router.get("/api/status/{job_id}", response_model=JobStatus)
-async def get_status(job_id: str) -> JobStatus:
+async def get_status(job_id: str, db: AsyncSession = Depends(get_db)) -> JobStatus:
     _require_job_id(job_id)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
     message = job.message
@@ -120,9 +121,7 @@ async def get_status(job_id: str) -> JobStatus:
 
 @router.get("/api/videos", response_model=List[VideoListItem])
 async def list_videos(db: AsyncSession = Depends(get_db)) -> List[VideoListItem]:
-    with _lock:
-        snapshot = list(jobs.values())
-    snapshot.sort(key=lambda j: j.created_at, reverse=True)
+    snapshot = await list_jobs(db)
 
     # Annotierte Job-IDs in einer Batch-Abfrage ermitteln
     job_ids = [j.job_id for j in snapshot]
@@ -162,10 +161,9 @@ async def list_videos(db: AsyncSession = Depends(get_db)) -> List[VideoListItem]
 
 
 @router.get("/api/download/{job_id}")
-async def download_result(job_id: str) -> FileResponse:
+async def download_result(job_id: str, db: AsyncSession = Depends(get_db)) -> FileResponse:
     _require_job_id(job_id)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job or job.status != "done":
         raise HTTPException(404, "Ergebnis nicht verfügbar.")
     if not Path(job.output_path).exists():
@@ -185,8 +183,7 @@ async def delete_job(
 ) -> dict:
     _require_job_id(job_id)
     await _require_owner(job_id, current_user, db)
-    with _lock:
-        job = jobs.pop(job_id, None)
+    job = await get_job(db, job_id)
 
     # Alle Dateien des Jobs löschen: Upload, Ausgabe, Zwischendateien (*.tmp.*) und
     # Neuanalyse-Kopie ({job_id}_reanalyse.mp4). job_id ist als UUID geprüft → glob sicher.
@@ -217,8 +214,7 @@ async def update_job_metadata(
 ) -> dict:
     _require_job_id(job_id)
     await _require_owner(job_id, current_user, db)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
 
@@ -238,26 +234,12 @@ async def update_job_metadata(
         )
         await db.commit()
 
-    # Update in-memory job state
-    with _lock:
-        if body.horse_name is not None:
-            job.horse_name = body.horse_name
-        if body.gait_label is not None:
-            job.gait_label = body.gait_label
-        if body.camera_angle is not None:
-            job.camera_angle = body.camera_angle
-        if body.training_consent is not None:
-            job.training_consent = body.training_consent
-            if body.training_consent:
-                job.is_training_contribution = True
-
     return {"updated": job_id}
 
 
 @router.get("/api/stats", response_model=AppStats)
-async def get_stats() -> AppStats:
-    with _lock:
-        snapshot = list(jobs.values())
+async def get_stats(db: AsyncSession = Depends(get_db)) -> AppStats:
+    snapshot = await list_jobs(db)
 
     total_videos = len(snapshot)
     done_videos = sum(1 for j in snapshot if j.status == "done")
@@ -297,8 +279,7 @@ async def reanalyse_job(
     mode = body.get("mode", "gait-only")
     _require_job_id(job_id)
     await _require_owner(job_id, current_user, db)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job or job.status not in ("done", "expired"):
         raise HTTPException(404, "Job nicht gefunden oder noch nicht abgeschlossen.")
 
@@ -320,10 +301,8 @@ async def reanalyse_job(
         if frame_ids:
             await db.execute(delete(Keypoint).where(Keypoint.frame_id.in_(frame_ids)))
             await db.execute(delete(Frame).where(Frame.id.in_(frame_ids)))
-            await db.commit()
-
-        with _lock:
-            jobs[job_id].input_path = tmp_input
+        await db.execute(update(Video).where(Video.job_id == job_id).values(input_path=tmp_input))
+        await db.commit()
         await asyncio.get_running_loop().run_in_executor(None, _enqueue, job_id)
         return {"job_id": job_id, "mode": "full", "status": "queued"}
 
@@ -416,8 +395,6 @@ async def reanalyse_job(
     if dominant != job.gait_detected:
         await db.execute(update(Video).where(Video.job_id == job_id).values(gait_detected=dominant))
         await db.commit()
-        with _lock:
-            job.gait_detected = dominant
 
     return {
         "job_id": job_id,
@@ -433,8 +410,7 @@ async def get_frame(job_id: str, frame_nr: int, db: AsyncSession = Depends(get_d
     _require_job_id(job_id)
     import cv2  # type: ignore
 
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job or job.status != "done":
         raise HTTPException(404, "Job nicht gefunden oder noch nicht abgeschlossen.")
 

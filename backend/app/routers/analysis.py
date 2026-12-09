@@ -20,7 +20,8 @@ from ..side_view import oblique_frames
 from ..timeseries import build_hoof_series
 from ..tolt_scorer import ToltScorer
 from fastapi import APIRouter
-from ..core import _lock, _require_job_id, jobs
+from ..job_store import get_job
+from ..core import _require_job_id
 
 router = APIRouter()
 
@@ -142,8 +143,7 @@ async def get_takt_timeline(
     db: AsyncSession = Depends(get_db),
 ) -> TaktTimelineResponse:
     _require_job_id(job_id)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
     if job.status not in ("done", "processing"):
@@ -233,8 +233,7 @@ async def get_toelt_score(
     db: AsyncSession = Depends(get_db),
 ) -> ToltScoreResponse:
     _require_job_id(job_id)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
 
@@ -281,8 +280,7 @@ async def get_rennpass_score(
     db: AsyncSession = Depends(get_db),
 ) -> RennpassScoreResponse:
     _require_job_id(job_id)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
 

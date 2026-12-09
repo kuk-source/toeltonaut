@@ -43,6 +43,7 @@
       <a href="#backend-modules">Module</a>
       <a href="#ai-config">AI-Konfiguration</a>
       <a href="#add-gait">Neue Gangart</a>
+      <a href="#migrations">DB-Migrationen</a>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Frontend</div>
@@ -657,11 +658,24 @@ class TrainingState          # job_id, status, epoch, total_epochs, loss, output
         <li>Neue Datei <code>backend/app/trab_scorer.py</code> nach dem Muster von <code>tolt_scorer.py</code> erstellen</li>
         <li>In <code>video_processor.py</code>: <code>TrabScorer</code> importieren und in der Pipeline aufrufen</li>
         <li>In <code>models.py</code>: Pydantic-Response-Schema <code>TrabScoreResponse</code> hinzufügen</li>
-        <li>In <code>main.py</code>: GET-Endpoint <code>/api/trab-score/{job_id}</code> registrieren</li>
+        <li>In <code>app/routers/analysis.py</code>: GET-Endpoint <code>/api/trab-score/{job_id}</code> registrieren</li>
         <li>In <code>frontend/src/api/client.ts</code>: <code>getTrabScore()</code> hinzufügen</li>
         <li>Frontend-Komponente <code>TrabScoreCard.tsx</code> erstellen</li>
         <li>i18n-Strings in <code>locales/de.json</code> und <code>en.json</code> ergänzen</li>
       </ol>
+    </section>
+
+    <!-- MIGRATIONS -->
+    <section id="migrations" class="section-anchor">
+      <h2>Datenbank-Migrationen (Alembic)</h2>
+      <p>Seit R3.4 verwaltet Alembic das Schema. Beim Start führt das Backend <code>alembic upgrade head</code> aus (<code>app/migrations.py</code>); Revisionen liegen in <code>backend/app/alembic/versions/</code>. Die Baseline <code>0001</code> bildet den Stand vor Alembic idempotent ab, Bestands-Datenbanken brauchen also keinen manuellen Schritt.</p>
+      <ol>
+        <li>Modell in <code>app/db_models.py</code> ändern</li>
+        <li>Revision anlegen: <code>docker compose exec backend alembic revision -m "kurze beschreibung"</code> (oder mit <code>--autogenerate</code> und das Ergebnis prüfen)</li>
+        <li><code>upgrade()</code>/<code>downgrade()</code> ausfüllen; Datei nach <code>backend/app/alembic/versions/</code> übernehmen (im Container entstandene Dateien liegen nur im Container)</li>
+        <li>Backend neu bauen – die Migration läuft beim Start</li>
+      </ol>
+      <p>Den Job-Zustand (Status, Fortschritt, Pfade, Ergebnis) liest und schreibt der Code nur über <code>app/job_store.py</code>; es gibt keinen In-Memory-Cache mehr, der nach einem Neustart fehlen könnte.</p>
     </section>
 
     <!-- FRONTEND STRUCTURE -->

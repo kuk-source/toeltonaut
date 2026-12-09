@@ -2,7 +2,6 @@ import logging
 import re
 import threading
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -10,12 +9,13 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .auth import (is_admin)
-from .config import DATABASE_URL, OUTPUT_TTL_HOURS, UPLOAD_TTL_HOURS, OUTPUTS_DIR, UPLOADS_DIR, LEGACY_VID_STRIDE
+from .auth import is_admin
+from .config import OUTPUT_TTL_HOURS, UPLOAD_TTL_HOURS, OUTPUTS_DIR, UPLOADS_DIR, LEGACY_VID_STRIDE
 from .db_models import User, Video
 from .models import (
     JobState,
 )
+from . import job_store
 from .job_queue import JobQueue
 from .video_processor import get_processor
 
@@ -23,13 +23,7 @@ from .video_processor import get_processor
 logger = logging.getLogger(__name__)
 
 
-_DB_URL_SYNC = DATABASE_URL.replace("postgresql+psycopg://", "postgresql://", 1)
-
-
-jobs: dict[str, JobState] = {}
-
-
-_lock = threading.Lock()
+_DB_URL_SYNC = job_store.DB_URL_SYNC
 
 
 _UUID_RE = re.compile(
@@ -87,201 +81,65 @@ def _normalize_angle(value: str | None) -> str | None:
 
 
 def _recover_completed_jobs() -> None:
-    """Stellt Jobs aus DB (primär) + Dateisystem (Fallback) wieder her.
+    """Beim Start: Ausgabe-MP4s ohne DB-Eintrag nachtragen (Altbestand vor der DB).
 
-    DB ist die einzige persistente Quelle. Wird im startup-Event nach den Alembic-Migrationen
-    aufgerufen – dort existieren die Tabellen bereits garantiert.
-    Für Videos, die nur auf dem Dateisystem liegen (alt, vor DB-Einführung),
-    wird nachträglich ein DB-Eintrag angelegt, damit Annotationen funktionieren.
+    Der Job-Zustand liegt seit R3.4 nur noch in der DB – hier geht es nur um
+    Dateien, für die es (noch) keine Zeile in ``videos`` gibt.
     """
     try:
-        import psycopg  # type: ignore
-    except ModuleNotFoundError:
-        logger.warning("psycopg nicht installiert – überspringe Job-Recovery aus der Datenbank")
-        psycopg = None  # type: ignore[assignment]
-
-    db_job_ids: set[str] = set()
-
-    # ── 1. Primär: aus DB laden ──────────────────────────────────────────────
-    try:
-        if psycopg is None:
-            raise RuntimeError("psycopg nicht verfügbar")
-        with psycopg.connect(_DB_URL_SYNC) as conn:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT job_id, filename, horse_name, gait_label, camera_angle,
-                           gait_detected, output_path, created_at,
-                           COALESCE(is_training_contribution, FALSE),
-                           COALESCE(training_consent, FALSE),
-                           stockmass_cm
-                    FROM videos
-                    WHERE status = 'done'
-                """)
-                for row in cur.fetchall():
-                    (job_id, filename, horse_name, gait_label, camera_angle,
-                     gait_detected, output_path, created_at, is_tc, tc, stockmass_cm) = row
-                    db_job_ids.add(job_id)
-                    if job_id in jobs:
-                        continue
-                    if not output_path or not Path(output_path).exists():
-                        continue
-                    jobs[job_id] = JobState(
-                        job_id=job_id,
-                        filename=filename or "",
-                        horse_name=horse_name,
-                        gait_label=gait_label,
-                        camera_angle=camera_angle,
-                        gait_detected=gait_detected,
-                        input_path="",
-                        output_path=output_path,
-                        status="done",
-                        progress=100,
-                        message="Analyse abgeschlossen!",
-                        created_at=created_at or datetime.now(timezone.utc).replace(tzinfo=None),
-                        is_training_contribution=bool(is_tc),
-                        training_consent=bool(tc),
-                        stockmass_cm=stockmass_cm,
-                    )
+        with job_store._connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT job_id FROM videos")
+            known = {row[0] for row in cur.fetchall()}
     except Exception:
-        logger.exception("DB-Recovery fehlgeschlagen – Fallback auf Dateisystem")
+        logger.exception("Dateisystem-Recovery übersprungen – DB nicht erreichbar")
+        return
 
-    # ── 2. Fallback: Dateisystem für Videos ohne DB-Eintrag (Backward-Compat) ─
     for mp4 in OUTPUTS_DIR.glob("*.mp4"):
-        # Nur echte finale MP4s (nicht *.mp4.tmp.mp4 o.ä.) – UUID ist der erste Namensteil
-        job_id = mp4.name.split('.')[0]
-        if not _UUID_RE.match(job_id):
-            continue
-        # Exakt {job_id}.mp4 – sonst wurde die Zwischendatei {job_id}.mp4.tmp.mp4 eines
+        # Exakt {job_id}.mp4 – sonst würde die Zwischendatei {job_id}.mp4.tmp.mp4 eines
         # abgebrochenen Jobs als „done“ wiederhergestellt (kaputte Ausgabe, ohne Metadaten).
-        if mp4.name != f"{job_id}.mp4":
+        job_id = mp4.name.split('.')[0]
+        if not _UUID_RE.match(job_id) or mp4.name != f"{job_id}.mp4" or job_id in known:
             continue
-        if job_id in jobs or job_id in db_job_ids:
-            continue
-        mtime = datetime.fromtimestamp(mp4.stat().st_mtime, tz=timezone.utc).replace(tzinfo=None)
-        job = JobState(
-            job_id=job_id,
-            input_path="",
-            output_path=str(mp4),
-            status="done",
-            progress=100,
-            message="Analyse abgeschlossen!",
-            created_at=mtime,
-        )
-        jobs[job_id] = job
-        # DB-Eintrag anlegen, damit Annotationen und korrektes Löschen funktionieren
         try:
-            _upsert_video_sync(job, "done")
+            job_store.create_sync(JobState(
+                job_id=job_id, input_path="", output_path=str(mp4), status="done",
+                progress=100, message="Analyse abgeschlossen!",
+            ))
+            logger.info("Ausgabe %s ohne DB-Eintrag gefunden – nachgetragen", mp4.name)
         except Exception:
-            logger.exception("DB-Upsert für Recovery-Job %s fehlgeschlagen", mp4.stem)
-
-
-def _upsert_video_sync(
-    job: "JobState",
-    db_status: str,
-    gait_detected: str | None = None,
-    camera_angle_detected: str | None = None,
-) -> None:
-    """Legt Video-Zeile an oder aktualisiert sie – sync psycopg3 für Thread-Kontext.
-    camera_angle_detected wird nur gesetzt wenn der Nutzer keinen Winkel angegeben hat."""
-    import psycopg  # type: ignore
-    import psycopg.types.json  # type: ignore  # noqa: F401
-
-    # Auto-erkannten Winkel nur verwenden wenn Nutzer keinen angegeben hat
-    effective_angle = job.camera_angle or camera_angle_detected
-
-    with psycopg.connect(_DB_URL_SYNC) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO videos (job_id, filename, horse_name, gait_label, camera_angle,
-                                    status, gait_detected, progress, message, output_path, user_id,
-                                    is_training_contribution, training_consent, stockmass_cm)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (job_id) DO UPDATE SET
-                    status = EXCLUDED.status,
-                    gait_detected = EXCLUDED.gait_detected,
-                    camera_angle = COALESCE(videos.camera_angle, EXCLUDED.camera_angle),
-                    progress = EXCLUDED.progress,
-                    message = EXCLUDED.message
-                """,
-                (
-                    job.job_id,
-                    job.filename,
-                    job.horse_name,
-                    job.gait_label,
-                    effective_angle,
-                    db_status,
-                    gait_detected,
-                    job.progress,
-                    job.message,
-                    job.output_path,
-                    job.user_id,
-                    job.is_training_contribution,
-                    job.training_consent,
-                    job.stockmass_cm,
-                ),
-            )
-        conn.commit()
+            logger.exception("DB-Eintrag für Recovery-Job %s fehlgeschlagen", job_id)
 
 
 def _run_processing(job_id: str) -> None:
-    with _lock:
-        if job_id not in jobs:  # gelöscht, während er in der Warteschlange stand
-            logger.info("Job %s vor der Verarbeitung gelöscht – übersprungen", job_id)
-            return
-        jobs[job_id].status = "processing"
-        input_path = jobs[job_id].input_path
-        output_path = jobs[job_id].output_path
-        job_snapshot = jobs[job_id].model_copy()
+    job = job_store.get_sync(job_id)
+    if job is None:  # gelöscht, während er in der Warteschlange stand
+        logger.info("Job %s vor der Verarbeitung gelöscht – übersprungen", job_id)
+        return
+    job_store.update_sync(job_id, status="processing", progress=0,
+                          message="Verarbeitung gestartet...")
 
     try:
-        _upsert_video_sync(job_snapshot, "processing")
-    except Exception:
-        logger.exception("Video-DB-Insert fehlgeschlagen für job %s", job_id)
-
-    def cb(pct: int, msg: str) -> None:
-        with _lock:
-            jobs[job_id].progress = pct
-            jobs[job_id].message = msg
-
-    try:
-        with _lock:
-            stockmass_cm = jobs[job_id].stockmass_cm
         detected_gait, detected_angle, speed_ms, output_fps = get_processor().process(
-            input_path, output_path, cb, video_db_id=job_id, stockmass_cm=stockmass_cm
+            job.input_path, job.output_path, job_store.ProgressWriter(job_id),
+            video_db_id=job_id, stockmass_cm=job.stockmass_cm,
         )
         if UPLOAD_TTL_HOURS == 0:
-            Path(input_path).unlink(missing_ok=True)
-        with _lock:
-            jobs[job_id].status = "done"
-            jobs[job_id].progress = 100
-            jobs[job_id].gait_detected = detected_gait
-            jobs[job_id].speed_ms = speed_ms
-            jobs[job_id].output_fps = output_fps
-            if not jobs[job_id].camera_angle and detected_angle:
-                jobs[job_id].camera_angle = detected_angle
-            final_snapshot = jobs[job_id].model_copy()
-        try:
-            _upsert_video_sync(
-                final_snapshot, "done",
-                gait_detected=detected_gait,
-                camera_angle_detected=detected_angle,
-            )
-        except Exception:
-            logger.exception("Video-DB-Update (done) fehlgeschlagen für job %s", job_id)
+            Path(job.input_path).unlink(missing_ok=True)
+        done = dict(status="done", progress=100, message="Analyse abgeschlossen!",
+                    gait_detected=detected_gait, speed_ms=speed_ms, output_fps=output_fps)
+        if UPLOAD_TTL_HOURS == 0:
+            done["input_path"] = ""
+        # Erkannten Winkel nur verwenden, wenn der Nutzer keinen angegeben hat
+        if not job.camera_angle and detected_angle:
+            done["camera_angle"] = detected_angle
+        if not job_store.update_sync(job_id, **done):
+            logger.info("Job %s während der Verarbeitung gelöscht", job_id)
     except Exception as exc:
         logger.exception("Verarbeitung fehlgeschlagen für job %s", job_id)
-        err_snapshot = None
-        with _lock:
-            if job_id in jobs:
-                jobs[job_id].status = "error"
-                jobs[job_id].message = f"Fehler: {exc}"
-                err_snapshot = jobs[job_id].model_copy()
-        if err_snapshot:
-            try:
-                _upsert_video_sync(err_snapshot, "error")
-            except Exception:
-                logger.exception("Video-DB-Update (error) fehlgeschlagen für job %s", job_id)
+        try:
+            job_store.update_sync(job_id, status="error", message=f"Fehler: {exc}")
+        except Exception:
+            logger.exception("Fehlerstatus für job %s nicht gespeichert", job_id)
 
 
 # Eine Warteschlange, ein Worker: immer nur ein Video gleichzeitig (Sprint 3, R3.3)
@@ -295,38 +153,26 @@ def _queue_message(ahead: int) -> str:
 
 
 def _enqueue(job_id: str) -> None:
-    """Job in die DB schreiben (überlebt Neustarts) und in die Warteschlange stellen."""
-    with _lock:
-        job = jobs[job_id]
-        job.status = "queued"
-        job.progress = 0
-        snapshot = job.model_copy()
-    try:
-        _upsert_video_sync(snapshot, "queued")
-    except Exception:
-        logger.exception("Video-DB-Insert (queued) fehlgeschlagen für job %s", job_id)
-    ahead = _queue.submit(job_id)
-    with _lock:
-        jobs[job_id].message = _queue_message(ahead)
+    """Job als wartend markieren und in die Warteschlange stellen (Zeile existiert schon)."""
+    job_store.update_sync(job_id, status="queued", progress=0, message=_queue_message(0))
+    _queue.submit(job_id)
 
 
 def _recover_unfinished_jobs() -> None:
     """Beim Start: Jobs, die beim Herunterfahren warteten oder liefen, neu einreihen –
-    sofern die Upload-Datei noch existiert. Sonst als Fehler markieren (vorher
-    verschwanden sie stillschweigend)."""
+    sofern die Upload-Datei noch existiert. Sonst als Fehler markieren."""
     try:
-        import psycopg  # type: ignore
-        with psycopg.connect(_DB_URL_SYNC) as conn, conn.cursor() as cur:
-            cur.execute("""
-                SELECT job_id, filename, horse_name, gait_label, camera_angle, output_path,
-                       created_at, user_id, COALESCE(is_training_contribution, FALSE),
-                       COALESCE(training_consent, FALSE), stockmass_cm
-                FROM videos WHERE status IN ('queued', 'processing') ORDER BY created_at
-            """)
-            rows = cur.fetchall()
-            for (job_id, filename, horse, gait, angle, out, created, uid, is_tc, tc, stock) in rows:
-                uploads = sorted(p for p in UPLOADS_DIR.glob(f"{job_id}*") if ".tmp." not in p.name)
-                if not uploads:
+        requeue: list[str] = []
+        with job_store._connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT job_id, input_path, output_path FROM videos "
+                        "WHERE status IN ('queued', 'processing') ORDER BY created_at")
+            for job_id, input_path, output_path in cur.fetchall():
+                if input_path and Path(input_path).is_file():
+                    upload = input_path
+                else:
+                    found = sorted(p for p in UPLOADS_DIR.glob(f"{job_id}*") if ".tmp." not in p.name)
+                    upload = str(found[0]) if found else ""
+                if not upload:
                     cur.execute(
                         "UPDATE videos SET status = 'error', message = %s WHERE job_id = %s",
                         ("Verarbeitung durch Neustart abgebrochen – bitte erneut hochladen.", job_id),
@@ -339,62 +185,56 @@ def _recover_unfinished_jobs() -> None:
                 cur.execute("DELETE FROM keypoints WHERE frame_id IN "
                             "(SELECT id FROM frames WHERE video_id = %s)", (job_id,))
                 cur.execute("DELETE FROM frames WHERE video_id = %s", (job_id,))
-                with _lock:
-                    jobs[job_id] = JobState(
-                        job_id=job_id, input_path=str(uploads[0]),
-                        output_path=out or str(OUTPUTS_DIR / f"{job_id}.mp4"),
-                        filename=filename or "", horse_name=horse, gait_label=gait,
-                        camera_angle=angle, user_id=uid, is_training_contribution=bool(is_tc),
-                        training_consent=bool(tc), stockmass_cm=stock,
-                        created_at=created or datetime.now(timezone.utc).replace(tzinfo=None),
-                    )
+                cur.execute("UPDATE videos SET input_path = %s, output_path = %s WHERE job_id = %s",
+                            (upload, output_path or str(OUTPUTS_DIR / f"{job_id}.mp4"), job_id))
+                requeue.append(job_id)
                 logger.info("Job %s nach Neustart neu eingereiht", job_id)
             conn.commit()
-        for row in rows:
-            if row[0] in jobs and jobs[row[0]].status == "queued":
-                _enqueue(row[0])
+        for job_id in requeue:
+            _enqueue(job_id)
     except Exception:
         logger.exception("Wiederaufnahme unterbrochener Jobs fehlgeschlagen")
 
 
-def _cleanup_expired_outputs() -> None:
-    """Löscht Output-Dateien, die älter als OUTPUT_TTL_HOURS sind; setzt Status auf 'expired'."""
+def _cleanup_expired_files() -> None:
+    """Ausgaben nach OUTPUT_TTL_HOURS löschen (Status 'expired'), Uploads nach
+    UPLOAD_TTL_HOURS (falls > 0). Alter = seit dem Upload (created_at)."""
+    with job_store._connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE videos SET status = 'expired', message = %s "
+            "WHERE status = 'done' AND created_at < now() - make_interval(hours => %s) "
+            "RETURNING output_path",
+            (f"Ausgabedatei nach {OUTPUT_TTL_HOURS}h automatisch gelöscht.", OUTPUT_TTL_HOURS),
+        )
+        outputs = [r[0] for r in cur.fetchall()]
+        uploads: list[str] = []
+        if UPLOAD_TTL_HOURS > 0:
+            cur.execute(
+                "UPDATE videos v SET input_path = '' FROM "
+                "(SELECT job_id, input_path FROM videos WHERE input_path <> '' "
+                " AND status NOT IN ('queued', 'processing') "
+                " AND created_at < now() - make_interval(hours => %s) FOR UPDATE) old "
+                "WHERE v.job_id = old.job_id RETURNING old.input_path",
+                (UPLOAD_TTL_HOURS,),
+            )
+            uploads = [r[0] for r in cur.fetchall()]
+        conn.commit()
+    # Dateien erst nach dem Commit löschen
+    for p in (*outputs, *uploads):
+        if p:
+            Path(p).unlink(missing_ok=True)
+
+
+def _cleanup_loop() -> None:
     while True:
         time.sleep(3600)
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
-        # K4: Unter Lock nur IDs + Pfade sammeln und Status setzen; Dateien außerhalb löschen
-        paths_to_delete: list[Path] = []
-        with _lock:
-            for job in jobs.values():
-                if job.status not in ("done", "expired"):
-                    continue
-                age_hours = (now - job.created_at).total_seconds() / 3600
-                if age_hours >= OUTPUT_TTL_HOURS:
-                    output = Path(job.output_path)
-                    if output.exists():
-                        paths_to_delete.append(output)
-                    job.status = "expired"
-                    job.message = f"Ausgabedatei nach {OUTPUT_TTL_HOURS}h automatisch gelöscht."
-        # Dateisystem-Operationen außerhalb des Locks ausführen
-        for output in paths_to_delete:
-            output.unlink(missing_ok=True)
-
-        # Upload-Dateien bereinigen, wenn UPLOAD_TTL_HOURS > 0
-        if UPLOAD_TTL_HOURS > 0:
-            upload_paths: list[Path] = []
-            with _lock:
-                for job in jobs.values():
-                    age_hours = (now - job.created_at).total_seconds() / 3600
-                    if age_hours >= UPLOAD_TTL_HOURS and job.input_path:
-                        p = Path(job.input_path)
-                        if p.exists():
-                            upload_paths.append(p)
-                            job.input_path = ""
-            for p in upload_paths:
-                p.unlink(missing_ok=True)
+        try:
+            _cleanup_expired_files()
+        except Exception:
+            logger.exception("TTL-Bereinigung fehlgeschlagen")
 
 
-threading.Thread(target=_cleanup_expired_outputs, daemon=True, name="ttl-cleanup").start()
+threading.Thread(target=_cleanup_loop, daemon=True, name="ttl-cleanup").start()
 
 
 async def _require_owner(job_id: str, user: Optional[User], db: AsyncSession) -> None:
@@ -404,10 +244,6 @@ async def _require_owner(job_id: str, user: Optional[User], db: AsyncSession) ->
     owner = (await db.execute(
         select(Video.user_id).where(Video.job_id == job_id)
     )).scalar_one_or_none()
-    if owner is None:
-        with _lock:
-            job = jobs.get(job_id)
-        owner = job.user_id if job else None
     if owner is None:
         return
     if user is None:

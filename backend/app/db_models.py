@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, SmallInteger, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -36,6 +36,10 @@ class Video(Base):
     progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     message: Mapped[str] = mapped_column(String, nullable=False, default="Warte auf Verarbeitung...")
     output_path: Mapped[str] = mapped_column(String, nullable=False, default="")
+    # Seit R3.4 ist die DB die einzige Job-Quelle (vorher In-Memory-Dict)
+    input_path: Mapped[str] = mapped_column(String, nullable=False, default="", server_default="")
+    speed_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    output_fps: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
@@ -59,7 +63,6 @@ class Video(Base):
 class Frame(Base):
     __tablename__ = "frames"
     __table_args__ = (
-        Index("ix_frames_video_frame", "video_id", "frame_nr"),
         UniqueConstraint("video_id", "frame_nr", name="uq_frames_video_frame"),
     )
 

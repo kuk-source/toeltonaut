@@ -9,7 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..coco_export import _COCO_KEYPOINT_NAMES, _build_coco_zip
-from ..core import _lock, _require_job_id, jobs
+from ..job_store import get_job
+from ..core import _require_job_id
 from ..database import get_db
 from ..db_models import Annotation, Frame, Keypoint
 
@@ -24,8 +25,7 @@ async def export_coco(
     """Exportiert Keypoints als COCO-JSON für das MMPose-Training.
     Nur für Videos mit is_training_contribution=True und training_consent=True."""
     _require_job_id(job_id)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
 
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
@@ -144,8 +144,7 @@ async def export_job_keypoints(
     Keine Lernfreigabe-Pflicht – für alle abgeschlossenen Videos."""
     import cv2  # type: ignore
     _require_job_id(job_id)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job or job.status != "done":
         raise HTTPException(404, "Job nicht gefunden oder noch nicht abgeschlossen.")
 
@@ -250,8 +249,7 @@ async def export_coco_zip(
 ) -> Response:
     """COCO ZIP export: coco.json + extracted frame images for MMPose fine-tuning."""
     _require_job_id(job_id)
-    with _lock:
-        job = jobs.get(job_id)
+    job = await get_job(db, job_id)
     if not job or job.status != "done":
         raise HTTPException(404, "Job nicht gefunden oder noch nicht abgeschlossen.")
     if not job.output_path or not Path(job.output_path).exists():

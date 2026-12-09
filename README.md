@@ -214,7 +214,11 @@ npm run preview      # Build lokal testen
 Töltonaut/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py              # FastAPI Entry-Point
+│   │   ├── main.py              # FastAPI-App, Startup, Router-Einbindung
+│   │   ├── routers/             # Endpunkte (jobs, analysis, auth, export, training, admin, …)
+│   │   ├── core.py              # Job-Verarbeitung, Warteschlange, Wiederaufnahme
+│   │   ├── job_store.py         # Job-Zustand in der DB
+│   │   ├── alembic/             # DB-Migrationen (laufen beim Start)
 │   │   ├── video_processor.py   # ML-Pipeline
 │   │   ├── gait_detector.py     # Gangart-Erkennung
 │   │   ├── tolt_scorer.py       # Tölt-Scoring

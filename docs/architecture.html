@@ -124,9 +124,14 @@
         <table>
           <thead><tr><th>Modul</th><th>Verantwortung</th></tr></thead>
           <tbody>
-            <tr><td><code>main.py</code></td><td>FastAPI Entry-Point, alle Routen, Job-State, Startup/Cleanup</td></tr>
+            <tr><td><code>main.py</code></td><td>FastAPI-App, Middleware, Startup (Migrationen, Wiederaufnahme), bindet die Router ein</td></tr>
+            <tr><td><code>routers/</code></td><td>Endpunkte nach Bereich: <code>jobs</code> (Upload, Status, Videos, Frames, Neuanalyse), <code>analysis</code> (Takt, Gangart-Abschnitte, Scores, CSV), <code>auth</code>, <code>annotations</code>, <code>export</code>, <code>training</code>, <code>admin</code></td></tr>
+            <tr><td><code>core.py</code></td><td>Verarbeitung eines Jobs, Warteschlange, Wiederaufnahme nach Neustart, TTL-Bereinigung, Besitzer-Prüfung, Validierung</td></tr>
+            <tr><td><code>job_store.py</code></td><td>Job-Zustand in der Tabelle <code>videos</code> – einzige Quelle (kein In-Memory-Dict mehr); Fortschritt gedrosselt (≤ 1 Schreibvorgang/s)</td></tr>
+            <tr><td><code>migrations.py</code> + <code>alembic/</code></td><td>Alembic-Migrationen, beim Start <code>upgrade head</code></td></tr>
+            <tr><td><code>coco_export.py</code></td><td>COCO-JSON/ZIP-Erzeugung für Einzel- und Sammel-Export</td></tr>
             <tr><td><code>auth.py</code></td><td>JWT-Encoding/Decoding, bcrypt, OAuth2-Dependency</td></tr>
-            <tr><td><code>database.py</code></td><td>Async SQLAlchemy Engine, Session-Factory, <code>init_db()</code></td></tr>
+            <tr><td><code>database.py</code></td><td>Async SQLAlchemy Engine, Session-Factory</td></tr>
             <tr><td><code>db_models.py</code></td><td>ORM-Modelle: User, Video, Frame, Keypoint, Annotation, TrainingJob</td></tr>
             <tr><td><code>models.py</code></td><td>Pydantic Request/Response-Schemas</td></tr>
             <tr><td><code>config.py</code></td><td>Env-Variablen, Verzeichnis-Setup</td></tr>

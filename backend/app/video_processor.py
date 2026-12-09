@@ -146,6 +146,9 @@ class _DbWriter:
         self._cur.execute(
             "UPDATE videos SET frame_aspect = %s WHERE job_id = %s", (aspect, self._video_id)
         )
+        # Sofort committen: sonst hält diese Verbindung die Zeilensperre auf videos bis zum
+        # nächsten Batch, und Fortschritts-Updates (job_store) warten darauf.
+        self._conn.commit()
 
     def set_stride_plan(self, fps: float, analysis_stride: int, output_stride: int) -> None:
         """Quell-fps und Strides – nötig, um Frame-Nummern aufs Ausgabevideo abzubilden."""
@@ -154,6 +157,7 @@ class _DbWriter:
             " WHERE job_id = %s",
             (fps, analysis_stride, output_stride, self._video_id),
         )
+        self._conn.commit()
 
     def close(self) -> None:
         self._conn.commit()

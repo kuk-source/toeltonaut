@@ -20,7 +20,6 @@ WICHTIG: Videos sind immer 2D-Seitenansichten mit Reiter.
 """
 from collections import deque
 from dataclasses import dataclass
-from typing import Any
 
 import cv2
 import numpy as np
