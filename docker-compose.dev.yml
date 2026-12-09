@@ -2,7 +2,7 @@
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 services:
   frontend:
-    image: node:20-alpine
+    image: node:22-alpine
     build: !reset null
     working_dir: /app
     volumes:

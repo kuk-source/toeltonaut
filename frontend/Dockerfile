@@ -2,7 +2,7 @@
 # nginx leitet /api und /docs an den Backend-Container weiter (gleiche Origin, kein CORS).
 # Entwicklung mit Hot-Reload: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
