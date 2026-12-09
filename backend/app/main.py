@@ -25,7 +25,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import (create_access_token, get_current_user, get_optional_user, hash_password,
-                   is_admin, require_admin, verify_password)
+                   MAX_PASSWORD_BYTES, is_admin, require_admin, verify_password)
 from .config import CORS_ORIGINS, DATABASE_URL, MAX_UPLOAD_MB, MODELS_DIR, OUTPUT_TTL_HOURS, UPLOAD_TTL_HOURS, OUTPUTS_DIR, UPLOADS_DIR, SECRET_KEY, LEGACY_VID_STRIDE, _DEFAULT_SECRET
 from .database import get_db, init_db
 from .db_models import Annotation, Frame, Keypoint, TrainingJob, User, Video
@@ -881,6 +881,8 @@ async def get_rennpass_score(
 async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)) -> TokenResponse:
     if len(body.password) < 8:
         raise HTTPException(422, "Passwort muss mindestens 8 Zeichen lang sein.")
+    if len(body.password.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise HTTPException(422, f"Passwort darf höchstens {MAX_PASSWORD_BYTES} Byte lang sein.")
     existing = await db.execute(select(User).where(User.email == body.email))
     if existing.scalar_one_or_none() is not None:
         raise HTTPException(409, "E-Mail-Adresse bereits vergeben.")

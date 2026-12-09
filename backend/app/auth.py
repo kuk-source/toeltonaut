@@ -2,8 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
-from passlib.context import CryptContext
+import bcrypt
+import jwt  # PyJWT – ersetzt python-jose (Sprint 3, R3.2: CVEs, unmaintained)
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,17 +14,25 @@ from .db_models import User
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# bcrypt verarbeitet höchstens 72 Byte; längere Passwörter lehnt register() ab.
+# passlib entfernt: 1.7.4 bricht mit bcrypt ≥ 4.1 (Registrierung warf ValueError).
+MAX_PASSWORD_BYTES = 72
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 
 def hash_password(password: str) -> str:
-    return _pwd_context.hash(password)
+    pw = password.encode("utf-8")
+    if len(pw) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"Passwort länger als {MAX_PASSWORD_BYTES} Byte")
+    return bcrypt.hashpw(pw, bcrypt.gensalt()).decode("ascii")
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return _pwd_context.verify(plain, hashed)
+    try:
+        return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("ascii"))
+    except ValueError:  # zu lang oder kein gültiger Hash
+        return False
 
 
 def create_access_token(user_id: int, email: str) -> str:
@@ -36,7 +44,7 @@ def create_access_token(user_id: int, email: str) -> str:
 def decode_token(token: str) -> dict:
     try:
         return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except JWTError:
+    except jwt.PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Ungültiges oder abgelaufenes Token.",

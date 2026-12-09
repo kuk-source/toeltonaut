@@ -2,6 +2,10 @@ FROM python:3.12-slim AS deps
 
 WORKDIR /app
 
+# Alle pip-Installationen dieser Stufe auf feste Versionen festlegen (Sprint 3, R3.2)
+COPY constraints.txt /app/constraints.txt
+ENV PIP_CONSTRAINT=/app/constraints.txt
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 libgl1 libsm6 libxext6 libxrender1 ffmpeg wget gcc python3-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -63,6 +67,8 @@ RUN python -c "import mmcv, mmengine, mmpose; print('mmcv', mmcv.__version__, '/
 # SuperAnimal-Export: DeepLabCut nur in dieser Build-Stufe – ins Produktions-Image
 # kommt ausschließlich die ONNX-Datei (+ Keypoint-Namen + Lizenzhinweis).
 FROM deps AS superanimal-export
+# DeepLabCut bringt eigene Abhängigkeiten mit – nur torch wird unten festgehalten
+ENV PIP_CONSTRAINT=
 RUN pip freeze | grep -E "^(torch|torchvision)==" > /tmp/constraints.txt && \
     pip install --no-cache-dir -c /tmp/constraints.txt \
         --extra-index-url https://download.pytorch.org/whl/cpu \

@@ -58,3 +58,22 @@ def test_owner_guard():
     with pytest.raises(HTTPException) as e:
         run(_require_owner(job, SimpleNamespace(id=6, email="b"), _db_with_owner(5)))
     assert e.value.status_code == 403
+
+
+def test_password_hash_roundtrip_and_limits():
+    from app.auth import MAX_PASSWORD_BYTES, hash_password, verify_password
+    h = hash_password("korrektes-pferd-tölt")
+    assert verify_password("korrektes-pferd-tölt", h)
+    assert not verify_password("falsch", h)
+    assert not verify_password("x" * 100, h)          # zu lang → False statt Fehler
+    with pytest.raises(ValueError):
+        hash_password("ä" * (MAX_PASSWORD_BYTES // 2 + 1))
+
+
+def test_token_roundtrip_and_tamper():
+    from app.auth import create_access_token, decode_token
+    tok = create_access_token(3, "a@b.c")
+    assert decode_token(tok)["sub"] == "3"
+    with pytest.raises(HTTPException) as e:
+        decode_token(tok[:-2] + ("AA" if not tok.endswith("AA") else "BB"))
+    assert e.value.status_code == 401

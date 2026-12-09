@@ -141,8 +141,9 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 # PyTorch CPU zuerst (wichtig!)
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 
-# Restliche Abhängigkeiten
-pip install -r requirements.txt
+# Restliche Abhängigkeiten – mit den im Image verwendeten Versionen
+pip install -r requirements.txt -c constraints.txt
+# constraints.txt aktualisieren: Image bauen, `docker compose exec backend pip freeze` prüfen, ersetzen
 
 # Umgebungsvariablen setzen
 export DATABASE_URL="postgresql+psycopg://toeltonaut:toeltonaut@localhost:5432/toeltonaut"
