@@ -181,7 +181,11 @@ export function HoofValidationResultModal({ result, onClose, goToFrame }: {
         <section className="space-y-1">
           <h3 className="text-geysirweiss/50 text-xs uppercase tracking-wider">{t('hoofValidation.verdict')}</h3>
           <ul className="space-y-1">
-            {result.verdict.map((v, i) => <li key={i} className="leading-relaxed">{v}</li>)}
+            {result.verdict_items
+              ? result.verdict_items.map((v, i) => (
+                  <li key={i} className="leading-relaxed">{t(`hoofValidation.verdictItems.${v.code}`, v.params)}</li>
+                ))
+              : result.verdict.map((v, i) => <li key={i} className="leading-relaxed">{v}</li>)}
           </ul>
           <div className="text-geysirweiss/30 text-xs">
             {t('hoofValidation.stanceHindFront')}: {t('hoofValidation.human')} {pct(result.stance.human.hind)} / {pct(result.stance.human.front)}

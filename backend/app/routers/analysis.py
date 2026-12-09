@@ -279,6 +279,7 @@ async def get_toelt_score(
         discipline=job.discipline,
         competition_round=job.competition_round,
         out_of_gait=result.out_of_gait,
+        galopp_strides=result.galopp_strides,
         score_cap=result.score_cap,
         score_cap_reason=result.score_cap_reason,
         lap_tempo=result.lap_tempo,

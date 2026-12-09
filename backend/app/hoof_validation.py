@@ -148,6 +148,7 @@ def compare(
         }
         for who, s in (("human", sh), ("model", sm))
     }
+    items = _verdict_items(legs, paired, stance)
     return {
         "legs": legs,
         "strides": paired,
@@ -155,7 +156,8 @@ def compare(
         "strides_model": len(rm),
         "stance": stance,
         "sample_interval_ms": _r(sh.sample_interval_ms, 2),
-        "verdict": _verdict(legs, paired, stance),
+        "verdict": [_verdict_text(i) for i in items],
+        "verdict_items": items,
     }
 
 
@@ -163,35 +165,73 @@ def _r(v, nd: int = 4):
     return None if v is None else round(float(v), nd)
 
 
-def _verdict(legs: dict, paired: list[dict], stance: dict) -> list[str]:
-    """Kurze, vorsichtige Schlussfolgerungen (deutsch) – keine Wertung über die Daten hinaus."""
-    out: list[str] = []
+# Kontaktband: Huf gilt im unteren Viertel seiner Hubhöhe als am Boden (timeseries.CONTACT_RATIO)
+_CONTACT_BAND = 0.25
+
+
+def _verdict_items(legs: dict, paired: list[dict], stance: dict) -> list[dict]:
+    """Strukturierte Schlussfolgerungen ``{code, params}`` – das Frontend übersetzt sie.
+
+    Codes:
+    - ``keypoint_error_high`` / ``keypoint_error_ok``: params ``pct`` (größter Fehler in %
+      der Hubhöhe), ``leg`` (Bein mit dem größten Fehler), ``band_pct`` (Kontaktband in %)
+    - ``takt_agreement``: params ``model_irregular``, ``human_irregular``, ``agree``, ``total``
+    - ``stance_compare``: params ``model_hind``, ``model_front``, ``human_hind``,
+      ``human_front`` (Standphase in %, gerundet)
+    """
+    out: list[dict] = []
     rel = [v["error_of_lift"] for v in legs.values() if v["error_of_lift"] is not None]
     if rel:
         worst = max(legs, key=lambda k: legs[k]["error_of_lift"] or 0)
-        if max(rel) > 0.25:
-            out.append(
-                f"Keypoint-Fehler bis {max(rel) * 100:.0f} % der Hubhöhe ({worst}) – größer als das "
-                "Kontaktband (25 %); Bodenkontakt-Erkennung ist dort vom Modellfehler bestimmt."
-            )
-        else:
-            out.append(
-                f"Keypoint-Fehler höchstens {max(rel) * 100:.0f} % der Hubhöhe – kleiner als das "
-                "Kontaktband (25 %); Modell reicht für die Kontakt-Erkennung."
-            )
+        out.append({
+            "code": "keypoint_error_high" if max(rel) > _CONTACT_BAND else "keypoint_error_ok",
+            "params": {"pct": round(max(rel) * 100), "leg": worst,
+                       "band_pct": round(_CONTACT_BAND * 100)},
+        })
     both = [p for p in paired if p["irregular_model"] is not None]
     if both:
-        m_irr = sum(p["irregular_model"] for p in both)
-        h_irr = sum(p["irregular_human"] for p in both)
-        agree = sum(p["irregular_model"] == p["irregular_human"] for p in both)
-        out.append(
-            f"Takt: Modell meldet {m_irr}/{len(both)} Zyklen unregelmäßig, nach den Korrekturen "
-            f"{h_irr}/{len(both)} (Übereinstimmung {agree}/{len(both)})."
-        )
+        out.append({"code": "takt_agreement", "params": {
+            "model_irregular": sum(p["irregular_model"] for p in both),
+            "human_irregular": sum(p["irregular_human"] for p in both),
+            "agree": sum(p["irregular_model"] == p["irregular_human"] for p in both),
+            "total": len(both),
+        }})
     h, m = stance["human"], stance["model"]
     if None not in (h["hind"], h["front"], m["hind"], m["front"]):
-        out.append(
-            f"Standphase hinten/vorn: Modell {m['hind'] * 100:.0f} %/{m['front'] * 100:.0f} %, "
-            f"korrigiert {h['hind'] * 100:.0f} %/{h['front'] * 100:.0f} %."
-        )
+        out.append({"code": "stance_compare", "params": {
+            "model_hind": round(m["hind"] * 100), "model_front": round(m["front"] * 100),
+            "human_hind": round(h["hind"] * 100), "human_front": round(h["front"] * 100),
+        }})
     return out
+
+
+def _verdict_text(item: dict) -> str:
+    """Deutscher Satz zu einem Eintrag (Rückwärtskompatibilität des Felds ``verdict``)."""
+    c, p = item["code"], item["params"]
+    if c == "keypoint_error_high":
+        return (
+            f"Keypoint-Fehler bis {p['pct']} % der Hubhöhe ({p['leg']}) – größer als das "
+            f"Kontaktband ({p['band_pct']} %); Bodenkontakt-Erkennung ist dort vom Modellfehler bestimmt."
+        )
+    if c == "keypoint_error_ok":
+        return (
+            f"Keypoint-Fehler höchstens {p['pct']} % der Hubhöhe – kleiner als das "
+            f"Kontaktband ({p['band_pct']} %); Modell reicht für die Kontakt-Erkennung."
+        )
+    if c == "takt_agreement":
+        n = p["total"]
+        return (
+            f"Takt: Modell meldet {p['model_irregular']}/{n} Zyklen unregelmäßig, nach den "
+            f"Korrekturen {p['human_irregular']}/{n} (Übereinstimmung {p['agree']}/{n})."
+        )
+    if c == "stance_compare":
+        return (
+            f"Standphase hinten/vorn: Modell {p['model_hind']} %/{p['model_front']} %, "
+            f"korrigiert {p['human_hind']} %/{p['human_front']} %."
+        )
+    raise ValueError(c)
+
+
+def _verdict(legs: dict, paired: list[dict], stance: dict) -> list[str]:
+    """Kurze, vorsichtige Schlussfolgerungen (deutsch) – keine Wertung über die Daten hinaus."""
+    return [_verdict_text(i) for i in _verdict_items(legs, paired, stance)]

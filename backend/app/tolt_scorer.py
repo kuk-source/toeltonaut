@@ -19,7 +19,8 @@ import numpy as np
 
 from .disciplines import OUT_OF_GAIT_CAP
 from .timeseries import (
-    LEGS, HoofSeries, Stride, build_hoof_series, circular_distance, is_plausible, lap_of, strides,
+    GALOPP_DIAGONAL_PHASE, LEGS, HoofSeries, Stride, build_hoof_series, circular_distance,
+    galopp_lead, is_plausible, lap_of, strides,
 )
 
 
@@ -58,7 +59,10 @@ class ToltScore:
     suspension_ratio: float | None = None
     lap_reference: str | None = None
     out_of_gait: list[dict] = field(default_factory=list)
-    """R4.1: Abschnitte mit ≥2 aufeinanderfolgenden Trab-/Pass-Zyklen."""
+    """R4.1: Abschnitte mit ≥2 aufeinanderfolgenden Trab-/Pass-/Galopp-Zyklen.
+    kind: 'trab' | 'pass' | 'galopp'; lead ('rechts'/'links') nur bei Galopp."""
+    galopp_strides: int = 0
+    """Zyklen in Galopp-Episoden (nicht mehr als unplausibel gezählt)."""
     score_cap: float | None = None
     """FEIF-Notenobergrenze, falls das Pferd aus der Gangart gefallen ist."""
     score_cap_reason: str | None = None
@@ -112,6 +116,9 @@ LAP_TEMPO_MIN_EFFECT = 0.02
 _TRAB_PER_STRIDE, _TRAB_CAP = 1.5, 5.0
 _PASS_PER_STRIDE, _PASS_CAP = 0.8, 3.0
 _IRREGULAR_PER_STRIDE, _IRREGULAR_CAP = 0.3, 2.0
+# Galopp im Tölt wiegt wie Trab (beides Verlassen der Gangart); gezählt werden nur Zyklen
+# aus Galopp-Episoden – ein einzelner „Galopp-Zyklus“ ist eher ein Messartefakt.
+_GALOPP_PER_STRIDE, _GALOPP_CAP = 1.5, 5.0
 
 # REITER-EFFEKT: Ein Reiter auf dem Pferd erhöht den Druck auf den Rücken,
 # verkürzt die Trittlänge (→ höherer DF) und verringert die Schwungamplitude.
@@ -180,7 +187,14 @@ class ToltScorer:
         all_strides = strides(series)
         complete_all = [s for s in all_strides if s.complete]
         complete = [s for s in complete_all if is_plausible(s)]
-        implausible = len(complete_all) - len(complete)
+        # Galoppsprünge sind keine Messfehler: Zyklen aus Galopp-Episoden zählen weder als
+        # unplausibel noch drücken sie die Konfidenz.
+        dt_all = series.sample_interval_ms or 0.0
+        med_all = float(np.median([s.duration_ms for s in complete_all])) if complete_all else 0.0
+        galopp_tol = max(GALOPP_DIAGONAL_PHASE, dt_all / med_all if med_all > 0 else 1.0)
+        galopp_eps, galopp_in_eps = _galopp_episodes(
+            [s for s in complete_all if not is_plausible(s)], galopp_tol)
+        implausible = len(complete_all) - len(complete) - len(galopp_in_eps)
         if len(complete) < _MIN_STRIDES:
             extra = f", {implausible} mit unmöglicher Fußfolge verworfen" if implausible else ""
             return _too_few(
@@ -269,6 +283,7 @@ class ToltScorer:
         trab_abzug = min(trab_strides * _TRAB_PER_STRIDE, _TRAB_CAP)
         pass_abzug = min(pass_strides * _PASS_PER_STRIDE, _PASS_CAP)
         takt_abzug = min(irregular_strides * _IRREGULAR_PER_STRIDE, _IRREGULAR_CAP)
+        galopp_abzug = min(len(galopp_in_eps) * _GALOPP_PER_STRIDE, _GALOPP_CAP)
         breakdown: dict[str, float] = {
             "basis": 7.0,
             "takt_bonus": round(takt_bonus, 2),
@@ -276,10 +291,24 @@ class ToltScorer:
             "passeinlagen_abzug": -round(pass_abzug, 2),
             "taktfehler_abzug": -round(takt_abzug, 2),
         }
-        score = float(np.clip(7.0 + takt_bonus - trab_abzug - pass_abzug - takt_abzug, 0.0, 10.0))
+        if galopp_in_eps:  # nur bei Befund – bestehende Antworten bleiben unverändert
+            breakdown["galoppeinlagen_abzug"] = -round(galopp_abzug, 2)
+        score = float(np.clip(
+            7.0 + takt_bonus - trab_abzug - pass_abzug - takt_abzug - galopp_abzug, 0.0, 10.0))
+
+        for s, lead in galopp_in_eps:
+            fr = (s.frame_start, s.frame_end)
+            errors.append(ToltError(
+                type="galopp_einlage", severity="schwer", frame_range=fr,
+                description=(
+                    f"Galoppsprung ({_LEAD_LABEL[lead]}): Dreitakt, diagonales Paar fußt "
+                    f"gemeinsam (Frame {fr[0]}–{fr[1]})"
+                ),
+            ))
 
         # ── R4.1 Aus der Gangart gefallen → FEIF-Notenobergrenze ─────
-        out_of_gait = _out_of_gait_episodes(complete, sim)
+        out_of_gait = sorted(_out_of_gait_episodes(complete, sim) + galopp_eps,
+                             key=lambda e: e["t_start_ms"])
         score_cap = score_cap_reason = None
         if out_of_gait:
             rnd = competition_round if competition_round in OUT_OF_GAIT_CAP else None
@@ -295,7 +324,7 @@ class ToltScorer:
                     type="aus_der_gangart", severity="schwer",
                     frame_range=(ep["frame_start"], ep["frame_end"]),
                     description=(
-                        f"Aus der Gangart gefallen ({'Trab' if ep['kind'] == 'trab' else 'Pass'}): "
+                        f"Aus der Gangart gefallen ({_kind_label(ep)}): "
                         f"{ep['strides']} Zyklen, {ep['duration_ms'] / 1000:.1f} s "
                         f"(Frame {ep['frame_start']}–{ep['frame_end']})"
                     ),
@@ -308,7 +337,8 @@ class ToltScorer:
             series.coverage()
             * min(1.0, len(complete) / 6.0)
             * (0.4 + 0.6 * _resolution_factor(dt))
-            * (len(complete) / len(complete_all))  # Anteil plausibler Zyklen
+            # Anteil plausibler Zyklen (erkannte Galopp-Episoden sind kein Messfehler)
+            * (len(complete) / (len(complete_all) - len(galopp_in_eps)))
         )
 
         rider_hint = None
@@ -341,6 +371,7 @@ class ToltScorer:
             suspension_ratio=round(suspension_ratio, 4) if suspension_ratio is not None else None,
             lap_reference=LAP_REFERENCE,
             out_of_gait=out_of_gait,
+            galopp_strides=len(galopp_in_eps),
             score_cap=score_cap,
             score_cap_reason=score_cap_reason,
             lap_tempo=_lap_tempo(complete, sim),
@@ -353,6 +384,53 @@ def _beat_intervals(s: Stride) -> list[float]:
     times = sorted(t for t in s.on_times.values() if t is not None)
     times.append(s.t_end)
     return [b - a for a, b in zip(times, times[1:])]
+
+
+_LEAD_LABEL = {"rechts": "Rechtsgalopp", "links": "Linksgalopp"}
+
+
+def _kind_label(ep: dict) -> str:
+    if ep["kind"] == "galopp":
+        return f"Galopp, {_LEAD_LABEL[ep['lead']]}" if ep.get("lead") else "Galopp"
+    return "Trab" if ep["kind"] == "trab" else "Pass"
+
+
+def _galopp_episodes(
+    candidates: list[Stride], diagonal_tol: float,
+) -> tuple[list[dict], list[tuple[Stride, str]]]:
+    """R4.1: Läufe von ≥ OUT_OF_GAIT_MIN_STRIDES direkt aufeinanderfolgenden Zyklen mit
+    Galopp-Fußfolge und GLEICHER Führung.
+
+    Konservativ: Ein einzelner Galopp-Zyklus oder wechselnde Führung von Zyklus zu Zyklus
+    ist eher ein Keypoint-Artefakt und bleibt ein verworfener (unplausibler) Zyklus.
+    Liefert (Episoden, [(Zyklus, Führung)] aller Zyklen in Episoden).
+    """
+    episodes: list[dict] = []
+    in_eps: list[tuple[Stride, str]] = []
+    run: list[tuple[Stride, str]] = []
+
+    def flush() -> None:
+        if len(run) >= OUT_OF_GAIT_MIN_STRIDES:
+            episodes.append({
+                "kind": "galopp",
+                "lead": run[0][1],
+                "frame_start": run[0][0].frame_start,
+                "frame_end": run[-1][0].frame_end,
+                "t_start_ms": round(run[0][0].t_start, 1),
+                "duration_ms": round(run[-1][0].t_end - run[0][0].t_start, 1),
+                "strides": len(run),
+            })
+            in_eps.extend(run)
+        run.clear()
+
+    for s in sorted(candidates, key=lambda x: x.t_start):
+        lead = galopp_lead(s, diagonal_tol)
+        if run and (lead != run[-1][1] or abs(s.t_start - run[-1][0].t_end) > 1e-6):
+            flush()
+        if lead:
+            run.append((s, lead))
+    flush()
+    return episodes, in_eps
 
 
 def _is_faulty(s: Stride, sim: float) -> str | None:

@@ -58,3 +58,29 @@ def test_choose_segment_skips_excluded_frames_and_falls_back():
     assert seg[0] == 0
     assert choose_segment([], times, set(), None) is None
     assert np.isfinite(seg[1])
+
+
+def test_verdict_items_are_structured_and_match_text():
+    human, times = _segment_30hz()
+    model, _ = _segment_30hz(noise=0.03, seed=3)
+    r = compare(times, _ys(model), _ys(human))
+    items = r["verdict_items"]
+    codes = [i["code"] for i in items]
+    assert codes[0] == "keypoint_error_high"
+    p = items[0]["params"]
+    assert p["leg"] in ("HL", "VL", "HR", "VR") and p["pct"] > 25 and p["band_pct"] == 25
+    assert len(r["verdict"]) == len(items)          # deutsche Sätze bleiben (rückwärtskompatibel)
+    assert f"{p['pct']} % der Hubhöhe ({p['leg']})" in r["verdict"][0]
+    for item in items:
+        assert all(isinstance(v, (int, str)) for v in item["params"].values())
+
+
+def test_verdict_items_identical_data():
+    tracks, times = _segment_30hz()
+    r = compare(times, _ys(tracks), _ys(tracks))
+    by_code = {i["code"]: i["params"] for i in r["verdict_items"]}
+    assert "keypoint_error_ok" in by_code and by_code["keypoint_error_ok"]["pct"] == 0
+    t = by_code["takt_agreement"]
+    assert t["agree"] == t["total"] and t["model_irregular"] == t["human_irregular"]
+    s = by_code["stance_compare"]
+    assert s["model_hind"] == s["human_hind"] and s["model_front"] == s["human_front"]

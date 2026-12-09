@@ -326,3 +326,50 @@ def is_plausible(s: Stride) -> bool:
         circular_distance(hr, 0.5) <= _ANTIPHASE_TOL
         and circular_distance(vr - vl, 0.5) <= _ANTIPHASE_TOL
     )
+
+
+# ── Galopp-Fußfolge (R4.1: Galoppsprünge im Tölt) ──────────────────────────────
+# Galopp ist ein Dreitakt mit Schwebephase (Clayton, USDF „Canter Oddities & Illusions“;
+# Back & Clayton, Equine Locomotion, 2. Aufl. 2013). Rechtsgalopp:
+#   1. HL (äußeres Hinterbein) → 2. HR + VL (diagonales Paar) → 3. VR (Führbein) → Schwebe.
+# Linksgalopp spiegelbildlich: HR → HL + VR → VL → Schwebe.
+# Das diagonale Paar fußt oft leicht dissoziiert (Hinterbein etwas vor dem Vorderbein).
+#
+# Unterscheidung von Messartefakten: Im Galopp liegen BEIDE Beinpaare – Hinter- und
+# Vorderbeine – deutlich unter ½ Zyklus auseinander. Ein einzelnes falsch zugeordnetes
+# oder verrauschtes Bein bricht im Tölt/Trab/Pass nur EIN Paar aus dem Gegentakt; das
+# andere bleibt bei ~½. Ein Galopp-Muster entsteht aus einem Bein-Fehler also nicht.
+# Abstand innerhalb eines Paars (Anteil des Zyklus): unter GALOPP_MIN_GAP wäre es ein
+# gleichzeitiges Fußen (eher Doppel-Zuordnung), ab 0.5 − _ANTIPHASE_TOL gilt das Paar
+# bereits als Gegentakt (plausibel symmetrisch).
+GALOPP_MIN_GAP = 0.08
+GALOPP_MAX_GAP = 0.5 - _ANTIPHASE_TOL
+# Diagonales Paar gilt als gemeinsam fußend bis zu diesem Phasenabstand (etwas weiter
+# als _SIMULTANEOUS_PHASE im Tölt-Scorer wegen der typischen diagonalen Dissoziation).
+GALOPP_DIAGONAL_PHASE = 0.12
+
+# Führung → (äußeres Hinterbein, inneres Hinterbein, diagonales Vorderbein, Führbein)
+_GALOPP_LEGS = {
+    "rechts": ("HL", "HR", "VL", "VR"),
+    "links": ("HR", "HL", "VR", "VL"),
+}
+
+
+def galopp_lead(s: Stride, diagonal_tol: float = GALOPP_DIAGONAL_PHASE) -> str | None:
+    """'rechts' / 'links', wenn ein vollständiger, nicht-symmetrischer Zyklus die
+    Galopp-Fußfolge zeigt (siehe oben), sonst None."""
+    if not s.complete or is_plausible(s):
+        return None
+    p = s.phase
+    for lead, (h_out, h_in, v_diag, v_lead) in _GALOPP_LEGS.items():
+        d_hind = (p[h_in] - p[h_out]) % 1.0
+        d_front = (p[v_lead] - p[v_diag]) % 1.0
+        d_susp = (p[h_out] - p[v_lead]) % 1.0  # Führbein → nächstes äußeres Hinterbein
+        if (
+            GALOPP_MIN_GAP <= d_hind < GALOPP_MAX_GAP
+            and GALOPP_MIN_GAP <= d_front < GALOPP_MAX_GAP
+            and circular_distance(p[h_in], p[v_diag]) < diagonal_tol
+            and d_susp >= GALOPP_MIN_GAP
+        ):
+            return lead
+    return None

@@ -143,6 +143,27 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
       )}
 
       {!collapsed && (<>
+      {data.out_of_gait && data.out_of_gait.length > 0 && (
+        <div className="space-y-1">
+          <h4 className="text-geysirweiss/70 text-sm font-medium">{t('tolt.outOfGait.title')}</h4>
+          <ul className="space-y-1 text-xs text-geysirweiss/70">
+            {data.out_of_gait.map((ep, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="font-medium text-flaggenrot-text">
+                  {t(`tolt.outOfGait.kind.${ep.kind}`)}
+                  {ep.kind === 'galopp' && ep.lead && <> ({t(`tolt.outOfGait.lead.${ep.lead}`)})</>}
+                </span>
+                <span>{t('tolt.outOfGait.episode', { count: ep.strides, seconds: (ep.duration_ms / 1000).toFixed(1) })}</span>
+                <span className="ml-auto font-mono opacity-60">Fr.{ep.frame_start}–{ep.frame_end}</span>
+              </li>
+            ))}
+          </ul>
+          {data.out_of_gait.some(ep => ep.kind === 'galopp') && (
+            <p className="text-geysirweiss/40 text-xs">{t('tolt.outOfGait.galoppHint')}</p>
+          )}
+        </div>
+      )}
+
       <div className="space-y-2">
         <div className="flex items-center justify-between text-sm">
           <span className="text-geysirweiss/60">{t('tolt.taktRegularity')}</span>
@@ -342,7 +363,11 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
           <ul className="space-y-2">
             {data.errors.map((err, i) => (
               <li key={i} className={`flex items-start gap-3 rounded-lg px-3 py-2 text-sm ${severityClass(err.severity)}`}>
-                <span className="shrink-0 font-semibold">{err.type.charAt(0).toUpperCase() + err.type.slice(1).replace(/_/g, ' ')}</span>
+                <span className="shrink-0 font-semibold">
+                  {t(`tolt.errorTypes.${err.type}`, {
+                    defaultValue: err.type.charAt(0).toUpperCase() + err.type.slice(1).replace(/_/g, ' '),
+                  })}
+                </span>
                 <span className="text-xs opacity-80 mt-px">{err.description}</span>
                 <span className="ml-auto shrink-0 font-mono text-xs opacity-60">
                   Fr.{err.frame_range[0]}–{err.frame_range[1]}
