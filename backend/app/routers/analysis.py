@@ -45,6 +45,9 @@ class _HoofData:
     non_side_view: set[int]
     gait_label: Optional[str] = None
     """Vom Nutzer beim Upload angegebene Gangart."""
+    use_box: bool = False
+    """Hufhöhe relativ zur Pferde-Box (sonst bildnormiert) – gleiche Regel für Annotationen."""
+    competition_round: Optional[str] = None
 
 
 def _has_box(frame) -> bool:
@@ -112,6 +115,8 @@ async def _load_hoof_data(job_id: str, db: AsyncSession) -> _HoofData:
 
     return _HoofData(
         gait_label=getattr(video, "gait_label", None),
+        use_box=use_box,
+        competition_round=getattr(video, "competition_round", None),
         frames=frames,
         tracks=tracks,
         frame_times={f.frame_nr: f.timestamp_ms for f in frames},

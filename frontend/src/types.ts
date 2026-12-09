@@ -257,3 +257,49 @@ export interface LearningStatus {
   annotated_frames: number
   gait_distribution: Record<string, number>
 }
+
+// ── Huf-Validierung (Sprint 5, R5.3) ─────────────────────────────────────────
+
+export interface HoofValidationLeg {
+  frames: number
+  error_median: number | null
+  error_p90: number | null
+  lift: number | null
+  error_of_lift: number | null
+  foot_on_human: number
+  foot_on_model: number
+  foot_on_matched: number
+  foot_on_offset_ms_median: number | null
+  foot_on_offset_ms_max: number | null
+  stance_human: number | null
+  stance_model: number | null
+}
+
+export interface HoofValidationStride {
+  frame_start: number
+  beat_dev_human: number
+  beat_dev_model: number | null
+  irregular_human: boolean
+  irregular_model: boolean | null
+  lap_human: number | null
+  lap_model: number | null
+}
+
+export interface HoofValidationResult {
+  legs: Record<string, HoofValidationLeg>
+  strides: HoofValidationStride[]
+  strides_human: number
+  strides_model: number
+  stance: Record<'human' | 'model', { hind: number | null; front: number | null }>
+  sample_interval_ms: number | null
+  verdict: string[]
+}
+
+export interface HoofValidation {
+  segment: { start_frame: number; end_frame: number } | null
+  frames?: number[]
+  done?: number[]
+  next_open?: number | null
+  min_done_ratio?: number
+  result?: HoofValidationResult | null
+}

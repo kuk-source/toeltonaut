@@ -125,7 +125,7 @@
           <thead><tr><th>Modul</th><th>Verantwortung</th></tr></thead>
           <tbody>
             <tr><td><code>main.py</code></td><td>FastAPI-App, Middleware, Startup (Migrationen, Wiederaufnahme), bindet die Router ein</td></tr>
-            <tr><td><code>routers/</code></td><td>Endpunkte nach Bereich: <code>jobs</code> (Upload, Status, Videos, Frames, Neuanalyse), <code>analysis</code> (Takt, Gangart-Abschnitte, Scores, CSV), <code>auth</code>, <code>annotations</code>, <code>export</code>, <code>training</code>, <code>admin</code></td></tr>
+            <tr><td><code>routers/</code></td><td>Endpunkte nach Bereich: <code>jobs</code> (Upload, Status, Videos, Frames, Neuanalyse), <code>analysis</code> (Takt, Gangart-Abschnitte, Scores, CSV), <code>auth</code>, <code>annotations</code>, <code>export</code>, <code>training</code>, <code>admin</code>, <code>validation</code> (Huf-Validierung)</td></tr>
             <tr><td><code>core.py</code></td><td>Verarbeitung eines Jobs, Warteschlange, Wiederaufnahme nach Neustart, TTL-Bereinigung, Besitzer-Prüfung, Validierung</td></tr>
             <tr><td><code>job_store.py</code></td><td>Job-Zustand in der Tabelle <code>videos</code> – einzige Quelle (kein In-Memory-Dict mehr); Fortschritt gedrosselt (≤ 1 Schreibvorgang/s)</td></tr>
             <tr><td><code>migrations.py</code> + <code>alembic/</code></td><td>Alembic-Migrationen, beim Start <code>upgrade head</code></td></tr>
@@ -142,6 +142,7 @@
             <tr><td><code>mmpose_estimator.py</code></td><td>22 Keypoints via hrnet_w32_horse10 (v0.2), Fallback auf v0.1</td></tr>
             <tr><td><code>gait_detector.py</code></td><td>Regelbasierte Gangart-Erkennung aus Fesselgelenk-Trajektorien</td></tr>
             <tr><td><code>tolt_scorer.py</code></td><td>Tölt-Fehleranalyse, FEIF-Score 0–10, Aus-der-Gangart-Episoden, LAP über Tempo, Standphase HH/VH</td></tr>
+            <tr><td><code>hoof_validation.py</code></td><td>Huf-Validierung (R5.3): Prüfabschnitt wählen, Modell- vs. korrigierte Fesselgelenk-Zeitreihe vergleichen (Fehler/Hubhöhe, Fußungen, Takt je Zyklus, Standphase)</td></tr>
             <tr><td><code>disciplines.py</code></td><td>FEIF-Disziplinen (T1…P3), Runden, Notenobergrenzen beim Herausfallen aus der Gangart</td></tr>
             <tr><td><code>rennpass_scorer.py</code></td><td>Lateral-Sync, Schwebephase, Rennpass-Score</td></tr>
           </tbody>
@@ -340,6 +341,7 @@
                            │ stockmass_cm (optional, Sprint G)    │
                            │ input_path, speed_ms, output_fps     │
                            │ discipline, competition_round (R4.4) │
+                           │ validation_segment JSONB (R5.3)      │
                            │ created_at (INDEX)                   │
                            └──────────┬───────────────────────────┘
                                       │ 1:N

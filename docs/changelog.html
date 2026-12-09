@@ -95,6 +95,14 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Sprint 5 (R5.3) – Huf-Validierung: erst messen, dann trainieren (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Neu:</strong> Huf-Validierung im Annotationstool. Ein 2-s-Prüfabschnitt wird automatisch gewählt (möglichst viele als unregelmäßig gemeldete Tölt-Zyklen). Der Nutzer korrigiert dort nur die 4 Fesselgelenke (~60 Frames); das Panel zeigt den Fortschritt und springt zum nächsten offenen Frame.</li>
+          <li><strong>Ergebnis ab 80&nbsp;%:</strong> Fehler je Bein relativ zur Hubhöhe, erkannte Fußungen und Zeitversatz, Taktabweichung und LAP je Schrittzyklus, Standphase hinten/vorn – jeweils Modell vs. Korrektur, mit Bewertungssätzen.</li>
+          <li><strong>API:</strong> <code>POST/GET/DELETE /api/validation/hooves/{job_id}</code>; Spalte <code>videos.validation_segment</code> (Alembic <code>0004</code>).</li>
+          <li><strong>Plan geändert:</strong> R5.3 war „Fine-Tuning mit ~100 Reiter-Frames“. Jetzt wird erst gemessen; Fine-Tuning nur, wenn der Huf-Fehler das Kontaktband (25&nbsp;% der Hubhöhe) übersteigt.</li>
+        </ul>
+
         <h4 class="text-green">Sprint 4 (R4.1–R4.5) – FEIF 2026 (Dezember 2026)</h4>
         <ul>
           <li><strong>R4.1 Aus der Gangart gefallen:</strong> Ab 2 direkt aufeinanderfolgenden Trab- oder Pass-Zyklen meldet die Tölt-Analyse einen Abschnitt mit Dauer und begrenzt die Note nach FEIF 2026 auf 6,5 (Vorlauf) bzw. 7,5 (Finale); ohne Rundenangabe gilt die strengere Vorlauf-Grenze. Einzelne Zyklen bleiben Einlagen. Galopp-Sprünge werden noch nicht erkannt (solche Zyklen fallen als unplausibel heraus).</li>

@@ -387,6 +387,16 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       <p>Optionaler Query-Parameter <code>?direction=1|-1</code>: Nächster gespeicherter Frame <em>ab</em> bzw. <em>bis</em> <code>frame_nr</code> (für Schritt-Navigation). Mit <code>frame_nr</code> werden nur Frames geliefert, die auch im Ausgabevideo stehen (<code>frame_nr % output_stride == 0</code>), damit Bild und Keypoints zusammenpassen. Die Antwort enthält <code>frame_nr</code> und <code>timestamp_ms</code> des tatsächlich gefundenen Frames; das Frontend springt auf diesen Frame.</p>
       <p>Antwort enthält <code>"is_analyzable": bool</code> – <code>false</code> wenn der Frame keine Seitenansicht liefert oder die Bbox zu klein ist. Das Frontend rendert in diesem Fall keine Keypoints und graut die TaktTimeline-Position aus.</p>
 
+      <h3>Huf-Validierung (Sprint 5, R5.3)</h3>
+      <p>Misst, wie genau das Pose-Modell die 4 Fesselgelenke trifft: In einem zusammenhängenden 2-s-Prüfabschnitt korrigiert der Nutzer im Annotationstool nur die Fesselgelenke (Konfidenz 0 = verdeckt, wird übersprungen). Ab 80&nbsp;% korrigierter Frames vergleicht <code>app/hoof_validation.py</code> Modell und Korrektur.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Methode</th><th>Pfad</th><th>Beschreibung</th></tr>
+        <tr><td><span class="method method-post">POST</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td>Prüfabschnitt anlegen. Body <code>{"start_frame", "end_frame"}</code> oder <code>{}</code> = automatisch: 2&nbsp;s, vollständig analysiert, mit möglichst vielen als unregelmäßig gemeldeten Tölt-Zyklen. 409, wenn kein solcher Abschnitt existiert. Nur Besitzer.</td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td><code>segment</code>, <code>frames</code> (Aufgaben = Frames im Ausgabevideo), <code>done</code>, <code>next_open</code>, <code>min_done_ratio</code>, <code>result</code> (ab 80&nbsp;%, sonst <code>null</code>)</td></tr>
+        <tr><td><span class="method method-delete">DELETE</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td>Entfernt nur den Prüfabschnitt; Annotationen bleiben</td></tr>
+      </table></div>
+      <p><code>result</code>: <code>legs.{HL,VL,HR,VR}</code> mit <code>error_median</code>/<code>error_p90</code> (normierte y-Abweichung), <code>lift</code> (Hubhöhe p90−p10 der Korrektur), <code>error_of_lift</code>, Fußungen erkannt/zugeordnet (±120&nbsp;ms) mit Versatz, Standphase Korrektur/Modell; <code>strides</code> (Taktabweichung, unregelmäßig ja/nein, LAP – je Zyklus Korrektur vs. Modell); <code>stance</code> hinten/vorn; <code>verdict</code> (deutsche Sätze). Faustregel: Fehler &lt; 25&nbsp;% der Hubhöhe → Modell reicht für die Kontakt-Erkennung (Kontaktband = unteres Viertel), sonst Fine-Tuning sinnvoll.</p>
+
       <h3>Annotation speichern</h3>
       <div class="table-wrap"><table>
         <tr><th>Methode</th><th>Pfad</th></tr>

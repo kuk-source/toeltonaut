@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getFrameKeypoints, getFrameUrl, saveAnnotation } from '../api/client'
 import type { KeypointEntry } from '../types'
+import HoofValidationPanel from './HoofValidationPanel'
 
 interface Props {
   jobId: string
@@ -182,6 +183,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const [savedFlash, setSavedFlash] = useState(false)
+  const [saveCount, setSaveCount] = useState(0)
   const [copyMsg, setCopyMsg] = useState<string | null>(null)
   const [copyWarn, setCopyWarn] = useState<string | null>(null)
   const [occludedMsg, setOccludedMsg] = useState<string | null>(null)
@@ -738,6 +740,7 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
     try {
       await saveAnnotation(jobId, frameNr, keypoints)
       setOriginalKeypoints(keypoints)
+      setSaveCount(c => c + 1)
       setSavedFlash(true)
       setTimeout(() => setSavedFlash(false), 2000)
     } catch {
@@ -999,6 +1002,8 @@ export default function AnnotationTool({ jobId, onClose }: Props) {
               </div>
               <div className="text-geysirweiss/25 text-xs text-center">{t('annotation.frameStep', { step: FRAME_STEP })}</div>
             </div>
+
+            <HoofValidationPanel jobId={jobId} frameNr={frameNr} refreshKey={saveCount} goToFrame={goToFrame} />
 
             {/* Keypoint-Liste mit Muss/Soll-Gruppen (platziert + unplatziert) */}
             <div className="flex-1 overflow-y-auto p-3">

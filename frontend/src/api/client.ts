@@ -1,4 +1,4 @@
-import type { AppStats, AuthTokens, CurrentUser, FrameKeypoints, GaitSegment, JobState, KeypointEntry, LearningStatus, RennpassScoreData, TaktTimeline, ToltScoreData, TrainingJobItem, TrainingStatusResponse, UploadResponse, VideoEntry } from '../types'
+import type { AppStats, AuthTokens, CurrentUser, FrameKeypoints, GaitSegment, HoofValidation, JobState, KeypointEntry, LearningStatus, RennpassScoreData, TaktTimeline, ToltScoreData, TrainingJobItem, TrainingStatusResponse, UploadResponse, VideoEntry } from '../types'
 import { authHeader } from '../auth'
 
 const BASE = ((import.meta as unknown as { env: Record<string, string> }).env?.VITE_API_BASE) ?? '/api'
@@ -211,6 +211,30 @@ export async function getLearningStatus(): Promise<LearningStatus> {
   const res = await fetch(`${BASE}/learning-status`)
   if (!res.ok) throw new Error('Lernstatus nicht abrufbar')
   return res.json() as Promise<LearningStatus>
+}
+
+export async function getHoofValidation(jobId: string): Promise<HoofValidation> {
+  const res = await fetch(`${BASE}/validation/hooves/${jobId}`)
+  if (!res.ok) throw new Error(`Huf-Validierung nicht abrufbar: ${res.status}`)
+  return res.json() as Promise<HoofValidation>
+}
+
+export async function createHoofValidation(jobId: string): Promise<HoofValidation> {
+  const res = await fetch(`${BASE}/validation/hooves/${jobId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(authHeader() as Record<string, string>) },
+    body: JSON.stringify({}),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { detail?: string }
+    throw new Error(err.detail ?? `Prüfabschnitt konnte nicht angelegt werden: ${res.status}`)
+  }
+  return res.json() as Promise<HoofValidation>
+}
+
+export async function deleteHoofValidation(jobId: string): Promise<void> {
+  const res = await fetch(`${BASE}/validation/hooves/${jobId}`, { method: 'DELETE', headers: authHeader() })
+  if (!res.ok) throw new Error(`Prüfabschnitt konnte nicht entfernt werden: ${res.status}`)
 }
 
 export function getExportUrl(jobId: string): string {

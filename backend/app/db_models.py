@@ -43,6 +43,8 @@ class Video(Base):
     # Wettkampf-Kontext (R4.4): FEIF-Disziplin (T1…) und Runde (vorlauf/finale)
     discipline: Mapped[str | None] = mapped_column(String, nullable=True)
     competition_round: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Huf-Validierung (R5.3): {"start_frame", "end_frame"} des Prüfabschnitts
+    validation_segment: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )

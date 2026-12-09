@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import CORS_ORIGINS, MAX_UPLOAD_MB, SECRET_KEY, _DEFAULT_SECRET
 from .core import _recover_completed_jobs, _recover_unfinished_jobs, logger
 from .migrations import run_migrations
-from .routers import jobs, analysis, auth, annotations, export, training, admin
+from .routers import jobs, analysis, auth, annotations, export, training, admin, validation
 
 app = FastAPI(title="Töltonaut API", version="0.1.0", docs_url="/api/docs", redoc_url="/api/redoc")
 app.add_middleware(
@@ -66,3 +66,4 @@ app.include_router(annotations.router)
 app.include_router(export.router)
 app.include_router(training.router)
 app.include_router(admin.router)
+app.include_router(validation.router)
