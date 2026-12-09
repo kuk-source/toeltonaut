@@ -7,7 +7,8 @@ import pytest
 from fastapi import HTTPException
 
 from app.auth import get_current_user
-from app.main import _require_owner, app
+from app.core import _require_owner
+from app.main import app
 
 ADMIN_ROUTES = [
     ("delete", "/api/admin/reset"),

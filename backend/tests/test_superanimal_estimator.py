@@ -63,7 +63,7 @@ def test_to_horse10_uses_paw_for_fetlock_and_picks_confident_source():
 def test_hoof_y_relative_to_box_only_when_enabled():
     from types import SimpleNamespace
 
-    from app.main import _has_box, _hoof_y
+    from app.routers.analysis import _has_box, _hoof_y
 
     f = SimpleNamespace(bbox_y1=0.4, bbox_y2=0.8)
     assert _has_box(f)

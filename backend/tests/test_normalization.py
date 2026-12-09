@@ -2,7 +2,7 @@ import pytest
 
 
 # Import after env vars set by conftest.py
-from app.main import _normalize_gait, _normalize_angle
+from app.core import _normalize_gait, _normalize_angle
 
 
 class TestNormalizeGait:

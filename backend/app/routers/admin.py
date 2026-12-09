@@ -1,0 +1,235 @@
+import asyncio
+import io
+import json
+import threading
+import uuid
+import zipfile
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import BackgroundTasks, Depends, HTTPException
+from fastapi.responses import FileResponse, Response
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..auth import (require_admin)
+from ..config import OUTPUTS_DIR, UPLOADS_DIR
+from ..database import get_db
+from ..db_models import Annotation, Frame, Keypoint, User, Video
+from ..models import (
+    DatasetImportRequest, DatasetImportResponse,
+)
+from fastapi import APIRouter
+from ..core import _DB_URL_SYNC, _lock, jobs, logger
+
+router = APIRouter()
+
+
+@router.post("/api/admin/import-dataset", response_model=DatasetImportResponse)
+async def admin_import_dataset(
+    req: DatasetImportRequest,
+    background_tasks: BackgroundTasks,
+    _admin: User = Depends(require_admin),
+) -> DatasetImportResponse:
+    """Startet einen asynchronen Wikimedia-Bild-Import.
+
+    Lädt lizenzgeprüfte Bilder (CC BY / CC BY-SA) von Wikimedia Commons herunter
+    und legt für jedes Bild einen Video- und Frame-0-Eintrag in der DB an –
+    bereit zum Annotieren im Annotations-Tool.
+
+    Body:
+        source:     "wikimedia" (derzeit einzige Option)
+        category:   Wikimedia-Kategoriename ohne "Category:"-Präfix
+        max_images: Maximale Anzahl Bilder (1–200)
+
+    Returns:
+        import_job_id: eindeutige ID für diesen Import-Lauf
+        status:        "started"
+        message:       Beschreibung
+    """
+    if req.source != "wikimedia":
+        raise HTTPException(400, f"Unbekannte Quelle: {req.source!r}. Erlaubt: 'wikimedia'")
+    if not (1 <= req.max_images <= 200):
+        raise HTTPException(422, "max_images muss zwischen 1 und 200 liegen.")
+
+    import_job_id = str(uuid.uuid4())
+
+    def _run_import() -> None:
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
+        try:
+            from backend.scripts.import_dataset import run_import
+        except ImportError:
+            # Fallback: direkter relativer Import wenn als Package gestartet
+            from scripts.import_dataset import run_import  # type: ignore[no-redef]
+
+        logger.info(
+            "Dataset-Import gestartet: import_job_id=%s category=%r max=%d",
+            import_job_id, req.category, req.max_images,
+        )
+        try:
+            stats = run_import(
+                category=req.category,
+                max_images=req.max_images,
+                output_dir=OUTPUTS_DIR,
+                db_url=_DB_URL_SYNC,
+                dry_run=False,
+            )
+            logger.info(
+                "Dataset-Import abgeschlossen: import_job_id=%s downloaded=%d skipped=%d errors=%d",
+                import_job_id,
+                stats.get("downloaded", 0),
+                stats.get("skipped", 0),
+                stats.get("errors", 0),
+            )
+        except Exception:
+            logger.exception("Dataset-Import fehlgeschlagen: import_job_id=%s", import_job_id)
+
+    background_tasks.add_task(
+        lambda: threading.Thread(target=_run_import, daemon=True, name=f"dataset-import-{import_job_id[:8]}").start()
+    )
+
+    return DatasetImportResponse(
+        import_job_id=import_job_id,
+        status="started",
+        message=f"Import gestartet: Category:{req.category}, max. {req.max_images} Bilder.",
+    )
+
+
+@router.delete("/api/admin/reset", response_model=dict)
+async def admin_reset_all(
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> dict:
+    """Löscht ALLE Videos, Frames, Keypoints, Annotationen und Output-Dateien."""
+    result = await db.execute(delete(Video))
+    await db.commit()
+
+    with _lock:
+        jobs.clear()
+
+    deleted_files = 0
+    for p in OUTPUTS_DIR.glob("*"):
+        if p.is_file():
+            p.unlink(missing_ok=True)
+            deleted_files += 1
+    for p in UPLOADS_DIR.glob("*"):
+        if p.is_file():
+            p.unlink(missing_ok=True)
+
+    logger.warning("Admin-Reset: %d Videos und %d Dateien gelöscht", result.rowcount, deleted_files)
+    return {"deleted_videos": result.rowcount, "deleted_files": deleted_files}
+
+
+def _video_to_dict(v: "Video") -> dict:
+    return {
+        "job_id": v.job_id,
+        "filename": v.filename,
+        "horse_name": v.horse_name,
+        "gait_label": v.gait_label,
+        "gait_detected": v.gait_detected,
+        "status": v.status,
+        "training_consent": v.training_consent,
+        "is_training_contribution": v.is_training_contribution,
+        "output_path": v.output_path,
+        "created_at": v.created_at.isoformat() if v.created_at else None,
+    }
+
+
+@router.get("/api/admin/backup/full")
+async def admin_backup_full(
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> FileResponse:
+    """ZIP: alle analysierten Videos + vollständiger DB-Export."""
+    import tempfile
+
+    v_result = await db.execute(select(Video))
+    videos_json = json.dumps(
+        [_video_to_dict(v) for v in v_result.scalars().all()],
+        ensure_ascii=False, indent=2, default=str,
+    )
+
+    def build() -> str:
+        tmp = tempfile.mktemp(suffix=".zip")
+        with zipfile.ZipFile(tmp, "w") as zf:
+            zf.writestr("db/videos.json", videos_json, compress_type=zipfile.ZIP_DEFLATED)
+            for mp4 in OUTPUTS_DIR.glob("*.mp4"):
+                zf.write(str(mp4), f"videos/{mp4.name}", compress_type=zipfile.ZIP_STORED)
+        return tmp
+
+    zip_path = await asyncio.get_running_loop().run_in_executor(None, build)
+    background_tasks.add_task(lambda: Path(zip_path).unlink(missing_ok=True))
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return FileResponse(
+        zip_path,
+        media_type="application/zip",
+        filename=f"toeltonaut_backup_full_{ts}.zip",
+    )
+
+
+@router.get("/api/admin/backup/learned")
+async def admin_backup_learned(
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> Response:
+    """ZIP: Keypoints + Annotationen aller freigegebenen Videos (kein Videomaterial)."""
+    v_result = await db.execute(
+        select(Video).where(Video.training_consent == True)  # noqa: E712
+    )
+    videos = v_result.scalars().all()
+    if not videos:
+        raise HTTPException(404, "Keine freigegebenen Videos vorhanden.")
+
+    video_ids = [v.job_id for v in videos]
+
+    f_result = await db.execute(
+        select(Frame)
+        .where(Frame.video_id.in_(video_ids))
+        .order_by(Frame.video_id, Frame.frame_nr)
+    )
+    frames = f_result.scalars().all()
+    frame_ids = [f.id for f in frames]
+
+    kp_result = await db.execute(select(Keypoint).where(Keypoint.frame_id.in_(frame_ids)))
+    kp_by_frame: dict[int, list] = {}
+    for kp in kp_result.scalars().all():
+        if isinstance(kp.data, list):
+            kp_by_frame.setdefault(kp.frame_id, []).extend(kp.data)
+
+    ann_result = await db.execute(select(Annotation).where(Annotation.frame_id.in_(frame_ids)))
+    ann_by_frame: dict[int, list] = {
+        ann.frame_id: (ann.keypoints if isinstance(ann.keypoints, list) else [])
+        for ann in ann_result.scalars().all()
+    }
+
+    frames_by_video: dict[str, list] = {}
+    for f in frames:
+        frames_by_video.setdefault(f.video_id, []).append({
+            "frame_nr": f.frame_nr,
+            "timestamp_ms": f.timestamp_ms,
+            "gait": f.gait,
+            "is_side_view": f.is_side_view,
+            "keypoints": kp_by_frame.get(f.id, []),
+            "annotation": ann_by_frame.get(f.id),
+        })
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "metadata.json",
+            json.dumps([_video_to_dict(v) for v in videos], ensure_ascii=False, indent=2, default=str),
+        )
+        for vid_id, vid_frames in frames_by_video.items():
+            zf.writestr(
+                f"keypoints/{vid_id}.json",
+                json.dumps(vid_frames, ensure_ascii=False, default=str),
+            )
+
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="toeltonaut_backup_learned_{ts}.zip"'},
+    )
