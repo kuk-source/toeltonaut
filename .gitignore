@@ -39,3 +39,6 @@ temp/
 
 # Debug-Skripte
 backend/app/debug_tracking.py
+
+# Lokale DB-Sicherungen
+backups/

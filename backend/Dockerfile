@@ -130,6 +130,7 @@ o = s.run(None, {'input': np.zeros((1, 3, 256, 256), np.float32)})[0]; \
 assert o.shape == (1, 39, 64, 64), o.shape; print('SuperAnimal ONNX OK', o.shape)"
 
 # ── App-Code (nach Modellen – so wird der Modell-Layer gecacht) ───────────────
+COPY alembic.ini ./
 COPY app/ ./app/
 
 EXPOSE 8000

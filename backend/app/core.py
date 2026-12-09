@@ -89,7 +89,7 @@ def _normalize_angle(value: str | None) -> str | None:
 def _recover_completed_jobs() -> None:
     """Stellt Jobs aus DB (primär) + Dateisystem (Fallback) wieder her.
 
-    DB ist die einzige persistente Quelle. Wird im startup-Event nach init_db()
+    DB ist die einzige persistente Quelle. Wird im startup-Event nach den Alembic-Migrationen
     aufgerufen – dort existieren die Tabellen bereits garantiert.
     Für Videos, die nur auf dem Dateisystem liegen (alt, vor DB-Einführung),
     wird nachträglich ein DB-Eintrag angelegt, damit Annotationen funktionieren.

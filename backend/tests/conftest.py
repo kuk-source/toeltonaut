@@ -45,8 +45,7 @@ def client():
     from app.main import app
     from fastapi.testclient import TestClient
     with (
-        patch("app.main.init_db", new_callable=AsyncMock),
-        patch("app.main._migrate_add_training_columns"),
+        patch("app.main.run_migrations"),
     ):
         with TestClient(app, raise_server_exceptions=False) as c:
             yield c
