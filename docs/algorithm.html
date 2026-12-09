@@ -312,7 +312,7 @@
       </div>
       <p style="font-size:.75rem;color:var(--muted);margin-top:.6rem">
         VL = vorne links · VR = vorne rechts · HL = hinten links · HR = hinten rechts.
-        In v0.2 (MMPose Horse-10) stehen Indizes 0–21 vom Modell zur Verfügung; 22–30 werden weiterhin proportional ergänzt.
+        Historisch (v0.1/v0.2). Aktuell liefert SuperAnimal-Quadruped (ONNX) 39 Keypoints, die auf die 22 Punkte des Horse-10-Schemas (Indizes 0–21) abgebildet werden; proportionale Ergänzungen gibt es seit 12/2026 nicht mehr.
         Topline-Punkte (28–30) sind neu in v0.1.1 und verbessern die Gangart-Analyse ab v0.2.
       </p>
     </section>
@@ -516,7 +516,7 @@ bbox_bounce = var(y_center) / h²
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.9rem">
           <div style="font-weight:600;color:var(--green);font-size:.8rem;margin-bottom:.5rem">v0.2+ – LAP/DF aus ML-Keypoints</div>
           <p style="font-size:.8rem;color:var(--muted);margin-bottom:.6rem">
-            Echte MMPose-Keypoints variieren → Fesselgelenk-Trajektorien → Foot-On-Detektion per lokalem Y-Maximum.
+            Echte ML-Keypoints (heute SuperAnimal-Quadruped) variieren → Fesselgelenk-Trajektorien → Foot-On-Detektion (seit Sprint 1 über die gemeinsame Huf-Zeitreihe mit adaptiver Bodenlinie, <code>app/timeseries.py</code>).
           </p>
           <div class="formula-box" style="font-size:.76rem">
 Foot-On: lokales Y-Maximum (Huf am Boden)<br>
@@ -597,19 +597,20 @@ T_stride: LH_FO[k+1] − LH_FO[k]
     <section id="tolt-scoring" style="margin-bottom:2.5rem">
       <div class="section-title">Tölt-Scoring</div>
       <p style="margin-bottom:.75rem">
-        Der Tölt-Score (0–10, Schrittweite 0,5 wie FEIF) berechnet sich aus:
+        Seit der Review-Umsetzung (12/2026) stehen <strong>Rohmetriken</strong> vorn: Beat-Abweichung (je Zyklus die größte Abweichung eines Beat-Abstands von 25&nbsp;% des Zyklus; Median und p90), LAP und Anteil Zyklen mit Einlage – jeweils mit Bootstrap-Bereich [p5, p95] über die Schrittzyklen (200 Ziehungen, Seed 0) und je Durchgang. Die Note (0–10, Schrittweite 0,5 wie FEIF) ist nur ein <strong>Richtwert, nicht an Richterurteilen kalibriert</strong>:
       </p>
       <div class="formula-box">
-Score = 7,0<br>
-      + Takt-Regelmäßigkeit × 2,0<br>
-      − Trabeinlagen × 1,5<br>
-      − Pass-Einlagen × 0,8<br>
-      − unregelmäßige Takt-Intervalle × 0,3
+Richtwert = 7,0<br>
+      + Takt-Komponente (−2 … +2)<br>
+      − Trabeinlagen × 1,0 (max. 3)<br>
+      − Pass-Einlagen × 0,8 (max. 3)<br>
+      − aus der Gangart (1–3 Punkte, danach Obergrenze 6,5 / 7,5)
       </div>
       <p style="font-size:.82rem;color:var(--muted);margin-top:.75rem">
-        <strong>Takt-Regelmäßigkeit</strong> = 1 − CV/0,5, wobei CV der Variationskoeffizient der Auftrittszeitabstände ist.
-        Bei perfekt gleichmäßigem Takt ist CV ≈ 0 → Regelmäßigkeit ≈ 1,0 → +2 Punkte.
-        Takt-Unregelmäßigkeit &gt; 20 % vom Median zählt als Fehler.
+        <strong>Takt-Komponente</strong> = 2 × (1 − CV/0,25), begrenzt auf ±2. CV = Variationskoeffizient der Beat-Abstände <em>relativ zur jeweiligen Zyklusdauer</em> – Tempowechsel zählen nicht als Taktfehler. Früher gab es zusätzlich einen Abzug je „unregelmäßigem“ Zyklus; das zählte dieselbe Abweichung doppelt und entfällt. „Unregelmäßiger Takt“ (Abweichung &gt; 10&nbsp;% des Zyklus) ist nur noch ein Hinweis.
+        Ein systematisch verlängertes Beat-Intervall auf einer Körperseite (z.&nbsp;B. VR→HL am Kappi-Video, evtl. Okklusion der verdeckten Seite) wird als <code>takt_systematisch</code> gemeldet und aus der Takt-Komponente herausgerechnet.
+        Zyklen mit Diagonal-Fußfolge (LAP außerhalb 0–50&nbsp;%) gelten als mögliche Bein-Verwechslung und werden nicht bewertet.
+        Der Kontaktanteil (DF) wird roh ausgegeben (unteres Hubviertel, nicht validiert) – ohne Reiter-Korrektur.
       </p>
     </section>
 
@@ -617,26 +618,26 @@ Score = 7,0<br>
     <section id="versions" style="margin-bottom:2rem">
       <div class="section-title">Versionen der Skelett-Erkennung</div>
       <div style="display:grid;gap:1rem">
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem">
+          <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem">
+            <span style="background:var(--surface2);color:var(--muted);padding:.15rem .5rem;border-radius:4px;font-size:.75rem;font-weight:700">v0.1 / v0.2 – Entfernt</span>
+            <strong style="color:var(--white)">Proportionale Keypoints · MMPose/ONNX HRNet-W32 Horse-10</strong>
+          </div>
+          <p style="font-size:.82rem;color:var(--muted)">Proportionale Schätzung aus der Bounding Box (LAP/DF nicht berechenbar) und das Horse-10-Modell (auf Islandpferden mit Reiter unzuverlässig, Benchmark 12/2026). Beide seit dem Review 12/2026 entfernt; das Horse-10-<em>Schema</em> (22 KP) bleibt als Ausgabeformat.</p>
+        </div>
         <div style="background:var(--surface);border:1px solid var(--green);border-radius:var(--radius);padding:1rem">
           <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem">
-            <span style="background:var(--green);color:#1A1A2E;padding:.15rem .5rem;border-radius:4px;font-size:.75rem;font-weight:700">v0.1 – Aktiv</span>
-            <strong style="color:var(--white)">Proportionale Schätzung (31 KP)</strong>
+            <span style="background:var(--green);color:#1A1A2E;padding:.15rem .5rem;border-radius:4px;font-size:.75rem;font-weight:700">Aktiv</span>
+            <strong style="color:var(--white)">DeepLabCut SuperAnimal-Quadruped HRNet-W32 (ONNX)</strong>
           </div>
-          <p style="font-size:.82rem;color:var(--muted)">Alle 31 Keypoints (28 Gelenke + 3 Topline-Punkte: Genick, Rückenmitte, Kruppe) aus Bounding Box. Kein ML-Modell nötig. Gangart-Erkennung über Bbox-Bewegungsfeatures. Winkel-Features vorbereitet für v0.2.</p>
+          <p style="font-size:.82rem;color:var(--muted)">39 Keypoints, abgebildet auf das Horse-10-Schema; Heatmap-argmax mit Sub-Pixel-Verfeinerung. Einziger Pose-Pfad – nicht ladbar → Analyse endet mit Fehler (kein stiller Fallback). Modell und SHA-256 der Gewichte werden je Video gespeichert.</p>
         </div>
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem">
           <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem">
-            <span style="background:var(--surface2);color:var(--muted);padding:.15rem .5rem;border-radius:4px;font-size:.75rem;font-weight:700">v0.2 – Bereit</span>
-            <strong style="color:var(--white)">MMPose hrnet_w32_horse10 + LAP/DF-Klassifikation</strong>
+            <span style="background:var(--surface2);color:var(--muted);padding:.15rem .5rem;border-radius:4px;font-size:.75rem;font-weight:700">Später</span>
+            <strong style="color:var(--white)">SuperAnimal-Fine-Tuning</strong>
           </div>
-          <p style="font-size:.82rem;color:var(--muted)">ML-Modell mit mAP ≈ 88 (Horse-10). Indizes 0–21 vom Modell, 22–30 proportional. Gangart-Erkennung via LAP + Duty Factor aus Fesselgelenk-Trajektorien. FEIF-Tölt-Subklassifikation (passig/korrekt/trabig). Winkel-Features (Hock θ, Karpus θ) als Backup.</p>
-        </div>
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem">
-          <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem">
-            <span style="background:var(--surface2);color:var(--muted);padding:.15rem .5rem;border-radius:4px;font-size:.75rem;font-weight:700">v0.3 – Geplant</span>
-            <strong style="color:var(--white)">Fine-tuning + LSTM-Klassifikator</strong>
-          </div>
-          <p style="font-size:.82rem;color:var(--muted)">Custom-Training auf annotierten Islandpferd-Turnier-Videos mit allen 31 KP. Bi-LSTM oder XGBoost auf Keypoint-Zeitreihen trainiert (bis 91% Genauigkeit in IMU-Studien). Likelihood-Filterung (refineDLC) + Schrittzyklusnormierung (AutoGaitA).</p>
+          <p style="font-size:.82rem;color:var(--muted)">Nur falls die Huf-Validierung zeigt, dass der Keypoint-Fehler das Kontaktband (25&nbsp;% der Hubhöhe) übersteigt. Datenbasis: Annotationen + COCO-Export.</p>
         </div>
       </div>
     </section>
@@ -683,33 +684,32 @@ Score = 7,0<br>
         </p>
       </div>
 
-      <!-- 2 – MMPose HRNet-W32 -->
+      <!-- 2 – Pose-Estimation -->
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;margin-bottom:1rem">
-        <div style="font-weight:700;color:var(--primary);font-size:.9rem;margin-bottom:.4rem">② Pose-Estimation — MMPose HRNet-W32 + Horse-10</div>
+        <div style="font-weight:700;color:var(--primary);font-size:.9rem;margin-bottom:.4rem">② Pose-Estimation — DeepLabCut SuperAnimal-Quadruped (ONNX)</div>
         <p style="font-size:.83rem;color:var(--muted);margin-bottom:.6rem">
-          <strong style="color:var(--white)">Warum HRNet-W32 auf Horse-10?</strong>
-          Horse-10 (Oxford VGG, CC BY 4.0) ist das einzige öffentliche Datensatz mit 22 Pferde-Keypoints,
-          die explizit Fesselgelenke, Karpus, Sprunggelenk und Hüfte enthalten — genau die Gelenke, die für
-          LAP und Duty Factor benötigt werden. MMPose HRNet-W32 erreicht mAP ≈ 88 auf Horse-10 <em>ohne eigenes Training</em>.
-          DeepLabCut SuperAnimal-Quadruped bietet zwar 39 Keypoints, gibt die Fesselgelenke aber nicht als primäre
-          Ausgabe aus. YOLOv8-pose ist ausschließlich auf menschliche Körper vortrainiert.
+          <strong style="color:var(--white)">Warum SuperAnimal statt Horse-10?</strong>
+          Das früher genutzte HRNet-W32 auf Horse-10 lieferte am Kappi-Testvideo (Pferd mit Reiter) Huf-Konfidenzen von nur 0,05–0,5;
+          SuperAnimal-Quadruped (vortrainiert auf 40k+ Vierbeiner-Bildern) 0,81–0,86 (Benchmark R5.1, 12/2026).
+          Da SuperAnimal keinen Fesselgelenk-Punkt hat, wird der Huf-Punkt (<code>*_paw</code>) für Fesselgelenk und Huf des Horse-10-Schemas verwendet.
+          Seit 12/2026 ist SuperAnimal der einzige Pose-Pfad.
         </p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
           <div>
             <p style="font-size:.8rem;color:var(--muted);margin-bottom:.3rem"><strong style="color:var(--white)">Was:</strong></p>
             <ul style="font-size:.8rem;color:var(--muted);margin:0;padding-left:1.2rem;line-height:1.7">
-              <li>High-Resolution-Net mit 32 Kanälen</li>
-              <li>4×4 Subpixel-Heatmaps pro Keypoint</li>
-              <li>Konfidenz-Score pro KP (Likelihood-Filter möglich)</li>
-              <li>Apache 2.0 – kompatibel mit AGPL-3.0 des Gesamtprojekts</li>
+              <li>HRNet-W32, 256×256-Ausschnitt um die YOLO-Box, 39 Heatmaps 64×64</li>
+              <li>argmax + Sub-Pixel-Verfeinerung (Taylor 2. Ordnung, DARK-ähnlich)</li>
+              <li>Konfidenz je KP – taugt laut Review nicht als Okklusionsmaß</li>
+              <li>ONNX-Runtime auf der CPU, Export in einer eigenen Docker-Build-Stufe</li>
             </ul>
           </div>
           <div>
-            <p style="font-size:.8rem;color:var(--muted);margin-bottom:.3rem"><strong style="color:var(--white)">Datensatz-Wahl:</strong></p>
+            <p style="font-size:.8rem;color:var(--muted);margin-bottom:.3rem"><strong style="color:var(--white)">Lizenz / Daten:</strong></p>
             <ul style="font-size:.8rem;color:var(--muted);margin:0;padding-left:1.2rem;line-height:1.7">
-              <li>Horse-10 CC BY 4.0 – frei nutzbar</li>
-              <li>AP-10K CC BY-NC 4.0 – nur für Nicht-Kommerzialles Training</li>
-              <li>Animal Kingdom, EquineTrack: Anfrage/Forschungslizenz – ausgeschlossen</li>
+              <li>Gewichte „Modified MIT“ – nur akademisch/nicht-kommerziell</li>
+              <li>Horse-10 CC BY 4.0 – nur noch als Keypoint-Schema</li>
+              <li>AP-10K CC BY-NC 4.0 – nur für nicht-kommerzielles Training</li>
             </ul>
           </div>
         </div>

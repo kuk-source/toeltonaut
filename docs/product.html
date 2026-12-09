@@ -57,6 +57,8 @@
     <div class="sidebar-section">
       <div class="sidebar-label">Backlog</div>
       <a href="#revival">Wiederbelebung 2026/27</a>
+      <a href="#review-12-2026">Review 12/2026</a>
+      <a href="#user-tasks">Offene Nutzeraufgaben</a>
       <a href="#roadmap">Release-Roadmap</a>
       <a href="#epics">Alle Epics</a>
       <a href="#feature-status">Feature-Status</a>
@@ -186,6 +188,7 @@
 
     <section id="sprint2" class="section-anchor">
       <h2>Sprint B – MMPose + Konfidenz + Bulk-Export <span class="status-pill status-done" style="font-size:.75rem;">Abgeschlossen</span></h2>
+      <div class="callout callout-info"><strong>Historisch:</strong> MMPose, Horse-10-Modell, Fine-Tuning-Pipeline (Sprint D/J1/L) und Reiter-Maskierung (Sprint Q) sind seit dem Review 12/2026 entfernt – siehe <a href="#review-12-2026">Review 12/2026</a>.</div>
       <p style="color:var(--muted);">
         <strong>Ziel:</strong> Echte ML-Keypoints (MMPose HRNet-W32 Horse-10, 22 KP), korrekte Konfidenz-Scores,
         Sprunggelenk-Indizes für LAP/DF, Bulk-COCO-Export für Training.
@@ -686,7 +689,7 @@
             <strong>R3.1</strong> ✓ Admin-/Owner-Guards, Secret ohne Default, Upload-Limit im Stream, Ports auf 127.0.0.1.
             <strong>R3.2</strong> ✓ python-jose → PyJWT, passlib entfernt (bcrypt direkt), <code>npm audit fix</code>, Versionen per <code>backend/constraints.txt</code> gepinnt. <em>Vite 5 → 8 erledigt (09.12.2026, Node 22, <code>npm audit</code> 0 Meldungen).</em>
             <strong>R3.3</strong> ✓ Ein Worker mit Queue statt Thread pro Upload; Jobs ab Upload in der DB, Wiederaufnahme nach Neustart.
-            <strong>R3.5</strong> ✓ (09.12.2026) Volle Neuanalyse nur mit Originalvideo, Annotationen bleiben erhalten; Training und Videoverarbeitung über gemeinsamen CPU-Slot nacheinander.
+            <strong>R3.5</strong> ✓ (09.12.2026) Volle Neuanalyse nur mit Originalvideo, Annotationen bleiben erhalten. <em>Der gemeinsame CPU-Slot für Training und Videoverarbeitung wurde am selben Tag wieder entfernt, da es kein Training mehr gibt (Review W6/W7).</em>
             <strong>R3.4</strong> ✓ main.py in Router aufgeteilt, Alembic statt <code>ALTER TABLE</code>, DB als einzige Job-Quelle (kein In-Memory-Cache).</td><td><span class="status-pill status-done">✓ Fertig</span></td></tr>
           <tr><td>4 – FEIF 2026</td><td>
             <strong>R4.1</strong> ✓ „Aus der Gangart gefallen“ im Tölt: ≥ 2 aufeinanderfolgende Trab-/Pass-Zyklen, Dauer, Notenobergrenze 6,5/7,5 je Runde. Galopp-Sprünge ✓ (09.12.2026, ≥ 2 Zyklen gleicher Führung, nur synthetisch geprüft). Abzug nach FEIF 1–3 Punkte statt je Zyklus ✓. <em>Offen: „weniger als eine lange Seite getöltet → 0“ (Bahnlänge nicht messbar).</em>
@@ -695,16 +698,55 @@
             <strong>R4.4</strong> ✓ Disziplin und Runde beim Upload / im Metadaten-Dialog.
             <strong>R4.5</strong> ✓ Hinweis „keine offizielle FEIF-Bewertung“ in allen Score-Karten.</td><td><span class="status-pill status-done">✓ Fertig</span></td></tr>
           <tr><td>5 – Bessere Keypoints</td><td>
-            <strong>R5.1</strong> ✓ Benchmark SuperAnimal-Quadruped gegen Horse-10-HRNet am Kappi-Testvideo: Huf-Konfidenz 0,05–0,5 → 0,81–0,86. SuperAnimal ist seit 09.12.2026 Standard (<code>v0.3-superanimal</code>, ONNX im Image). Dazu Scorer-Korrekturen: Schräg-Erkennung aus Keypoints, Verwerfen unmöglicher Fußfolgen, Takt-Toleranz an die Messauflösung gekoppelt, Konfidenz-Fix → Kappi-Tölt 1,0 → 7,0 (nicht gegen ein Richterurteil validiert).
+            <strong>R5.1</strong> ✓ Benchmark SuperAnimal-Quadruped gegen Horse-10-HRNet am Kappi-Testvideo: Huf-Konfidenz 0,05–0,5 → 0,81–0,86. SuperAnimal ist seit 09.12.2026 Standard (ONNX im Image) und nach dem Review das einzige Pose-Modell. Dazu Scorer-Korrekturen: Schräg-Erkennung aus Keypoints, Verwerfen unmöglicher Fußfolgen, Takt-Toleranz an die Messauflösung gekoppelt, Konfidenz-Fix → Kappi-Tölt 1,0 → 7,0 (nicht gegen ein Richterurteil validiert; nach Review-Umsetzung 7,39 [7,06–7,67], siehe unten).
             <strong>R5.2</strong> Point-Tracking (CoTracker3, CC BY-NC) – <em>zurückgestellt</em>: Mit SuperAnimal vorerst nicht nötig. Der Benchmark-Lauf auf der CPU brauchte &gt;11&nbsp;GB RAM.
-            <strong>R5.3</strong> ✓ <em>Umgeplant 09.12.2026 – „erst messen“:</em> Huf-Validierung im Annotationstool (2-s-Prüfabschnitt, nur Fesselgelenke korrigieren, Vergleich Modell vs. Korrektur). Fine-Tuning mit Reiter-Frames nur, wenn der Huf-Fehler &gt; 25&nbsp;% der Hubhöhe liegt. <em>Offen: Korrektur der ~60 Kappi-Frames durch den Nutzer.</em>
+            <strong>R5.3</strong> ✓ <em>Umgeplant 09.12.2026 – „erst messen“:</em> Huf-Validierung im Annotationstool (nur Fesselgelenke korrigieren, Vergleich Modell vs. Korrektur). Nach Review W3 überarbeitet: 3 Prüfabschnitte à 2&nbsp;s (meiste Taktfehler, ohne Fehler, anderer Durchgang), mit angehängtem Original im Analyse-Raster von 60&nbsp;Hz, Vergleich gegen die Produktions-Zeitreihe, Foot-On-Zuordnung bei 40&nbsp;ms mit Versatz-Verteilung. Fine-Tuning nur, wenn der Huf-Fehler &gt; 25&nbsp;% der Hubhöhe liegt. <em>Offen: Der Nutzer muss die ~350 Kappi-Frames noch annotieren.</em>
             <strong>R5.4</strong> AGPL-freier Detektor (YOLOX/RTMDet, Apache-2.0) – <em>zurückgestellt</em>, nur relevant bei Weitergabe.
-            <em>Lizenz der SuperAnimal-Gewichte („Modified MIT“, nur akademisch/nicht-kommerziell, nicht übertragbar): Entscheidung 09.12.2026 – nur private Nutzung, Image wird vorerst nicht weitergegeben. Vor einer Weitergabe oder kommerziellen Nutzung die Autoren (Prof. Mathis, EPFL) fragen.</em></td><td><span class="status-pill status-wip">R5.1 + R5.3 (Werkzeug) fertig</span></td></tr>
+            <em>Lizenz der SuperAnimal-Gewichte („Modified MIT“, nur akademisch/nicht-kommerziell, nicht übertragbar): Entscheidung 09.12.2026 – nur private Nutzung, Image wird vorerst nicht weitergegeben. Vor einer Weitergabe oder kommerziellen Nutzung die Autoren (Prof. Mathis, EPFL) fragen.</em></td><td><span class="status-pill status-wip">R5.1 + R5.3 (Werkzeug, 60 Hz) fertig</span></td></tr>
           <tr><td>Rennpass</td><td><em>Zurückgestellt (09.12.2026), bis ein echtes Rennpass-Video vorliegt (ideal ≥60&nbsp;fps, besser ≥120&nbsp;fps).</em> Der Scorer bewertet nur noch erkannten Pass (sonst „Kein Rennpass erkannt“). Validiert ist er bisher nur an synthetischen Daten: Hufpunkte bei 9–12&nbsp;m/s, Bewegungsunschärfe und die Schwebephasen-Messung sind ungeprüft.</td><td><span class="status-pill status-planned">Zurückgestellt</span></td></tr>
           <tr><td>Später</td><td>Temporal-Classifier (TCN) als Ergänzung zur erklärbaren Heuristik; Video und IMU synchron aufnehmen, um Labels zu gewinnen; Kooperation mit Höfen bzw. Vereinen für Daten mit Einwilligung.</td><td><span class="status-pill status-planned">Backlog</span></td></tr>
         </tbody>
       </table></div>
       <p><strong>Leitprinzip:</strong> Lieber eine ehrliche, unsichere Zahl als eine präzise wirkende falsche. Jede Metrik zeigt künftig ihre Messunsicherheit und ihre Quelle.</p>
+    </section>
+
+    <!-- REVIEW 12/2026 -->
+    <section id="review-12-2026" class="section-anchor">
+      <h2>Review 12/2026 – Umsetzung <span class="status-pill status-done" style="font-size:.75rem;">Code fertig (09.12.2026)</span></h2>
+      <p>Ein unabhängiges Architektur-Review (09.12.2026) kam zum Schluss: Die Analysekette ist richtig gedacht, das Ziel „Tölt-Qualität objektiv messbar“ ist aber noch nicht belegt – es gibt keine Referenz für den echten Bodenkontakt, und die Note hing mehr an ungeprüften Konstanten als an der Messung. Umgesetzt ist, was sich im Code lösen ließ; K1 (Zeit-Referenz) braucht Aufnahmen des Nutzers.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Befund</th><th>Umsetzung</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><strong>K1</strong> Keine Ground Truth für den Bodenkontakt</td><td>Audio-Experiment am Kappi-Video negativ: kein Hufschlag hörbar (Musik, weicher Boden). Systematische VR→HL-Abweichung als Hinweis <code>takt_systematisch</code> ausgewiesen statt abgezogen.</td><td><span class="status-pill status-wip">Offen – braucht Aufnahmen</span></td></tr>
+          <tr><td><strong>K2</strong> <code>confidence</code> ist keine Messgüte</td><td>Heißt jetzt <code>data_coverage</code> (Alias bleibt). Bootstrap über die Zyklen (200, Seed 0): <code>score_range</code>, <code>lap_range</code>, <code>beat_deviation_range</code>.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>K3</strong> Unbelegte Konstanten, Doppelzählung</td><td>Eine Takt-Komponente (CV relativ zur Zyklusdauer) statt Bonus + Abzug; <code>unregelmaessiger_takt</code> nur Hinweis. Rohmetriken (Beat-Abweichung, LAP, Einlagen-Anteil) stehen vorn, die Note ist als „Richtwert, nicht an Richterurteilen kalibriert“ gekennzeichnet.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>W1</strong> Negative LAP als „passig (sicher)“</td><td>Fußfolge geprüft: Diagonalfolge → <code>fussfolge_nicht_lateral</code>, Zyklus nicht bewertet.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>W2</strong> Erfundene Reiter-Korrektur des DF</td><td><code>RIDER_DF_CORRECTION</code> entfernt; <code>df</code> = roher Kontaktanteil, als nicht validiert gekennzeichnet.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>W3</strong> Huf-Validierung prüft andere Pipeline</td><td>Original anhängen ohne Neuverarbeitung, 60-Hz-Raster, Produktions-Zeitreihe, 3 Abschnitte, <code>MATCH_MS</code> 120 → 40 mit Versatz-Verteilung.</td><td><span class="status-pill status-done">✓ (Annotation offen)</span></td></tr>
+          <tr><td><strong>W4</strong> Ganzzahliges Heatmap-argmax</td><td>Sub-Pixel-Dekodierung (Taylor 2. Ordnung, DARK-ähnlich).</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>W5</strong> Nicht reproduzierbar</td><td><code>pose_model</code>/<code>pose_model_sha256</code> je Video (Alembic 0006), <code>scorer_version</code> (Git-SHA), Zeitstempel aus Video-PTS, kein stiller Pose-Fallback, <code>keep_original</code>.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>W6</strong> Training funktionsunfähig</td><td>Fine-Tuning (trainer, MLflow, Training-Endpunkte, TrainingManager) entfernt; Annotationen + COCO-Export bleiben.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>W7</strong> Überdimensionierung, toter Code</td><td>MMPose, Horse-10-Modell, Prop-Keypoints, <code>rider_masker</code>, <code>debug_tracking</code>, <code>cpu_slot</code>, tote Auth-UI-Komponenten entfernt; GaitDetector 1091 → ~470 Zeilen; Backend-Image 3,69 → 2,88 GB. Auth-Backend bleibt.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>W8</strong> Note über alle Durchgänge</td><td>Kennzahlen je Durchgang (<code>passes[]</code>, Lücke &gt; 1&nbsp;s trennt). Frei wählbarer Analyseabschnitt im UI noch offen.</td><td><span class="status-pill status-wip">Teilweise</span></td></tr>
+          <tr><td><strong>N1</strong> Facing-Bewegungsrichtung wirkungslos</td><td>Bug behoben.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>N2</strong> Redundante Bedingung in <code>_ground_y</code></td><td>Mit dem alten Pfad entfallen.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>N3</strong> Golden-Tests ohne realistisches Rauschen</td><td>Neue Tests (<code>test_tolt_honest.py</code>, <code>test_pose_pipeline.py</code>) inkl. Bein-Verwechslung; 200 Tests grün.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>N4</strong> <code>video_processor</code>/<code>pose_factory</code> ohne Tests</td><td><code>test_pose_pipeline.py</code>: <code>pose_factory</code> ohne Fallback, Sub-Pixel-Dekodierung, <code>FrameClock</code>.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>N5</strong> Unbenutzter MMPose-Import</td><td>Entfernt (<code>horse10_schema</code>).</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>N6</strong> <code>on_event</code>, <code>utcnow</code> veraltet</td><td><code>lifespan</code>, zeitzonenbewusstes <code>datetime.now</code>.</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>N7</strong> Gewichte ohne Prüfsumme</td><td>SHA-256-Prüfung der SuperAnimal-ONNX im Dockerfile (<code>SUPERANIMAL_ONNX_SHA256</code>).</td><td><span class="status-pill status-done">✓</span></td></tr>
+          <tr><td><strong>N8</strong> Unsichere Klasse als „korrekt“ gezeigt</td><td><code>subclassification_candidates</code>; das UI zeigt bei unsicherer Klasse die möglichen Klassen.</td><td><span class="status-pill status-done">✓</span></td></tr>
+        </tbody>
+      </table></div>
+      <p><strong>Wirkung am Kappi-Testvideo:</strong> Richtwert 6,02 → 7,39 [7,06–7,67]. Ursache ist nicht ein besseres Pferd, sondern die Doppelzählung der Beat-Abweichung (Bonus + Abzug) entfällt, und die systematische VR→HL-Abweichung (≈ 32&nbsp;% statt 25&nbsp;%, verdeckte Seite) wird nicht mehr abgezogen. Weiterhin nicht gegen ein Richterurteil validiert.</p>
+
+      <h3 id="user-tasks">Offene Nutzeraufgaben</h3>
+      <ul>
+        <li><strong>Huf-Validierung annotieren:</strong> Kappi-Original anhängen (falls noch nicht geschehen), dann in den 3 Abschnitten ~350 Frames (60&nbsp;Hz) die Fesselgelenke korrigieren.</li>
+        <li><strong>Kappi in Gegenrichtung aufnehmen:</strong> klärt, ob die VR→HL-Asymmetrie ein Artefakt der verdeckten Seite ist (dann wandert sie auf die andere Seite) oder echt.</li>
+        <li><strong>Zeitreferenz für den Bodenkontakt (K1):</strong> Zeitlupe (Handy, 240&nbsp;fps) oder Audio auf hartem Boden <em>ohne Musik</em>. Das Audio-Experiment am Kappi-Video war negativ (Bericht <code>temp/audio-referenz-kappi.md</code>).</li>
+        <li><strong>Weitere Videos mit Richterurteil:</strong> mehrere Pferde, seitlich 90°, ≥ 60&nbsp;fps, mit bekannter FEIF-Note oder Trainerurteil – Voraussetzung, um Schwellen und Notenskala zu kalibrieren.</li>
+      </ul>
     </section>
 
     <!-- ROADMAP -->
@@ -723,13 +765,13 @@
             <td><strong>v0.2 – Tölt-Analyse</strong></td>
             <td><span class="status-pill status-done">Implementiert</span></td>
             <td>Bewerten</td>
-            <td>Analyse-Dashboard, Takt-Timeline, LAP/DF-Scores, Tölt-Subklassifikation, MMPose 22 KP, Auth, Annotationstool, LernStatus, Export, Reset</td>
+            <td>Analyse-Dashboard, Takt-Timeline, LAP/DF-Scores, Tölt-Subklassifikation, MMPose 22 KP (seit 12/2026 durch SuperAnimal ersetzt), Auth, Annotationstool, LernStatus, Export, Reset</td>
           </tr>
           <tr>
             <td><strong>v0.3 – Fine-tuning</strong></td>
             <td><span class="status-pill status-done">Abgeschlossen</span></td>
             <td>Lernen</td>
-            <td>Fine-tuning Pipeline (trainer.py, CPU-on head-only), TrainingManager-UI, pyyaml/mlflow, DB-Rollback nach Neustart</td>
+            <td>Fine-tuning Pipeline (trainer.py, CPU-on head-only), TrainingManager-UI, pyyaml/mlflow, DB-Rollback nach Neustart – <em>entfernt 12/2026 (mit SuperAnimal nicht lauffähig)</em></td>
           </tr>
           <tr>
             <td><strong>Sprint G – Analyse-Präzision</strong></td>
@@ -780,9 +822,9 @@
         <thead><tr><th>Story</th><th>Beschreibung</th><th>SP</th><th>Status</th></tr></thead>
         <tbody>
           <tr><td>US-2.0</td><td>Gangart-Erkennung: aktuelle Gangart live im Video einblenden (mit Debounce 10 Frames)</td><td>5</td><td><span class="status-pill status-done">✓ v0.2 aktiv, Debounce gegen Flackern</span></td></tr>
-          <tr><td>US-2.1</td><td>22-KP Skelett-Erkennung via MMPose HRNet-W32, farblich nach Körperzone differenziert</td><td>13</td><td><span class="status-pill status-done">✓ MMPose v0.2 aktiv, Overlay in VideoPlayer + AnnotationTool</span></td></tr>
+          <tr><td>US-2.1</td><td>22-KP Skelett-Erkennung (Horse-10-Schema), farblich nach Körperzone differenziert</td><td>13</td><td><span class="status-pill status-done">✓ SuperAnimal-Quadruped (ONNX) aktiv, Overlay in VideoPlayer + AnnotationTool</span></td></tr>
           <tr><td>US-2.1b</td><td>Focus-Lock: konsistentes Fokuspferd über alle Frames (Zentrum-Distanz-Tracking); Algorithmus + Annotations-UI referenzieren dasselbe Pferd</td><td>2</td><td><span class="status-pill status-done">✓ video_processor.py locked_cx/cy</span></td></tr>
-          <tr><td>US-2.2</td><td>Tölt-Analyse: LAP/DF, Trabeinlagen, Takt-Score, Subklassifikation</td><td>8</td><td><span class="status-pill status-done">✓ Erweitert – refineDLC-Pipeline + LAP/DF-Fixes (Sprint M); Sprunggelenke aus DF entfernt</span></td></tr>
+          <tr><td>US-2.2</td><td>Tölt-Analyse: LAP/DF, Trabeinlagen, Takt-Score, Subklassifikation</td><td>8</td><td><span class="status-pill status-done">✓ Rohmetriken mit Bootstrap-Bereich, je Durchgang, Fußfolge-Prüfung; Note = unkalibrierter Richtwert (Review 12/2026)</span></td></tr>
           <tr><td>US-2.3</td><td>Rennpass-Analyse: Lateral-Sync, Pass-Score, Geschwindigkeit</td><td>8</td><td><span class="status-pill status-done">✓ Backend + Frontend (RennpassScoreCard)</span></td></tr>
         </tbody>
       </table></div>
@@ -804,7 +846,7 @@
         <tbody>
           <tr><td>US-4.0</td><td>Lern-Video hochladen: Gangart-Label, Keypoints in DB; LernStatus-Anzeige (Statistik-Kacheln, Gangart-Verteilung)</td><td>3</td><td><span class="status-pill status-done">✓ Backend + Frontend (LernStatus-Komponente)</span></td></tr>
           <tr><td>US-4.1</td><td>Browser-Annotationstool: Keypoints korrigieren, Zoom/Pan, Skelett-Overlay, COCO-JSON-Export, Unsaved-Changes-Dialog, Konfidenz-Farbkodierung (Rot/Orange/Grün/Blau), Onion-Skin Ghost (G), Symmetrie-Spiegelung (S), Tastatur-Navigation A/D, Undo/Redo, Tab → unsicherster KP</td><td>13</td><td><span class="status-pill status-done">✓ Vollständig + Sprint-M-Erweiterungen (Konfidenz-Farben, Ghost, Spiegelung)</span></td></tr>
-          <tr><td>US-4.2</td><td>Modellversionen verwalten, Rollback</td><td>5</td><td><span class="status-pill status-done">✓ Rollback-UI (AKTIV-Badge, „Rollback auf dieses Modell"-Button) + DB-Fallback nach Neustart</span></td></tr>
+          <tr><td>US-4.2</td><td>Modellversionen verwalten, Rollback</td><td>5</td><td><span class="status-pill status-planned">Entfernt 12/2026 – nur noch Nachweis: pose_model + SHA-256 je Video, scorer_version</span></td></tr>
           <tr><td>US-4.3</td><td>PostgreSQL-Schema: videos/frames/keypoints/annotations/training_jobs</td><td>8</td><td><span class="status-pill status-done">✓ DB-Modelle implementiert</span></td></tr>
         </tbody>
       </table></div>
@@ -823,7 +865,7 @@
         <thead><tr><th>Story</th><th>Beschreibung</th><th>SP</th><th>Status</th></tr></thead>
         <tbody>
           <tr><td>US-6.1</td><td>FastAPI + PostgreSQL + Docker</td><td>8</td><td><span class="status-pill status-done">✓ Vollständig</span></td></tr>
-          <tr><td>US-6.2</td><td>YOLOv8 v0.1 + MMPose HRNet-W32 v0.2, per config.yaml umschaltbar</td><td>8</td><td><span class="status-pill status-done">✓ MMPose aktiv, Fine-tuning v0.3 via activate_model</span></td></tr>
+          <tr><td>US-6.2</td><td>YOLOv8 v0.1 + MMPose HRNet-W32 v0.2, per config.yaml umschaltbar</td><td>8</td><td><span class="status-pill status-done">✓ Ersetzt: YOLOv8 + SuperAnimal-Quadruped als einziger Pose-Pfad (12/2026)</span></td></tr>
           <tr><td>US-6.3</td><td>OpenCV + imageio-ffmpeg, Zwei-Stufen-Encoding</td><td>5</td><td><span class="status-pill status-done">✓ Vollständig</span></td></tr>
           <tr><td>US-6.4</td><td>React 18 + TypeScript + Vite + Tailwind</td><td>13</td><td><span class="status-pill status-done">✓ Vollständig</span></td></tr>
         </tbody>
@@ -847,11 +889,14 @@
         <tbody>
           <tr><td>Video-Upload &amp; Verarbeitung</td><td>✓</td><td>✓</td><td>✓</td></tr>
           <tr><td>YOLO BBox-Erkennung</td><td>✓</td><td>✓ (Overlay)</td><td>✓</td></tr>
-          <tr><td>Proportionale Keypoints (v0.1 Fallback)</td><td>✓</td><td>✓ (Overlay)</td><td>✓</td></tr>
-          <tr><td>MMPose HRNet-W32 22 KP (v0.2)</td><td>✓ aktiv</td><td>✓ Overlay VideoPlayer + AnnotationTool</td><td>✓</td></tr>
+          <tr><td>Proportionale Keypoints (v0.1 Fallback)</td><td>Entfernt 12/2026</td><td>–</td><td>–</td></tr>
+          <tr><td>MMPose HRNet-W32 22 KP (v0.2)</td><td>Entfernt 12/2026</td><td>–</td><td>–</td></tr>
+          <tr><td>SuperAnimal-Quadruped (ONNX) → Horse-10-Schema, Sub-Pixel, kein Fallback</td><td>✓ einziger Pose-Pfad</td><td>✓ Overlay VideoPlayer + AnnotationTool</td><td>✓ R5.1 / Review</td></tr>
           <tr><td>Gangart-Overlay im Video</td><td>✓</td><td>✓</td><td>✓</td></tr>
           <tr><td>LAP/DF Berechnung (v0.2)</td><td>✓</td><td>✓ ToltScoreCard (Badge + Wert)</td><td>✓ Sprint C</td></tr>
-          <tr><td>Tölt-Score (FEIF)</td><td>✓</td><td>✓ ToltScoreCard verdrahtet</td><td>✓ Sprint A</td></tr>
+          <tr><td>Tölt-Score (FEIF-orientiert)</td><td>✓ Rohmetriken + Bootstrap, Richtwert-Note</td><td>✓ ToltScoreCard: Rohmetriken vorn, Note mit Bereich</td><td>✓ Sprint A / Review</td></tr>
+          <tr><td>Huf-Validierung (R5.3)</td><td>✓ 3 Abschnitte, 60 Hz mit Original, MATCH 40 ms</td><td>✓ HoofValidationPanel</td><td>✓ Werkzeug – Annotation offen</td></tr>
+          <tr><td>Versionierung je Analyse (pose_model, sha256, scorer_version)</td><td>✓ Alembic 0006, GIT_SHA</td><td>–</td><td>✓ Review W5</td></tr>
           <tr><td>Tölt-Subklassifikation (passig/trabig)</td><td>✓</td><td>✓ farbige Badge in ToltScoreCard</td><td>✓ Sprint C</td></tr>
           <tr><td>Rennpass-Score</td><td>✓</td><td>✓ RennpassScoreCard verdrahtet</td><td>✓ Sprint A</td></tr>
           <tr><td>Takt-Timeline (4 Spuren)</td><td>✓</td><td>✓ Timeline-Seek + FPS-Sync + Fehler-Click</td><td>✓ Sprint C</td></tr>
@@ -860,28 +905,28 @@
           <tr><td>Frame-Navigation + Keypoints</td><td>✓</td><td>✓ direkter Frame-Input in VideoPlayer (Sprint C)</td><td>✓ Sprint C</td></tr>
           <tr><td>Annotationstool (Keypoint-Korrektur)</td><td>✓ API</td><td>✓ vollständig verdrahtet</td><td>✓</td></tr>
           <tr><td>COCO-JSON Export (Einzel)</td><td>✓ /api/export-coco/{job_id}</td><td>✓ Export-Link in VideoLibrary</td><td>✓</td></tr>
-          <tr><td>Bulk COCO Export (alle Training-Videos)</td><td>✓ /api/training/export-bulk</td><td>✓ Button im Training-Manager</td><td>✓</td></tr>
-          <tr><td>MMPose echte Konfidenz-Scores</td><td>✓ keypoint_scores gespeichert</td><td>✓ Unsichere KP hervorgehoben (&lt;50%)</td><td>✓</td></tr>
+          <tr><td>Bulk COCO Export (alle Training-Videos)</td><td>✓ /api/training/export-bulk (Admin)</td><td>– (Training-Manager entfernt)</td><td>✓</td></tr>
+          <tr><td>Echte Keypoint-Konfidenz-Scores</td><td>✓ gespeichert (SuperAnimal)</td><td>✓ Unsichere KP hervorgehoben (&lt;50%)</td><td>✓</td></tr>
           <tr><td>Sprunggelenk-Indizes (Horse-10)</td><td>✓ B3: korrekte Indizes 13/18</td><td>–</td><td>✓</td></tr>
           <tr><td>Stats-Dashboard / LernStatus</td><td>✓ API</td><td>✓ LernStatus-Komponente</td><td>✓</td></tr>
-          <tr><td>Training-Manager (Fine-tuning starten)</td><td>✓ start/status/activate API</td><td>✓ Start-Button, Fortschrittsbalken, Aktivieren-Button</td><td>✓ Sprint D</td></tr>
-          <tr><td>Fine-tuning Pipeline (trainer.py)</td><td>✓ CPU head-only, MLflow, Early Stopping</td><td>–</td><td>✓ Sprint D</td></tr>
+          <tr><td>Training-Manager (Fine-tuning starten)</td><td>Entfernt 12/2026</td><td>Entfernt</td><td>–</td></tr>
+          <tr><td>Fine-tuning Pipeline (trainer.py, MLflow)</td><td>Entfernt 12/2026 – Annotationen + COCO-Export bleiben als Datenbasis</td><td>–</td><td>–</td></tr>
           <tr><td>JSONL-Keypoint-Export</td><td>✓ /api/export/{job_id}</td><td>✓ Download-Link in VideoLibrary</td><td>✓</td></tr>
           <tr><td>Annotations-Reset</td><td>✓ DELETE /api/annotations/{job_id}</td><td>✓ Reset-Button in VideoLibrary</td><td>✓</td></tr>
           <tr><td>Learning-Status API</td><td>✓ /api/learning-status</td><td>✓ LernStatus-Komponente</td><td>✓</td></tr>
-          <tr><td>Bodenreferenz Foot-On (Rolling Min, Sprint G)</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint G</td></tr>
+          <tr><td>Bodenreferenz Foot-On (Rolling Min, Sprint G)</td><td>Ersetzt 12/2026 – GaitDetector nur noch über <code>timeseries.py</code></td><td>–</td><td>✓ Sprint G</td></tr>
           <tr><td>Stockmaß-Eingabe <code>stockmass_cm</code> (Sprint G)</td><td>✓ DB + API</td><td>✓ Upload-Formular</td><td>✓ Sprint G</td></tr>
           <tr><td>Geschwindigkeitsschätzung <code>speed_ms</code> (Sprint G)</td><td>✓ gait_detector._compute_speed()</td><td>✓ ToltScoreCard + RennpassScoreCard</td><td>✓ Sprint G</td></tr>
           <tr><td>DSGVO-vollständig</td><td>Teilweise</td><td>–</td><td>v1.0</td></tr>
           <tr><td>i18n Deutsch + Englisch (react-i18next)</td><td>–</td><td>✓ LanguageSwitcher, 19 Komponenten</td><td>✓ Sprint H</td></tr>
           <tr><td>WCAG 2.1 AA Barrierefreiheit</td><td>–</td><td>✓ Kontrast, Focus-Styles, Skip-Link, ARIA, Live-Regions</td><td>✓ Sprint I</td></tr>
-          <tr><td>1-Klick-Training (TrainingManager)</td><td>✓ /api/training/start (COCO-ZIP intern)</td><td>✓ kombinierter Workflow-Button</td><td>✓ Sprint J1</td></tr>
+          <tr><td>1-Klick-Training (TrainingManager)</td><td>Entfernt 12/2026</td><td>Entfernt</td><td>–</td></tr>
           <tr><td>Keypoint-Overlay (VideoPlayer)</td><td>–</td><td>✓</td><td>✓</td></tr>
           <tr><td>Zoom/Pan Annotationstool</td><td>–</td><td>✓</td><td>✓</td></tr>
           <tr><td>Unsaved-Changes-Dialog</td><td>–</td><td>✓</td><td>✓</td></tr>
           <tr><td>requestVideoFrameCallback (kein Keypoint-Lag)</td><td>–</td><td>✓ VideoPlayer</td><td>✓ Post-v1.0</td></tr>
           <tr><td>Stride-Length Speed (kein Phantom-Speed)</td><td>✓ gait_detector._compute_speed()</td><td>✓ Score-Cards</td><td>✓ Post-v1.0</td></tr>
-          <tr><td>DF-Perzentil-Fix (kein falscher Schritt bei schnellem Tölt)</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Post-v1.0</td></tr>
+          <tr><td>DF-Perzentil-Fix (kein falscher Schritt bei schnellem Tölt)</td><td>Ersetzt 12/2026 – GaitDetector nur noch über <code>timeseries.py</code></td><td>–</td><td>✓ Post-v1.0</td></tr>
           <tr><td>is_analyzable-Flag (Seitenansicht-Filter)</td><td>✓ video_processor.py</td><td>✓ TaktTimeline ausgegraut</td><td>✓ Post-v1.0</td></tr>
           <tr><td>Annotations-Tastatur-Navigation (A/D, Shift+A/D)</td><td>–</td><td>✓ AnnotationTool</td><td>✓ Post-v1.0</td></tr>
           <tr><td>Undo/Redo im Annotationstool (Ctrl+Z/Y, 50 Schritte)</td><td>–</td><td>✓ AnnotationTool</td><td>✓ Post-v1.0</td></tr>
@@ -889,9 +934,9 @@
           <tr><td>Gangart-Multiselect im Upload (Sprint K)</td><td>✓ API</td><td>✓ UploadZone Checkboxen</td><td>✓ Sprint K</td></tr>
           <tr><td>Gait-Labels als Pills (Sprint K)</td><td>–</td><td>✓ VideoLibrary + Video-Detail</td><td>✓ Sprint K</td></tr>
           <tr><td>.env.example + Docker-Compose-Secrets (GitHub-sicher)</td><td>✓</td><td>–</td><td>✓ Post-v1.0</td></tr>
-          <tr><td>refineDLC-Pipeline (Displacement-Filter + Spline-Interpolation)</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint M</td></tr>
-          <tr><td>Savitzky-Golay + scipy find_peaks für Foot-On-Erkennung</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint M</td></tr>
-          <tr><td>Sprunggelenke aus DF entfernt (kein Tölt→Schritt-Fehler mehr)</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint M</td></tr>
+          <tr><td>refineDLC-Pipeline (Displacement-Filter + Spline-Interpolation)</td><td>Ersetzt 12/2026 – GaitDetector nur noch über <code>timeseries.py</code></td><td>–</td><td>✓ Sprint M</td></tr>
+          <tr><td>Savitzky-Golay + scipy find_peaks für Foot-On-Erkennung</td><td>Ersetzt 12/2026 – GaitDetector nur noch über <code>timeseries.py</code></td><td>–</td><td>✓ Sprint M</td></tr>
+          <tr><td>Sprunggelenke aus DF entfernt (kein Tölt→Schritt-Fehler mehr)</td><td>Ersetzt 12/2026 – GaitDetector nur noch über <code>timeseries.py</code></td><td>–</td><td>✓ Sprint M</td></tr>
           <tr><td>Stride-Ausreißer-Filter + Per-Gangart Geschwindigkeitsobergrenzen</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint M</td></tr>
           <tr><td>Optischer Fluss – Kameraschwenk-Korrektur für Geschwindigkeit</td><td>✓ video_processor.py</td><td>–</td><td>✓ Sprint M</td></tr>
           <tr><td>Geschwindigkeit pro Frame in DB (<code>frames.speed_ms</code>)</td><td>✓ DB + API</td><td>✓ VideoPlayer Echtzeit-Anzeige</td><td>✓ Sprint M</td></tr>
@@ -902,10 +947,10 @@
           <tr><td>Doku-Link im App-Header</td><td>–</td><td>✓ Header</td><td>✓ Sprint M</td></tr>
           <tr><td>Neu-analysieren-Dialog (Schnell/Vollständig)</td><td>✓ POST /api/job/{id}/reanalyse</td><td>✓ Modal-Dialog mit Modus-Wahl</td><td>✓ Sprint M</td></tr>
           <tr><td>Anatomy-Prior bbox-relativ + Kinematic Consistency Check</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint Q</td></tr>
-          <tr><td>Foot-KP Bodenlinie-Fallback (Indizes 4/7/15/20)</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint Q</td></tr>
+          <tr><td>Foot-KP Bodenlinie-Fallback (Indizes 4/7/15/20)</td><td>Ersetzt 12/2026 – GaitDetector nur noch über <code>timeseries.py</code></td><td>–</td><td>✓ Sprint Q</td></tr>
           <tr><td>„Nicht erkannt" statt „Schritt" bei unklarer Gangart</td><td>✓ gait_detector.py</td><td>–</td><td>✓ Sprint Q</td></tr>
-          <tr><td>Reiter-Maskierungs-Infrastruktur (rider_masker.py, deaktiviert)</td><td>✓ rider_masker.py</td><td>–</td><td>✓ Sprint Q</td></tr>
-          <tr><td>Occlusion-Augmentation Training-Infrastruktur</td><td>✓ models/finetune_rider_occlusion.py</td><td>–</td><td>✓ Sprint Q</td></tr>
+          <tr><td>Reiter-Maskierungs-Infrastruktur (rider_masker.py)</td><td>Entfernt 12/2026</td><td>–</td><td>–</td></tr>
+          <tr><td>Occlusion-Augmentation Training-Infrastruktur</td><td>Entfernt 12/2026 (finetune_rider_occlusion.py)</td><td>–</td><td>–</td></tr>
           <tr><td>VideoPlayer Slomo (1×/¾×/½×/¼×) + UX-Redesign</td><td>–</td><td>✓ VideoPlayer</td><td>✓ Sprint Q</td></tr>
           <tr><td>UI-Layout Überarbeitung: kognitive Analyse-Reihenfolge</td><td>–</td><td>✓ App.tsx + JobProgress</td><td>✓ Sprint Q+UI</td></tr>
           <tr><td>i18n-Vervollständigung: 5 Komponenten (ReanalyseModal, VideoPlayer, MetadataEditModal, VideoActions, AnnotationTool)</td><td>–</td><td>✓ de.json + en.json</td><td>✓ Sprint Q+UI</td></tr>
@@ -917,6 +962,7 @@
     <section id="sprint-q" class="section-anchor">
       <h2>Sprint Q – Pose-Robustheit <span class="status-pill status-done" style="font-size:.75rem;">Abgeschlossen (v1.1)</span></h2>
       <p>Verbesserungen der Keypoint-Qualität bei schwierigen Aufnahmen: angehobene Vorderbeine im Tölt, Reiter-Okklusion, unsichere Bodenreferenz.</p>
+      <div class="callout callout-info"><strong>Historisch:</strong> Reiter-Maskierung, Occlusion-Augmentation-Training und der alte Foot-On-Pfad des GaitDetectors sind seit dem <a href="#review-12-2026">Review 12/2026</a> entfernt; der Anatomy-Prior (Q1) ist weiter aktiv.</div>
       <div class="table-wrap"><table>
         <thead><tr><th>Story</th><th>Beschreibung</th><th>Status</th></tr></thead>
         <tbody>
@@ -1019,24 +1065,31 @@
         <thead><tr><th>Version</th><th>Modell</th><th>Keypoints</th><th>LAP/DF</th><th>Training</th></tr></thead>
         <tbody>
           <tr>
-            <td><span class="version-badge v01">v0.1 Fallback</span></td>
+            <td><span class="version-badge v01">v0.1 entfernt</span></td>
             <td>YOLOv8n BBox + proportionale Keypoints</td>
-            <td>31 (berechnet)</td>
+            <td>berechnet</td>
             <td style="color:var(--red)">Nein (Y konstant)</td>
             <td>Nein</td>
           </tr>
           <tr>
-            <td><span class="version-badge v02">v0.2 Aktiv</span></td>
-            <td>MMPose HRNet-W32 Horse-10</td>
+            <td><span class="version-badge v02">v0.2 entfernt</span></td>
+            <td>MMPose / ONNX HRNet-W32 Horse-10 (auf Islandpferden mit Reiter unzuverlässig)</td>
             <td>22</td>
             <td style="color:var(--green)">Ja (Y variiert)</td>
             <td>Nein (vortrainiert)</td>
           </tr>
           <tr>
-            <td><span class="version-badge v03">v0.3 Geplant</span></td>
-            <td>Fine-tuned hrnet auf Islandpferd-Turnier-Videos + Bi-LSTM/XGBoost</td>
-            <td>31+</td>
-            <td style="color:var(--green)">Ja + Klassifikator</td>
+            <td><span class="version-badge v03">Aktiv</span></td>
+            <td>DeepLabCut SuperAnimal-Quadruped HRNet-W32 via ONNX, Sub-Pixel-Dekodierung, auf Horse-10-Schema abgebildet</td>
+            <td>39 → 22</td>
+            <td style="color:var(--green)">Ja</td>
+            <td>Nein (vortrainiert)</td>
+          </tr>
+          <tr>
+            <td><span class="version-badge v03">Später</span></td>
+            <td>SuperAnimal-Fine-Tuning (DLC) auf Islandpferd-Frames – nur falls die Huf-Validierung es verlangt</td>
+            <td>39</td>
+            <td style="color:var(--green)">Ja</td>
             <td>Ja (eigene Daten)</td>
           </tr>
         </tbody>
@@ -1067,16 +1120,18 @@
       <h2>Lern-Loop</h2>
       <div class="arch-diagram" style="font-size:0.8rem; line-height:2;">Nutzer lädt Video hoch + gibt Gangart-Label an
         ↓
-Verarbeitung + Keypoint-Extraktion (YOLO + MMPose/DLC)
+Verarbeitung + Keypoint-Extraktion (YOLO + SuperAnimal-Quadruped)
         ↓
 Keypoints + Metadaten in PostgreSQL (frames + keypoints JSONB)
         ↓
 Optional: Nutzer bestätigt/korrigiert Keypoints im Browser (AnnotationTool)
         ↓
-COCO-JSON-Export → MMPose Fine-tuning → neues Modell
+COCO-JSON-Export (Einzel / Bulk) = Datenbasis
         ↓
-config.yaml: model_path auf neue Gewichte → Backend-Restart</div>
-      <p><strong>DSGVO:</strong> Nur Videos mit <code>training_consent=true</code> fließen ins Training.</p>
+<span class="muted">Später, falls nötig: SuperAnimal-Fine-Tuning außerhalb der App → neue ONNX
+        → SUPERANIMAL_ONNX_SHA256 aktualisieren → Image neu bauen</span></div>
+      <p>Die In-App-Fine-Tuning-Pipeline (MMPose/MLflow) ist seit 12/2026 entfernt. Annotationen und COCO-Export bleiben.</p>
+      <p><strong>DSGVO:</strong> Nur Videos mit <code>training_consent=true</code> landen im Bulk-Export für Trainingsdaten.</p>
     </section>
 
   </main>

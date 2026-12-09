@@ -2,7 +2,7 @@
 
 **KI-gestützte Bewegungsanalyse für den professionellen Islandpferdesport**
 
-Töltonaut analysiert Videos von Islandpferden und macht Tölt-Qualität objektiv messbar. Die KI erkennt Skelett und Gelenke, identifiziert die aktuelle Gangart und bewertet Takt, Fußungssequenz und Fehlertypen nach FEIF-Richtlinien.
+Töltonaut analysiert Videos von Islandpferden und macht Tölt-Qualität messbar. Die KI erkennt Skelett und Gelenke, identifiziert die aktuelle Gangart und misst Takt, Fußungssequenz und Fehlertypen in Anlehnung an die FEIF-Kriterien. Trainings- und Ausbildungswerkzeug – keine offizielle Bewertung.
 
 > Hobby-Projekt · Nicht-kommerziell · Python + React
 
@@ -10,15 +10,17 @@ Töltonaut analysiert Videos von Islandpferden und macht Tölt-Qualität objekti
 
 ## Features
 
-- **Skelett-Overlay** – YOLOv8 + MMPose erkennen Pferd und zeichnen 22 Keypoints ein (Horse-10 Schema)
+- **Skelett-Overlay** – YOLOv8 erkennt das Pferd, DeepLabCut SuperAnimal-Quadruped (ONNX) liefert 39 Keypoints, abgebildet auf 22 im Horse-10-Schema
 - **Gangart-Erkennung** – Tölt, Trab, Schritt, Galopp, Rennpass via LAP/DF-Biomechanik
-- **Tölt-Scoring** – FEIF-konforme Bewertung mit Subklassifikation (passig/korrekt/trabig), LAP, Duty Factor
+- **Tölt-Analyse** – Rohmetriken (Beat-Abweichung, LAP, Einlagen-Anteil) mit Bootstrap-Bereich und je Durchgang, Subklassifikation (passig/korrekt/trabig), Fußfolge-Prüfung; Note nur als Richtwert (nicht an Richterurteilen kalibriert)
 - **Rennpass-Scoring** – Lateral-Synchronizität, Schwebephase, Stride Count
 - **Takt-Timeline** – 4-spurige Huf-Landungs-Visualisierung (VL/VR/HL/HR), sync mit Video
-- **Geschwindigkeitsschätzung** – Schrittlänge × Schrittfrequenz, stockmaßnormiert
+- **Geschwindigkeitsschätzung** – Schrittlänge × Schrittfrequenz, stockmaßnormiert (nicht validiert)
 - **Keypoint-Rendering** – Lag-freie Darstellung via `requestVideoFrameCallback`
 - **Annotationstool** – Keypoints manuell korrigieren mit Zoom/Pan, Undo/Redo, Tastatur-Navigation, COCO-JSON-Export
-- **Lernfähig** – Nutzereigene Videos verbessern das Modell (1-Klick Fine-tuning, Rollback)
+- **Huf-Validierung** – Fesselgelenke in 3 Prüfabschnitten korrigieren und mit dem Modell vergleichen (mit angehängtem Original im vollen Analyse-Raster, z. B. 60 Hz)
+- **Nachvollziehbar** – Pose-Modell + SHA-256 je Video, `scorer_version` (Git-SHA) in jeder Analyse-Antwort
+- **Lern-Datenbasis** – Annotationen + COCO-Export für ein späteres Fine-Tuning (die Fine-Tuning-Pipeline selbst ist seit Dez 2026 entfernt)
 - **i18n** – Deutsch und Englisch (react-i18next)
 - **Auth** – JWT-Login/Register, Account-Löschung (DSGVO)
 - **Island-Design** – Dark Mode mit Isländischer Farbpalette, WCAG 2.1 AA
@@ -30,7 +32,7 @@ Töltonaut analysiert Videos von Islandpferden und macht Tölt-Qualität objekti
 | Schicht | Technologie |
 |---|---|
 | Backend | Python 3.12 · FastAPI · Uvicorn |
-| ML | YOLOv8n (CPU-only) · MMPose hrnet_w32_horse10 |
+| ML | YOLOv8n (CPU-only) · DeepLabCut SuperAnimal-Quadruped HRNet-W32 via ONNX-Runtime |
 | Datenbank | PostgreSQL 16 · SQLAlchemy async · psycopg3 |
 | Video | OpenCV · imageio-ffmpeg · H.264 |
 | Frontend | React 18 · TypeScript · Vite · Tailwind CSS · react-i18next |
@@ -57,6 +59,9 @@ cd Töltonaut
 cp .env.example .env
 # .env öffnen und SECRET_KEY setzen – Pflicht, ohne startet das Backend nicht:
 #   python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
+
+# Images bauen – GIT_SHA wird als scorer_version in jeder Analyse ausgegeben
+GIT_SHA=$(git rev-parse --short HEAD) docker compose build
 
 # Alle Services starten
 docker compose up
@@ -92,7 +97,7 @@ docker compose logs -f backend
 docker compose logs -f frontend
 
 # Rebuild erzwingen (nach Code-Änderungen an Backend oder Frontend)
-docker compose up -d --build
+GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build
 
 # Einzelnen Service neu starten
 docker compose restart backend
@@ -112,9 +117,8 @@ docker compose down -v
 
 ```yaml
 ai:
-  model_version: "v0.3-superanimal"  # v0.1 | v0.2-rtmpose | v0.2-mmpose | v0.3-superanimal
-  model_path: "yolov8n.pt"
-  device: "cpu"                # cpu | cuda | mps
+  model_path: "yolov8n.pt"     # YOLO-Pferdedetektor
+  pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"  # einziges Pose-Modell, kein Fallback
   yolo_conf: 0.3
   yolo_imgsz: 640
   vid_stride: auto             # auto = pro Video ≥ analysis_target_hz analysieren; Zahl = fester Stride
@@ -122,9 +126,14 @@ ai:
   output_target_fps: 30        # Ausgabevideo (nur zum Ansehen)
   max_output_width: 1920
 
+upload:
+  ttl_hours: 0                 # Original nach Verarbeitung löschen (außer keep_original)
+
 output:
   ttl_hours: 24                # Auto-Delete verarbeiteter Videos nach N Stunden
 ```
+
+Nicht mehr gelesen (seit Dez 2026 entfernt): `ai.model_version`, `ai.pose_model_fallback`, `ai.pose_model_rider`, `ai.pose_config`, `ai.device`, `ai.rider_masking` sowie die Umgebungsvariable `RIDER_MASKING`.
 
 ### Umgebungsvariablen (.env)
 
@@ -136,11 +145,13 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 | `UPLOADS_DIR` | Pfad für hochgeladene Videos | `/data/uploads` |
 | `OUTPUTS_DIR` | Pfad für verarbeitete Videos | `/data/outputs` |
 | `SECRET_KEY` | JWT-Signing-Key | — ⚠️ **Pflicht** (Backend startet sonst nicht) |
-| `ADMIN_EMAILS` | Admin-Konten (kommagetrennt) für Backup, Leeren, Import, Training | leer = zuerst registriertes Konto |
+| `ADMIN_EMAILS` | Admin-Konten (kommagetrennt) für Backup, Leeren, Import, Bulk-COCO-Export | leer = zuerst registriertes Konto |
 | `BIND_ADDR` | Adresse, auf der Ports 5173/8000 lauschen | `127.0.0.1` (nur lokal; `0.0.0.0` fürs Heimnetz) |
 | `CORS_ORIGINS` | Erlaubte CORS-Origins (kommagetrennt) | `http://localhost:5173,http://localhost:3000` |
 | `OUTPUT_TTL_HOURS` | Auto-Delete nach N Stunden | `24` |
-| `UPLOAD_TTL_HOURS` | Upload-Datei nach Verarbeitung behalten | `0` (sofort löschen) |
+| `UPLOAD_TTL_HOURS` | Upload-Datei nach Verarbeitung behalten (Videos mit `keep_original` ausgenommen) | `0` (sofort löschen) |
+| `GIT_SHA` | Build-Arg → Env: Code-Stand, erscheint als `scorer_version` in `/health` und Analyse-Antworten | `dev` |
+| `SUPERANIMAL_ONNX_SHA256` | Build-Arg (nur Dockerfile): erwartete SHA-256 der SuperAnimal-ONNX, Abweichung bricht den Build ab | im Dockerfile festgelegt |
 | `VID_STRIDE` | Analyse-Stride: `auto` oder feste Zahl (überschreibt `config.yaml`) | `auto` |
 | `ANALYSIS_TARGET_HZ` | Mindest-Analyse-Rate bei `auto` | `50` |
 | `OUTPUT_TARGET_FPS` | Bildrate des Ausgabevideos | `30` |
@@ -149,26 +160,16 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 
 ---
 
-## KI-Modell wechseln
+## Pose-Modell
 
-Alle Modelle werden beim `docker compose build` ins Backend-Image gelegt – kein manuelles Nachinstallieren.
-Standard ist `v0.3-superanimal` (DeepLabCut SuperAnimal-Quadruped als ONNX). Umschalten in `backend/config.yaml`:
-
-| `model_version` | Pose-Modell |
-|---|---|
-| `v0.3-superanimal` | SuperAnimal-Quadruped HRNet-W32 (ONNX) – Standard |
-| `v0.2-rtmpose` | Horse-10 HRNet-W32 (ONNX) |
-| `v0.2-mmpose` | Horse-10 HRNet-W32 (MMPose) |
-| `v0.1` | proportionale Keypoints |
+Das einzige Pose-Modell ist DeepLabCut SuperAnimal-Quadruped HRNet-W32. Es wird beim `docker compose build`
+in einer eigenen Build-Stufe nach ONNX exportiert, per SHA-256 geprüft (`SUPERANIMAL_ONNX_SHA256`) und ins
+Backend-Image gelegt – kein manuelles Nachinstallieren. Ist es nicht ladbar, endet die Analyse mit einem Fehler
+(kein stiller Fallback). MMPose, das Horse-10-Modell und der Reiter-Maskierer sind seit Dez 2026 entfernt.
 
 | Config-Feld | Bedeutung |
 |---|---|
-| `ai.pose_model` | Pfad zum Pose-Modell im Container |
-| `ai.pose_model_fallback` | Horse-10-ONNX, falls `pose_model` nicht ladbar ist |
-
-```bash
-docker compose restart backend
-```
+| `ai.pose_model` | Pfad zur SuperAnimal-ONNX im Container |
 
 > **Lizenz:** Die SuperAnimal-Gewichte stehen unter „Modified MIT“ (nur akademisch/nicht-kommerziell,
 > siehe `backend/models/SUPERANIMAL_LICENSE.txt`). Das gebaute Image enthält eine konvertierte Kopie.
@@ -187,7 +188,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 # PyTorch CPU zuerst (wichtig – verhindert CUDA-Inkompatibilität)
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 
-pip install -r requirements.txt
+pip install -r requirements.txt -c constraints.txt
 
 export DATABASE_URL="postgresql+psycopg://toeltonaut:toeltonaut@localhost:5432/toeltonaut"
 export SECRET_KEY="dev-key"            # oder ALLOW_DEV_SECRET=1
@@ -223,7 +224,11 @@ Töltonaut/
 │   │   ├── gait_detector.py     # Gangart-Erkennung
 │   │   ├── tolt_scorer.py       # Tölt-Scoring
 │   │   ├── rennpass_scorer.py   # Rennpass-Scoring
-│   │   ├── pose_factory.py      # v0.1/v0.2 Modell-Auswahl
+│   │   ├── pose_factory.py      # lädt SuperAnimal (kein Fallback)
+│   │   ├── superanimal_estimator.py  # ONNX-Inferenz, Sub-Pixel-Dekodierung
+│   │   ├── timeseries.py        # gemeinsame Huf-Zeitreihe
+│   │   ├── hoof_validation.py   # Huf-Validierung
+│   │   ├── versioning.py        # scorer_version (GIT_SHA)
 │   │   ├── db_models.py         # SQLAlchemy ORM
 │   │   └── auth.py              # JWT + bcrypt
 │   ├── config.yaml              # KI-Konfiguration
@@ -238,6 +243,7 @@ Töltonaut/
 │   └── package.json
 ├── docs/                        # Dokumentation (HTML)
 │   ├── index.html
+│   ├── algorithm.html
 │   ├── architecture.html
 │   ├── developer.html
 │   ├── product.html
@@ -273,12 +279,19 @@ GET    /api/download/{job_id}       Verarbeitetes Video herunterladen
 DELETE /api/job/{job_id}            Job und Dateien löschen
 
 GET    /api/takt-timeline/{job_id}  Huf-Landungs-Timeline
-GET    /api/toelt-score/{job_id}    Tölt-Score (0–10, FEIF)
+GET    /api/toelt-score/{job_id}    Tölt-Rohmetriken + Richtwert-Note (0–10, unkalibriert)
 GET    /api/rennpass-score/{job_id} Rennpass-Score
 
 GET    /api/frame/{id}/{nr}         Frame als JPEG
 GET    /api/keypoints/{id}/{nr}     Keypoints für Frame
 POST   /api/annotations/{id}/{nr}   Keypoints korrigieren
+
+POST   /api/validation/hooves/{id}  Huf-Validierung: Prüfabschnitte anlegen
+GET    /api/validation/hooves/{id}  Fortschritt + Vergleich Modell/Korrektur
+POST   /api/validation/original/{id} Original anhängen (ohne Neuverarbeitung)
+
+GET    /api/learning-status         Pose-Modell, Frames, Annotationen
+GET    /api/training/export-bulk    COCO-ZIP aller freigegebenen Videos (Admin)
 
 POST   /api/auth/register           Registrieren
 POST   /api/auth/login              Login → JWT
@@ -289,7 +302,7 @@ GET    /api/stats                   Globale Statistiken
 GET    /health                      Health Check
 ```
 
-Vollständige interaktive Dokumentation: `http://localhost:8000/docs`
+Vollständige interaktive Dokumentation: `http://localhost:8000/api/docs`
 
 ---
 
@@ -298,7 +311,8 @@ Vollständige interaktive Dokumentation: `http://localhost:8000/docs`
 Dieses Projekt ist ein **nicht-kommerzielles Hobby-Projekt**.
 
 - **YOLOv8:** AGPL-3.0 (Ultralytics)
-- **Horse-10 Dataset:** CC BY 4.0
+- **DeepLabCut SuperAnimal-Gewichte:** „Modified MIT“ (nur akademisch/nicht-kommerziell)
+- **Horse-10 Dataset (Keypoint-Schema):** CC BY 4.0
 - **AP-10K Dataset:** CC BY-NC 4.0
 
 ---

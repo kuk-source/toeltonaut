@@ -35,7 +35,7 @@
       <a href="#api-analysis">Analyse</a>
       <a href="#api-frames">Frames &amp; Keypoints</a>
       <a href="#api-auth">Authentifizierung</a>
-      <a href="#api-training">Training, Lern-Loop &amp; ML</a>
+      <a href="#api-training">Lern-Datenbasis &amp; Export</a>
       <a href="#api-system">System</a>
     </div>
     <div class="sidebar-section">
@@ -53,7 +53,7 @@
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">ML</div>
-      <a href="#ml-upgrade">Modell upgraden</a>
+      <a href="#ml-upgrade">Pose-Modell</a>
       <a href="#training-export">COCO Export</a>
     </div>
   </aside>
@@ -97,7 +97,10 @@ cd Töltonaut
 cp .env.example .env
 # .env öffnen und SECRET_KEY setzen
 
-# Alle Services starten (erster Start lädt Images + baut Backend)
+# Images bauen – GIT_SHA landet als scorer_version in jeder Analyse-Antwort
+GIT_SHA=$(git rev-parse --short HEAD) docker compose build
+
+# Alle Services starten (ohne vorherigen Build baut compose mit GIT_SHA=dev)
 docker compose up
 
 # Im Hintergrund starten
@@ -119,7 +122,7 @@ docker compose down</code></pre>
 
       <h3>Rebuild nach Code-Änderungen</h3>
       <pre><code># Beide Images neu bauen und starten
-docker compose up -d --build
+GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build
 
 # Frontend mit Hot-Reload (Vite-Dev-Server statt nginx)
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
@@ -169,6 +172,8 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
             <tr><td><code>DATABASE_URL</code></td><td>—</td><td>psycopg3-DSN, z.B. <code>postgresql+psycopg://user:pw@host/db</code></td></tr>
             <tr><td><code>SECRET_KEY</code></td><td>— (Pflicht)</td><td>JWT-Signing-Secret. Fehlt er oder ist er der alte Entwicklungswert, bricht der Start ab (außer <code>ALLOW_DEV_SECRET=1</code>).</td></tr>
             <tr><td><code>ADMIN_EMAILS</code></td><td>leer</td><td>Kommagetrennte Admin-E-Mails; leer = zuerst registriertes Konto ist Admin</td></tr>
+            <tr><td><code>GIT_SHA</code></td><td><code>dev</code></td><td>Build-Arg (docker-compose) → Umgebungsvariable; erscheint als <code>scorer_version</code> in <code>/health</code>, Status, Video-Liste und Score-Antworten. Lokal ohne Docker: <code>export GIT_SHA=$(git rev-parse --short HEAD)</code></td></tr>
+            <tr><td><code>SUPERANIMAL_ONNX_SHA256</code></td><td>im Dockerfile festgelegt</td><td>Build-Arg: erwartete SHA-256 der exportierten SuperAnimal-ONNX; Abweichung bricht den Build ab (bewusst aktualisieren, <code>videos.pose_model_sha256</code> ändert sich mit)</td></tr>
             <tr><td><code>BIND_ADDR</code></td><td><code>127.0.0.1</code></td><td>docker-compose: Adresse für die Ports 5173/8000</td></tr>
             <tr><td><code>UPLOADS_DIR</code></td><td><code>/data/uploads</code></td><td>Pfad für hochgeladene Videos</td></tr>
             <tr><td><code>OUTPUTS_DIR</code></td><td><code>/data/outputs</code></td><td>Pfad für verarbeitete Videos</td></tr>
@@ -218,8 +223,15 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
   "status": "queued | processing | done | error | expired",
   "progress": 0-100,
   "message": "...",
-  "gait": "Tölt | Trab | ..."   // null während Verarbeitung
+  "gait_detected": "Tölt | Trab | ...",   // null während Verarbeitung
+  "speed_ms": 3.4,
+  "speed_note": "Schätzung aus Boxhöhe und Stockmaß – nicht validiert",   // nur wenn speed_ms gesetzt
+  "pose_model": "superanimal_quadruped_hrnet_w32",
+  "pose_model_sha256": "7dc12cc6…",
+  "scorer_version": "cfb9f15",
+  ...                                       // horse_name, gait_label, discipline usw.
 }</code></pre>
+      <p><code>pose_model</code>/<code>pose_model_sha256</code> (seit 09.12.2026, Alembic 0006): Pose-Modell und Prüfsumme der Gewichte, mit denen die gespeicherten Keypoints erzeugt wurden (Altjobs: <code>null</code>). <code>scorer_version</code> = Code-Stand des laufenden Backends (Env <code>GIT_SHA</code>). Dieselben Felder liefert <code>GET /api/videos</code> je Eintrag.</p>
 
       <h3>Alle Videos auflisten</h3>
       <div class="table-wrap"><table>
@@ -271,48 +283,77 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       </table></div>
       <pre><code>{
   "job_id": "uuid",
-  "score": 7.5,
+  "scorer_version": "cfb9f15",
+  "score": 7.39,
+  "score_range": [7.06, 7.67],
   "feif_grade": "7.5",
-  "takt_regularity": 0.83,
-  "beat_count": 124,
+  "takt_regularity": 0.6,
+  "beat_count": 96,
   "errors": [
-    {"type": "Trabeinlage", "frame": 42, "severity": "schwer", "description": "..."}
+    {"type": "takt_systematisch", "severity": "leicht", "frame_range": [15, 3447], "description": "Systematische Abweichung VR→HL: im Median 32 % statt 25 % ..."},
+    {"type": "unregelmaessiger_takt", "severity": "leicht", "frame_range": [15, 101], "description": "... – Hinweis, kein Notenabzug"}
   ],
-  "disclaimer": "Kein offizieller FEIF-Befund.",
-  "lap": 0.24,
-  "df": 0.43,
+  "disclaimer": "Experimentelle Analyse – kein offizieller FEIF-Befund. ... Die Note ist ein Richtwert und nicht an Richterurteilen kalibriert.",
+  "lap": 0.2205,
+  "lap_range": [0.21, 0.235],
+  "lap_uncertainty": 0.02,
   "subclassification": "correct",
+  "subclassification_certain": false,
+  "subclassification_candidates": ["passig", "correct"],
+  "df": 0.46,
+  "beat_deviation_median": 0.08,
+  "beat_deviation_p90": 0.14,
+  "beat_deviation_range": [0.07, 0.09],
+  "einlage_share": 0.0,
+  "bootstrap_samples": 200,
   "score_breakdown": {
     "basis": 7.0,
-    "takt_bonus": 1.66,
-    "trabeinlagen_abzug": -1.5,
-    "passeinlagen_abzug": -0.8,
-    "taktfehler_abzug": -0.6
+    "takt": 0.39,
+    "trabeinlagen_abzug": 0.0,
+    "passeinlagen_abzug": 0.0
   },
-  "confidence": 0.8,
-  "rider_hint": "Bei 'passig'em Tölt (LAP<22%) mit hohem DF kann der Reiter die laterale Tendenz verstärken.",
-  "lap_uncertainty": 0.033,
-  "subclassification_certain": true,
-  "stride_count": 12,
+  "data_coverage": 1.0,
+  "confidence": 1.0,
+  "rider_hint": null,
+  "stride_count": 24,
   "implausible_strides": 1,
+  "non_lateral_strides": 0,
+  "passes": [
+    {"frame_start": 0, "frame_end": 254, "t_start_ms": 0.0, "duration_ms": 4233.3, "strides": 8,
+     "lap": 0.22, "beat_deviation_median": 0.09, "einlagen": 0, "einlage_share": 0.0, "non_lateral": 0}
+  ],
+  "takt_systematic": {"interval": "VR→HL", "median_share": 0.32, "asymmetry": 0.13,
+                      "consistent_strides": 22, "strides": 24, "removed_from_grade": true},
   "sample_interval_ms": 16.7,
-  "analysed_scope": "toelt_segments",
+  "analysed_scope": "user_label",
   "suspension_ratio": 0.0,
   "lap_reference": "Reynisson 2017 (MSc, LBHÍ), zit. in Sätter et al. 2023 – Literaturwert, keine FEIF-Norm"
 }</code></pre>
+      <p><em>Werte illustrativ</em> (angelehnt an das Kappi-Testvideo); Felder <code>out_of_gait</code>, <code>lap_tempo</code>, <code>stance</code> usw. siehe unten.</p>
+      <div class="callout callout-warn">
+        <strong>Note = Richtwert:</strong> <code>score</code>/<code>feif_grade</code> sind nicht an Richterurteilen kalibriert (Konstanten ohne fachliche Quelle). Vorrang haben die Rohmetriken <code>beat_deviation_*</code>, <code>lap</code>, <code>einlage_share</code> – jeweils mit Bootstrap-Bereich.
+      </div>
+      <p><strong>Seit Review-Umsetzung (09.12.2026, Befunde K2/K3/W1/W2/W5/W8/N8):</strong></p>
+      <ul>
+        <li><code>scorer_version</code> – Git-SHA des Builds (Env <code>GIT_SHA</code>, sonst <code>dev</code>). Die Note wird bei jedem Abruf mit dem aktuellen Code aus den gespeicherten Keypoints neu berechnet.</li>
+        <li><strong>Bootstrap über die Schrittzyklen</strong> (<code>bootstrap_samples</code> = 200, fester Seed 0 → deterministisch): <code>score_range</code>, <code>lap_range</code>, <code>beat_deviation_range</code> = [p5, p95]; der Bereich enthält stets den Punktwert.</li>
+        <li><code>beat_deviation_median</code>/<code>_p90</code> – je Tölt-Zyklus größte Abweichung eines Beat-Abstands vom gleichmäßigen Viertakt (|Abstand/Zyklus − 25&nbsp;%|), als Anteil des Zyklus; Rohmetrik ohne Bereinigung. <code>einlage_share</code> – Anteil Zyklen mit Trab-, Pass- oder Galopp-Fußfolge.</li>
+        <li><code>score_breakdown.takt</code> ersetzt <code>takt_bonus</code> und <code>taktfehler_abzug</code> (dieselbe Beat-Abweichung wurde doppelt gezählt): eine Komponente linear im CV der Beat-Abstände <em>relativ zur Zyklusdauer</em> – +2 bei CV 0, 0 bei CV 0,25, −2 ab CV 0,5. Tempowechsel zählen so nicht als Taktfehler. <code>takt_regularity</code> = 1 − CV/0,5.</li>
+        <li><code>unregelmaessiger_takt</code> (Beat-Abweichung &gt; 10&nbsp;% des Zyklus) ist nur noch ein Hinweis <strong>ohne Notenabzug</strong> – die Schwelle liegt im Rauschband (Kappi-Median ≈ 8–9&nbsp;%).</li>
+        <li><code>takt_systematic</code> + Fehlertyp <code>takt_systematisch</code>: Weicht ein Beat-Intervall im Median um ≥ 5&nbsp;% des Zyklus vom gegenüberliegenden Intervall der anderen Körperseite ab (≥ 75&nbsp;% der Zyklen gleichsinnig, ≥ 6 Zyklen), wird der asymmetrische Anteil aus Takt-Komponente und Hinweisen herausgerechnet (<code>removed_from_grade: true</code>, kein Notenabzug). Möglicherweise Okklusions-Artefakt der verdeckten Seite – echte Taktunreinheit ist nicht unterscheidbar; Klärung durch Video in Gegenrichtung.</li>
+        <li><code>non_lateral_strides</code> + Fehlertyp <code>fussfolge_nicht_lateral</code> (W1): Zyklen mit Diagonal-Fußfolge (LAP außerhalb 0–50&nbsp;%) = mögliche Bein-Verwechslung; nicht in LAP, Klasse und Note.</li>
+        <li><code>subclassification_candidates</code> – alle LAP-Klassen, die LAP ± Unsicherheit bzw. <code>lap_range</code> berührt; <code>subclassification_certain</code> = genau eine Kandidatin.</li>
+        <li><code>passes[]</code> (W8) – Kennzahlen je Durchgang (zusammenhängender ausgewerteter Abschnitt; Lücke &gt; 1&nbsp;s ohne auswertbare Samples trennt): Frames, Dauer, Zyklen, LAP, Beat-Abweichung (Median), Einlagen, <code>non_lateral</code>.</li>
+        <li><code>df</code> = roher Kontaktanteil (Huf im unteren Viertel seiner Hubhöhe, <strong>nicht validiert</strong>, überschätzt den echten Duty Factor vermutlich). Die Reiter-Korrektur (−0,03) ist entfernt; <code>rider_hint</code> ist veraltet und immer <code>null</code>.</li>
+        <li><code>data_coverage</code> = bekannte Samples (nur analysierte Frames) × min(1, Zyklen/6) × (0,4 + 0,6 × Auflösungsfaktor) × Anteil bewerteter Zyklen; Auflösungsfaktor = min(1, 25&nbsp;ms / Sample-Intervall). <strong>Kein Maß für die Messgüte der Keypoints.</strong> <code>confidence</code> ist ein veralteter Alias mit gleichem Wert.</li>
+      </ul>
       <p><strong>Seit Sprint 1 „Ehrliche Zahlen“:</strong></p>
       <ul>
         <li>Bewertungsumfang (<code>analysed_scope</code>): Nutzer-Gangart beim Upload = Tölt → alle Seitenansicht-Frames (<code>"user_label"</code>); sonst Frames mit live erkannter Gangart „Tölt“ (<code>"toelt_segments"</code>); sonst ganzes Video (<code>"whole_video"</code>). Frames ohne Seitenansicht sind immer ausgeschlossen – das sind Frames, die der Bbox-Test (Box breiter als hoch) ablehnt, <em>und</em> schräge Ansichten aus den Keypoints (<code>app/side_view.py</code>: waagerechte Rumpflänge Ellbogen↔Stifle / Hüfthöhe über Boden, gleitender Median 0,5 s, Schwelle 0,72; nutzt <code>videos.frame_aspect</code>, Altjobs 16:9). Sie erscheinen auch in <code>non_side_view_frames</code> der Takt-Timeline.</li>
-        <li><strong>Plausibilität (seit R5.1, 12/2026):</strong> Zyklen, in denen links/rechts nicht im Gegentakt laufen (HR nicht ≈ ½ Zyklus nach HL oder VR nicht ≈ ½ Zyklus nach VL, Toleranz 0,2), haben eine physikalisch unmögliche Fußfolge – typisch für ein falsch zugeordnetes verdecktes Bein. Sie werden verworfen (<code>implausible_strides</code>) statt als Pass-/Trabeinlage gewertet und senken <code>confidence</code>.</li>
-        <li>Fehler (<code>trabeinlage</code>, <code>pass_einlage</code>, <code>unregelmaessiger_takt</code>) werden pro Schrittzyklus HL→HL erkannt; <code>frame_range</code> = Zyklus. Gleichzeitig = Phasenabstand &lt; max(10 %, Zeitauflösung/Schrittdauer). Taktfehler ab Beat-Abweichung &gt; 5 % <strong>+</strong> Zeitauflösung/Schrittdauer (seit R5.1 additiv – vorher wurde bei 30 Hz Messrauschen als Taktfehler gezählt).</li>
-        <li>Abzüge je betroffenem Zyklus, gedeckelt: Trabeinlagen 1,5 (max. 5), Pass-Einlagen 0,8 (max. 3), Taktfehler 0,3 (max. 2).</li>
-        <li><code>lap_uncertainty</code> = max(½ Sample-Intervall / Schrittdauer, 95 %-Fehler des Medians). <code>subclassification_certain = false</code>, wenn LAP ± Unsicherheit eine Klassengrenze (22 % / 28 %) schneidet.</li>
-        <li><code>confidence</code> = Datenabdeckung (nur über analysierte Frames – ausgeschlossene Frames zählen seit R5.1 nicht als Lücke) × min(1, Zyklen/6) × (0,4 + 0,6 × Auflösungsfaktor) × Anteil plausibler Zyklen; Auflösungsfaktor = min(1, 25 ms / Sample-Intervall).</li>
-      </ul>
-      <p><strong>Neue Felder (seit Sprint Analyse):</strong></p>
-      <ul>
-        <li><code>score_breakdown</code> – Transparenter Breakdown: Basis (7.0) + Takt-Bonus (0–2.0) − Abzüge (siehe oben).</li>
-        <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss auf die Analyse (z. B. DF-Korrektur um −0.03 für den Reiter-Effekt).</li>
+        <li><strong>Plausibilität (seit R5.1, 12/2026):</strong> Zyklen, in denen links/rechts nicht im Gegentakt laufen (HR nicht ≈ ½ Zyklus nach HL oder VR nicht ≈ ½ Zyklus nach VL, Toleranz 0,2), haben eine physikalisch unmögliche Fußfolge – typisch für ein falsch zugeordnetes verdecktes Bein. Sie werden verworfen (<code>implausible_strides</code>) statt als Pass-/Trabeinlage gewertet und senken <code>data_coverage</code>.</li>
+        <li>Fehler (<code>trabeinlage</code>, <code>pass_einlage</code>, <code>unregelmaessiger_takt</code>, <code>takt_systematisch</code>, <code>fussfolge_nicht_lateral</code>, <code>galopp_einlage</code>, <code>aus_der_gangart</code>) werden pro Schrittzyklus HL→HL erkannt; <code>frame_range</code> = Zyklus (bei <code>takt_systematisch</code> der gesamte Bereich). Gleichzeitig = Phasenabstand &lt; max(10 %, Zeitauflösung/Schrittdauer).</li>
+        <li>Abzüge je einzelnem Einlage-Zyklus, gedeckelt: Trabeinlagen 1,0 (max. 3), Pass-Einlagen 0,8 (max. 3). Kein Abzug mehr je unregelmäßigem Zyklus.</li>
+        <li><code>lap_uncertainty</code> = max(½ Sample-Intervall / Schrittdauer, 95 %-Fehler des Medians). Klassengrenzen 22 % / 28 % (Literaturwert, keine FEIF-Norm).</li>
       </ul>
       <p><strong>Seit Sprint 4 (FEIF 2026):</strong></p>
       <ul>
@@ -331,6 +372,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       </table></div>
       <pre><code>{
   "job_id": "uuid",
+  "scorer_version": "cfb9f15",
   "score": 8.0,
   "feif_grade": "8.0",
   "lateral_sync": 0.92,
@@ -366,6 +408,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
         <li><code>confidence</code> – Gesamtkonfidenz der Analyse (0–1).</li>
         <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss oder unzureichende Zeitauflösung.</li>
       </ul>
+      <p>Seit 09.12.2026 zusätzlich <code>scorer_version</code>; sonst unverändert (Rennpass zurückgestellt, Review-Änderungen nur am Tölt-Scorer).</p>
 
     </section>
 
@@ -378,7 +421,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
         <tr><th>Methode</th><th>Pfad</th></tr>
         <tr><td><span class="method method-get">GET</span></td><td><code>/api/frame/{job_id}/{frame_nr}</code></td></tr>
       </table></div>
-      <p>Gibt den Frame als <code>image/jpeg</code> zurück. Kann direkt in <code>&lt;img src="..."&gt;</code> verwendet werden.</p>
+      <p>Gibt den Frame als <code>image/jpeg</code> zurück. Kann direkt in <code>&lt;img src="..."&gt;</code> verwendet werden. Ohne Original stammt das Bild aus dem Ausgabevideo (nur <code>frame_nr % output_stride == 0</code>). Ist das Original aufbewahrt (<code>keep_original</code>, siehe <a href="#hoof-validation">Huf-Validierung</a>), kommt jedes analysierte Bild aus dem Original (<code>app/original_video.py</code>); außerhalb des Videos → <code>416</code>.</p>
 
       <h3>Keypoints für einen Frame</h3>
       <div class="table-wrap"><table>
@@ -386,18 +429,34 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
         <tr><td><span class="method method-get">GET</span></td><td><code>/api/keypoints/{job_id}/{frame_nr}</code></td></tr>
       </table></div>
       <p>Optionaler Query-Parameter <code>?ms=&lt;millisekunden&gt;</code>: Zeitbasierter Frame-Lookup – gibt Keypoints des Frames zurück, dessen <code>timestamp_ms</code> dem angegebenen Wert am nächsten liegt.</p>
-      <p>Optionaler Query-Parameter <code>?direction=1|-1</code>: Nächster gespeicherter Frame <em>ab</em> bzw. <em>bis</em> <code>frame_nr</code> (für Schritt-Navigation). Mit <code>frame_nr</code> werden nur Frames geliefert, die auch im Ausgabevideo stehen (<code>frame_nr % output_stride == 0</code>), damit Bild und Keypoints zusammenpassen. Die Antwort enthält <code>frame_nr</code> und <code>timestamp_ms</code> des tatsächlich gefundenen Frames; das Frontend springt auf diesen Frame.</p>
+      <p>Optionaler Query-Parameter <code>?direction=1|-1</code>: Nächster gespeicherter Frame <em>ab</em> bzw. <em>bis</em> <code>frame_nr</code> (für Schritt-Navigation). Mit <code>frame_nr</code> werden nur Frames geliefert, zu denen es ein Bild gibt: ohne Original die im Ausgabevideo (<code>frame_nr % output_stride == 0</code>), mit aufbewahrtem Original alle analysierten Frames (<code>original_video.image_stride</code>). Die Antwort enthält <code>frame_nr</code> und <code>timestamp_ms</code> des tatsächlich gefundenen Frames; das Frontend springt auf diesen Frame.</p>
       <p>Antwort enthält <code>"is_analyzable": bool</code> – <code>false</code> wenn der Frame keine Seitenansicht liefert oder die Bbox zu klein ist. Das Frontend rendert in diesem Fall keine Keypoints und graut die TaktTimeline-Position aus.</p>
 
-      <h3>Huf-Validierung (Sprint 5, R5.3)</h3>
-      <p>Misst, wie genau das Pose-Modell die 4 Fesselgelenke trifft: In einem zusammenhängenden 2-s-Prüfabschnitt korrigiert der Nutzer im Annotationstool nur die Fesselgelenke (Konfidenz 0 = verdeckt, wird übersprungen). Ab 80&nbsp;% korrigierter Frames vergleicht <code>app/hoof_validation.py</code> Modell und Korrektur.</p>
+      <h3 id="hoof-validation">Huf-Validierung (Sprint 5, R5.3; überarbeitet nach Review W3)</h3>
+      <p>Misst, wie genau das Pose-Modell die 4 Fesselgelenke trifft: In Prüfabschnitten von je 2&nbsp;s korrigiert der Nutzer im Annotationstool nur die Fesselgelenke (Konfidenz 0 = verdeckt, wird übersprungen). Ab 80&nbsp;% korrigierter Frames je Abschnitt vergleicht <code>app/hoof_validation.py</code> Modell und Korrektur. Verglichen wird gegen die <strong>Produktions-Zeitreihe</strong> (ganzes bewertetes Video, gleiche Ausschlüsse und Parameter wie <code>ToltScorer</code>); die Korrektur ersetzt darin nur die Werte der Abschnitte. Beide laufen durch dieselbe Kontakt-Heuristik – gemessen wird also der Keypoint-Fehler und seine Wirkung auf Foot-On, Takt und Standphase, <strong>nicht</strong> der echte Bodenkontakt.</p>
       <div class="table-wrap"><table>
         <tr><th>Methode</th><th>Pfad</th><th>Beschreibung</th></tr>
-        <tr><td><span class="method method-post">POST</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td>Prüfabschnitt anlegen. Body <code>{"start_frame", "end_frame"}</code> oder <code>{}</code> = automatisch: 2&nbsp;s, vollständig analysiert, mit möglichst vielen als unregelmäßig gemeldeten Tölt-Zyklen. 409, wenn kein solcher Abschnitt existiert. Nur Besitzer.</td></tr>
-        <tr><td><span class="method method-get">GET</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td><code>segment</code>, <code>frames</code> (Aufgaben = Frames im Ausgabevideo), <code>done</code>, <code>next_open</code>, <code>min_done_ratio</code>, <code>result</code> (ab 80&nbsp;%, sonst <code>null</code>)</td></tr>
-        <tr><td><span class="method method-delete">DELETE</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td>Entfernt nur den Prüfabschnitt; Annotationen bleiben</td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td>Prüfabschnitte anlegen (ersetzt vorhandene; Annotationen bleiben). Body <code>{"start_frame", "end_frame"}</code> = ein Abschnitt (<code>kind: "manual"</code>, 422 wenn Ende ≤ Start) oder <code>{}</code> = automatisch 3 überlappungsfreie, vollständig analysierte Abschnitte à 2&nbsp;s: <code>most_errors</code> (meiste als unregelmäßig gemeldete Zyklen), <code>no_errors</code> (ohne Meldung), <code>other_pass</code> (anderer Durchgang bzw. andere Lage Anfang/Mitte/Ende). 404 Job nicht fertig, 409 kein Abschnitt möglich. Nur Besitzer. Antwort wie GET.</td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td>Abschnitte, Fortschritt und Vergleich (siehe unten)</td></tr>
+        <tr><td><span class="method method-delete">DELETE</span></td><td><code>/api/validation/hooves/{job_id}</code></td><td>Entfernt nur die Abschnittsangabe; Annotationen bleiben</td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td><code>/api/validation/original/{job_id}</code></td><td>Originalvideo an einen fertigen Job anhängen – <strong>ohne Neuverarbeitung</strong>. Multipart-Feld <code>file</code>. Setzt <code>keep_original</code> (Original wird nie automatisch gelöscht); danach liefern <code>/api/frame</code> und <code>/api/keypoints</code> alle analysierten Frames, die Validierung läuft auf dem Analyse-Raster (z.&nbsp;B. 60&nbsp;Hz). Prüft Format, Größe, Bildrate (±2&nbsp;% zur gespeicherten Quell-fps) und Länge (über die höchste gespeicherte <code>frame_nr</code> hinaus). Fehler: 400 Format/ID, 404 Job unbekannt/nicht fertig, 409 Video passt nicht (fps, Länge, Quell-fps unbekannt, keine Frames), 413 zu groß, 422 Datei fehlt/unlesbar. Antwort = GET-Antwort + <code>original</code> (<code>fps</code>, <code>frame_count</code>, <code>alignment_shifts</code>, <code>aligned</code>: Bildabgleich Original ↔ Ausgabevideo an 3 Stellen). Nur Besitzer.</td></tr>
       </table></div>
-      <p><code>result</code>: <code>legs.{HL,VL,HR,VR}</code> mit <code>error_median</code>/<code>error_p90</code> (normierte y-Abweichung), <code>lift</code> (Hubhöhe p90−p10 der Korrektur), <code>error_of_lift</code>, Fußungen erkannt/zugeordnet (±120&nbsp;ms) mit Versatz, Standphase Korrektur/Modell; <code>strides</code> (Taktabweichung, unregelmäßig ja/nein, LAP – je Zyklus Korrektur vs. Modell); <code>stance</code> hinten/vorn; <code>verdict</code> (deutsche Sätze) und <code>verdict_items</code> (<code>[{code, params}]</code> mit <code>keypoint_error_high</code>/<code>keypoint_error_ok</code>, <code>takt_agreement</code>, <code>stance_compare</code> – im Frontend übersetzt). Faustregel: Fehler &lt; 25&nbsp;% der Hubhöhe → Modell reicht für die Kontakt-Erkennung (Kontaktband = unteres Viertel), sonst Fine-Tuning sinnvoll.</p>
+      <pre><code>{
+  "raster": {"source": "original", "hz": 60.0, "analysis_hz": 60.0, "output_hz": 30.0,
+             "output_stride": 2, "original_attached": true},
+  "min_done_ratio": 0.8,
+  "match_ms": 40.0,
+  "segments": [
+    {"index": 0, "kind": "most_errors", "start_frame": 15, "end_frame": 135,
+     "frames": [15, 16, ...], "done": [15, ...], "next_open": 40, "complete": false, "result": null},
+    ...
+  ],
+  "segment": {"start_frame": 15, "end_frame": 135},   // rückwärtskompatibel: erster Abschnitt
+  "frames": [...], "done": [...], "next_open": 40,       // über alle Abschnitte
+  "result": null                                         // gesamt, sobald alle Abschnitte ≥ 80 %
+}</code></pre>
+      <p><code>raster.source</code>: <code>"original"</code> = Aufgaben sind alle analysierten Frames (Analyse-Raster), <code>"output"</code> = nur Frames im Ausgabevideo (ohne Original gibt es für die übrigen kein Bild). Ohne Abschnitte: <code>{"segment": null, "segments": [], raster, min_done_ratio, match_ms}</code>.</p>
+      <p><code>result</code> (je Abschnitt in <code>segments[].result</code> und gesamt): <code>legs.{HL,VL,HR,VR}</code> mit <code>error_median</code>/<code>error_p90</code> (normierte y-Abweichung), <code>lift</code> (Hubhöhe der Korrektur), <code>error_of_lift</code>, Fußungen erkannt/zugeordnet/unzugeordnet je Seite mit Versatz; <code>foot_on</code> = Verteilung über alle Beine: <code>match_ms</code> (40&nbsp;ms, 1:1-Zuordnung, kleinste Abstände zuerst), <code>human</code>, <code>model</code>, <code>matched</code>, <code>unmatched_human</code>/<code>unmatched_model</code>, <code>offset_ms_median</code> (vorzeichenbehaftet), <code>offset_ms_abs_median</code>, <code>offset_ms_p90</code>, <code>offset_ms_max</code>; <code>strides</code> (Taktabweichung, unregelmäßig ja/nein, LAP – je Zyklus Korrektur vs. Modell), <code>strides_human</code>/<code>strides_model</code>; <code>stance</code> hinten/vorn; <code>sample_interval_ms</code>/<code>human_interval_ms</code>; <code>verdict</code> (deutsche Sätze) und <code>verdict_items</code> (<code>[{code, params}]</code> – im Frontend übersetzt). Faustregel: Fehler &lt; 25&nbsp;% der Hubhöhe → Modell reicht für die Kontakt-Erkennung (Kontaktband = unteres Viertel), sonst Fine-Tuning sinnvoll.</p>
 
       <h3>Annotation speichern</h3>
       <div class="table-wrap"><table>
@@ -448,7 +507,10 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
 
     <!-- API: TRAINING -->
     <section id="api-training" class="section-anchor">
-      <h2>API-Referenz: Training, Lern-Loop &amp; ML</h2>
+      <h2>API-Referenz: Lern-Datenbasis &amp; Export</h2>
+      <div class="callout callout-info">
+        <strong>Fine-Tuning entfernt (Review W6/W7, 09.12.2026):</strong> <code>trainer.py</code>, MLflow und die Endpunkte <code>GET/POST /api/training/jobs</code>, <code>POST /api/training/start</code>, <code>GET /api/training/status/{id}</code> und <code>POST /api/training/activate/{id}</code> gibt es nicht mehr – die Pipeline war mit SuperAnimal nicht lauffähig. Annotationen und COCO-Exporte bleiben als Datenbasis für ein späteres SuperAnimal-Fine-Tuning; die Tabelle <code>training_jobs</code> bleibt ungenutzt bestehen.
+      </div>
 
       <div class="table-wrap"><table>
         <thead><tr><th>Methode</th><th>Pfad</th><th>Beschreibung</th></tr></thead>
@@ -456,7 +518,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <tr>
             <td><span class="method method-get">GET</span></td>
             <td><code>/api/learning-status</code></td>
-            <td>Lernstatus: Modellversion, Gesamtvideos, Trainingsvideos, Frames, annotierte Frames, Gangart-Verteilung</td>
+            <td>Lernstatus: aktives Pose-Modell, Gesamtvideos, freigegebene Videos, Frames, annotierte Frames, Gangart-Verteilung</td>
           </tr>
           <tr>
             <td><span class="method method-get">GET</span></td>
@@ -466,7 +528,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <tr>
             <td><span class="method method-get">GET</span></td>
             <td><code>/api/export-coco/{job_id}</code></td>
-            <td>COCO ZIP-Export: <code>coco.json</code> + Frames für MMPose Fine-tuning</td>
+            <td>COCO ZIP-Export: <code>coco.json</code> + Frames (Horse-10-Schema, 22 KP)</td>
           </tr>
           <tr>
             <td><span class="method method-delete">DELETE</span></td>
@@ -476,37 +538,12 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <tr>
             <td><span class="method method-get">GET</span></td>
             <td><code>/api/training/export/{job_id}</code></td>
-            <td>COCO-JSON für MMPose-Training herunterladen (einzelnes Video)</td>
+            <td>COCO-JSON eines einzelnen Videos herunterladen</td>
           </tr>
           <tr>
             <td><span class="method method-get">GET</span></td>
             <td><code>/api/training/export-bulk</code></td>
-            <td>Bulk-COCO-ZIP aller Trainingsvideos mit Freigabe (coco.json + Frame-JPEGs)</td>
-          </tr>
-          <tr>
-            <td><span class="method method-get">GET</span></td>
-            <td><code>/api/training/jobs</code></td>
-            <td>Training-Jobs auflisten</td>
-          </tr>
-          <tr>
-            <td><span class="method method-post">POST</span></td>
-            <td><code>/api/training/jobs</code></td>
-            <td>Neuen Training-Job manuell anlegen</td>
-          </tr>
-          <tr>
-            <td><span class="method method-post">POST</span></td>
-            <td><code>/api/training/start</code></td>
-            <td>Fine-tuning starten: Bulk-ZIP aus DB erzeugen, <code>TrainingJob</code> anlegen, Hintergrund-Thread starten → 202</td>
-          </tr>
-          <tr>
-            <td><span class="method method-get">GET</span></td>
-            <td><code>/api/training/status/{job_id}</code></td>
-            <td>Echtzeit-Fortschritt (Epoche, Loss, Status); DB-Fallback nach Container-Neustart. Status <code>waiting</code> = wartet auf laufende Videoverarbeitung (gemeinsamer CPU-Slot), danach <code>running</code></td>
-          </tr>
-          <tr>
-            <td><span class="method method-post">POST</span></td>
-            <td><code>/api/training/activate/{job_id}</code></td>
-            <td>Modell aktivieren: <code>config.yaml</code> schreiben, Singletons invalidieren; liest <code>output_model_path</code> aus DB wenn In-Memory-State fehlt (Rollback)</td>
+            <td>Bulk-COCO-ZIP aller Videos mit Freigabe (<code>training_consent</code>, Status <code>done</code>; coco.json + Frame-JPEGs). Nur Admin.</td>
           </tr>
           <tr>
             <td><span class="method method-post">POST</span></td>
@@ -523,7 +560,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
 
       <h3>Learning-Status Response</h3>
       <pre><code>{
-  "model_version": "v0.2-mmpose",
+  "model_version": "superanimal_quadruped_hrnet_w32",   // aktives Pose-Modell (immer SuperAnimal)
   "total_videos": 42,
   "training_videos": 18,
   "total_frames": 12540,
@@ -552,13 +589,13 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <tr>
             <td><span class="method method-get">GET</span></td>
             <td><code>/health</code></td>
-            <td><code>{ "status": "ok", "version": "0.2.0" }</code></td>
+            <td><code>{ "status": "ok", "version": "0.1.0", "scorer_version": "cfb9f15" }</code> (<code>scorer_version</code> = Env <code>GIT_SHA</code>, sonst <code>dev</code>)</td>
           </tr>
         </tbody>
       </table></div>
 
       <h3>Admin-Endpunkte</h3>
-      <p><strong>Seit Sprint 3 (R3.1)</strong> verlangen alle Admin-Endpunkte einen Bearer-Token eines Admin-Kontos (<code>ADMIN_EMAILS</code>, sonst das zuerst registrierte Konto): ohne Token <code>401</code>, als normaler Nutzer <code>403</code>. Gleiches gilt für <code>POST /api/training/jobs</code>, <code>/api/training/start</code>, <code>/api/training/activate/{id}</code> und <code>GET /api/training/export-bulk</code>. <code>GET /api/auth/me</code> liefert <code>is_admin</code>. Ändernde Job-Endpunkte (<code>DELETE /api/job</code>, <code>PATCH …/metadata</code>, <code>POST …/reanalyse</code>, Annotationen) prüfen den Besitzer: Videos mit <code>user_id</code> darf nur der Besitzer oder ein Admin ändern; anonyme Uploads bleiben offen. Uploads über <code>MAX_UPLOAD_MB</code> werden per <code>Content-Length</code> vorab und beim Kopieren abgewiesen (<code>413</code>).</p>
+      <p><strong>Seit Sprint 3 (R3.1)</strong> verlangen alle Admin-Endpunkte einen Bearer-Token eines Admin-Kontos (<code>ADMIN_EMAILS</code>, sonst das zuerst registrierte Konto): ohne Token <code>401</code>, als normaler Nutzer <code>403</code>. Gleiches gilt für <code>GET /api/training/export-bulk</code>. <code>GET /api/auth/me</code> liefert <code>is_admin</code>. Ändernde Job-Endpunkte (<code>DELETE /api/job</code>, <code>PATCH …/metadata</code>, <code>POST …/reanalyse</code>, Annotationen) prüfen den Besitzer: Videos mit <code>user_id</code> darf nur der Besitzer oder ein Admin ändern; anonyme Uploads bleiben offen. Uploads über <code>MAX_UPLOAD_MB</code> werden per <code>Content-Length</code> vorab und beim Kopieren abgewiesen (<code>413</code>).</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Methode</th><th>Pfad</th><th>Body / Beschreibung</th></tr></thead>
         <tbody>
@@ -605,69 +642,65 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       <h3><code>video_processor.py</code> – VideoProcessor</h3>
       <p>Herzstück der Analysepipeline. Läuft in einem <code>threading.Thread</code> (CPU-bound, daher kein asyncio).</p>
       <pre><code>class VideoProcessor:
-    def process(input_path, output_path, progress_callback, video_db_id=None) → str
-    # Rückgabe: dominant erkannte Gangart als String</code></pre>
-      <p>Intern: <code>_DbWriter</code> sammelt Frames + Keypoints und schreibt sie in Batches à 100 Einträge über psycopg3 COPY.</p>
+    def process(input_path, output_path, progress_callback, video_db_id=None, stockmass_cm=None)
+        → tuple[str, str | None, float | None, float]
+    # (erkannte Gangart, erkannter Kamerawinkel, speed_ms, output_fps)</code></pre>
+      <p>Intern: <code>_DbWriter</code> sammelt Frames + Keypoints und schreibt sie in Batches à 100 Einträge über psycopg3 COPY. Das Pose-Modell wird zuerst geladen – ist es nicht ladbar, endet der Job mit Fehler, bevor etwas geschrieben wird. Pose-Modell und SHA-256 der Gewichte werden in <code>videos.pose_model</code>/<code>pose_model_sha256</code> gespeichert.</p>
+      <p><strong>Zeitstempel (<code>FrameClock</code>, seit 09.12.2026, W5):</strong> <code>frames.timestamp_ms</code> kommt aus dem Video (PTS via <code>CAP_PROP_POS_MSEC</code> nach dem Lesen), nicht mehr synthetisch aus <code>frame_nr·1000/fps</code> – wichtig bei Handy-Videos mit variabler Bildrate. Unplausible Werte (fehlend, 0 nach dem ersten Bild, nicht steigend) → Fallback <code>frame_nr·1000/fps</code>, gezählt und geloggt.</p>
 
       <h3><code>gait_detector.py</code> – GaitDetector</h3>
       <pre><code>class GaitDetector:
     def update(keypoints: list[tuple[int,int]], bbox: tuple[int,int,int,int], is_side_view: bool = True) → None
     def detect() → GaitResult  # { name, confidence, note, speed_ms }</code></pre>
-      <p><strong>Gangart-Quelle (seit Sprint 2, R2.0):</strong> Pro Bein wird die bbox-relative Hufhöhe mit Zeitstempel in ein 3-s-Fenster geschrieben (<code>TS_WINDOW_MS</code>); <code>_timeseries_metrics()</code> baut daraus mit <code>build_hoof_series()</code>/<code>strides()</code> LAP (Median), DF und Schwebephase – nur aus vollständigen, plausiblen Zyklen (≥ <code>TS_MIN_STRIDES</code> = 2), neu gerechnet höchstens alle 100 ms. Entscheidung: LAP 0,40–0,60 → Trab, |LAP| &lt; 0,10 → Rennpass, LAP 0,15–0,35 → Schritt (DF ≥ 0,60) bzw. Tölt. Sonst der bisherige Pfad (unten), der Galopp und Korrelations-Fallbacks abdeckt. Der Pose-Estimator muss <code>FETLOCK_INDICES</code> liefern (Horse-10-Schema), sonst gelten die v0.1-Indizes.</p>
-      <p>Bisheriger Pfad: Arbeitet auf einem gleitenden 30-Frame-Fenster. Analysiert normalisierte Y-Positionen der Fesselgelenke (Horse-10-Indizes: <code>l_front=3, r_front=6, l_hind=14, r_hind=19</code>, Sprunggelenke <code>l_hock=13, r_hock=18</code>). Nur <code>is_side_view=True</code>-Frames fließen in die LAP/DF-Berechnung ein.</p>
-      <p><strong>DF-Berechnung:</strong> Duty-Factor-Schwellenwert wird per <code>np.percentile(y_traj, 80)</code> aus der tatsächlichen Fesselgelenk-Trajektorie bestimmt – verhindert DF-Inflation bei schnellem Tölt mit geringem Hufhub (alte feste Grenze führte zu falscher Schritt-Klassifikation).</p>
-      <p><strong>Bodenlinie:</strong> Rolling-Maximum-Buffer (~2 s) als dynamische Bodenlinie. Nur genutzt wenn <code>max(ground_buf) ≥ 0.92</code> (<code>_ground_line_trusted()</code>) – stellt sicher, dass Hufe im Bild wirklich den bbox-Boden erreichen.</p>
-      <p><strong>Geschwindigkeit:</strong> <code>_compute_speed()</code> berechnet <code>v = stride_length_m × stride_freq_hz</code> aus den Foot-On-Events. Nur aktiv wenn <code>stockmass_cm</code> gesetzt und mind. 2 Stride-Zyklen detektierbar. Der frühere <code>_speed_dx_norm</code>-Fallback (Bbox-Mittelpunktbewegung) wurde entfernt, da er Kameraschwenks nicht ausfiltern konnte.</p>
+      <p><strong>Gangart-Quelle (seit Sprint 2, R2.0; einziger Pfad seit 09.12.2026):</strong> Pro Bein wird die bbox-relative Hufhöhe mit Zeitstempel (PTS, <code>t_ms</code>) in ein 3-s-Fenster geschrieben (<code>TS_WINDOW_MS</code>); daraus baut der Detektor mit <code>build_hoof_series()</code>/<code>strides()</code> LAP (Median), DF und Schwebephase – nur aus vollständigen, plausiblen Zyklen (≥ <code>TS_MIN_STRIDES</code> = 2). Entscheidung: LAP 0,40–0,60 → Trab, |LAP| &lt; 0,10 → Rennpass, LAP 0,15–0,35 → Schritt (DF ≥ 0,60) bzw. Tölt; Galopp, wenn mindestens 2 Zyklen und die Hälfte der vollständigen Zyklen Galopp-Fußfolge zeigen; sonst „Unbekannt“ bzw. „Nicht erkannt“ (kein vollständiger Zyklus). Fesselgelenk-Indizes aus <code>app/horse10_schema.py</code> (<code>FETLOCK_INDICES</code>).</p>
+      <p>Entfernt (Review W7): alte Peak-Erkennung (<code>_compute_lap_df</code>), Korrelations-Fallback und v0.1-Bbox-Heuristik – sie lieferten abweichende Werte zum Scorer (1091 → ~470 Zeilen). Der Anatomy-Prior (Reiter-Okklusion) läuft weiterhin vor der Zeitreihe.</p>
+      <p><strong>Geschwindigkeit:</strong> <code>_compute_speed()</code> berechnet <code>v = stride_length_m × stride_freq_hz</code> aus den Foot-On-Events. Nur aktiv wenn <code>stockmass_cm</code> gesetzt und mind. 2 Stride-Zyklen detektierbar. Der frühere <code>_speed_dx_norm</code>-Fallback (Bbox-Mittelpunktbewegung) wurde entfernt, da er Kameraschwenks nicht ausfiltern konnte. Die Boxhöhe ist nicht die Widerristhöhe (Kopf, ggf. Reiter) – der Wert ist eine nicht validierte Schätzung; die API liefert dazu <code>speed_note</code>.</p>
 
       <h3><code>tolt_scorer.py</code> – ToltScorer</h3>
       <pre><code>class ToltScorer:
-    def score(tracks: dict[str, list[TaktTrackPoint]], fps=25.0) → ToltScore
-    # ToltScore: score, feif_grade, errors, takt_regularity, lap, df, subclassification</code></pre>
+    def score(tracks, fps=25.0, frame_times=None, exclude_frames=None, competition_round=None) → ToltScore
+    def score_series(series: HoofSeries, competition_round=None) → ToltScore
+    # ToltScore: Rohmetriken (beat_deviation_*, lap, einlage_share) + Bootstrap-Bereiche,
+    #            Richtwert score/feif_grade, errors, passes, takt_systematic, data_coverage …</code></pre>
+      <p>Konstanten der Richtwert-Note (<code>_BASIS</code> 7,0, <code>_TAKT_RANGE</code> ±2, <code>_TAKT_CV_ZERO</code> 0,25, Einlage-Abzüge) sind <strong>nicht kalibriert</strong>. <code>BOOTSTRAP_N</code> = 200, <code>BOOTSTRAP_SEED</code> = 0, <code>PASS_GAP_MS</code> = 1000.</p>
 
-      <h3><code>trainer.py</code> – Fine-tuning Pipeline</h3>
-      <pre><code>def run_finetuning(job_id, zip_path, base_checkpoint, base_config, output_model_path) → dict
-def start_training_thread(job_id, zip_path, ..., db_url) → None  # Daemon-Thread-Einstiegspunkt
+      <h3><code>pose_factory.py</code> – ein Pose-Pfad</h3>
+      <pre><code>class PoseModelUnavailable(RuntimeError): ...
 
-class HorseKeypointDataset  # liest Bulk-COCO-ZIP, erzeugt 64×64-Gaussian-Heatmaps
-class TrainingState          # job_id, status, epoch, total_epochs, loss, output_model_path</code></pre>
-      <p>Strategie: Backbone eingefroren, nur <code>model.head</code> (~726 Parameter) trainiert. CPU-realistisch in 30–60 Min für ~300 Frames / 50 Epochen. MLflow file-based (<code>/app/mlruns</code>), kein Server nötig. <code>output_model_path</code> wird in <code>dataset_snapshot</code> (JSONB) gespeichert – Rollback nach Neustart ohne erneutes Training möglich.</p>
+def get_pose_estimator() → BasePoseEstimator   # Singleton: SuperAnimalPoseEstimator(ai.pose_model)</code></pre>
+      <p>Seit 09.12.2026 (Review W5/W7) gibt es nur noch SuperAnimal-Quadruped. Ist die Datei nicht ladbar, wirft die Fabrik <code>PoseModelUnavailable</code> und der Analyse-Job endet mit dieser Meldung – kein stiller Fallback mehr auf Horse-10, MMPose oder proportionale Keypoints. Entfernt: <code>mmpose_estimator.py</code>, <code>onnx_pose_estimator.py</code>, <code>pose_estimator.py</code>, <code>prop_pose_estimator.py</code>, <code>rider_masker.py</code>, <code>trainer.py</code>, <code>cpu_slot.py</code>, <code>debug_tracking.py</code>.</p>
 
-      <h3><code>pose_factory.py</code> – PoseFactory</h3>
-      <pre><code>def create_estimator(ai_config: AIConfig) → BasePoseEstimator:
-    if ai_config.model_version == "v0.2-mmpose":
-        try: return MMPosePoseEstimator(...)
-        except ImportError: return PropPoseEstimator(...)
-    return PropPoseEstimator(...)</code></pre>
+      <h3>Weitere Module (seit 09.12.2026)</h3>
+      <ul>
+        <li><code>horse10_schema.py</code> – Horse-10-Keypoint-Schema (22 KP) als gemeinsames Ausgabeformat (Scorer, Takt-Timeline, Annotationstool, COCO-Export) und <code>FETLOCK_INDICES</code> für den GaitDetector. Nur das Schema – das Horse-10-Modell ist entfernt.</li>
+        <li><code>versioning.py</code> – <code>scorer_version()</code> = Env <code>GIT_SHA</code> oder <code>"dev"</code>.</li>
+        <li><code>original_video.py</code> – aufbewahrtes Original eines Jobs: <code>original_path()</code> (nur mit <code>keep_original</code> und vorhandener Datei), <code>image_stride()</code>, <code>frame_jpeg()</code> (Sprung per <code>CAP_PROP_POS_FRAMES</code>, danach vorwärts lesen), <code>check_alignment()</code> (Original ↔ Ausgabevideo).</li>
+      </ul>
     </section>
 
     <!-- AI CONFIG -->
     <section id="ai-config" class="section-anchor">
-      <h2>AI-Konfiguration wechseln</h2>
-      <p>Modell-Version in <code>backend/config.yaml</code> setzen (wird ins Backend gemountet), dann <code>docker compose restart backend</code>. Alle Modelle sind im Image enthalten – kein manuelles Nachinstallieren.</p>
-      <table>
-        <thead><tr><th><code>model_version</code></th><th>Pose-Modell</th><th>Hinweis</th></tr></thead>
-        <tbody>
-          <tr><td><code>v0.3-superanimal</code> (Standard)</td><td>DeepLabCut SuperAnimal-Quadruped HRNet-W32 als ONNX, 39 KP → auf Horse-10-Schema abgebildet</td><td>Robust bei gerittenen Pferden; links/rechts anatomisch (kein Spiegeln nach Blickrichtung). Fallback: <code>pose_model_fallback</code></td></tr>
-          <tr><td><code>v0.2-rtmpose</code></td><td>HRNet-W32 Horse-10 als ONNX (22 KP)</td><td>Bisheriger Standard; auf Islandpferden mit Reiter unzuverlässig (Benchmark 12/2026)</td></tr>
-          <tr><td><code>v0.2-mmpose</code></td><td>HRNet-W32 Horse-10 über MMPose</td><td>Fallback, langsamer</td></tr>
-          <tr><td><code>v0.1</code></td><td>proportionale Keypoints</td><td>nur Demo</td></tr>
-        </tbody>
-      </table>
+      <h2>AI-Konfiguration</h2>
+      <p><code>backend/config.yaml</code> wird read-only ins Backend gemountet; nach Änderungen <code>docker compose restart backend</code>. Es gibt genau ein Pose-Modell (SuperAnimal-Quadruped, im Image enthalten). Die früheren Schlüssel <code>model_version</code>, <code>pose_model_fallback</code>, <code>pose_model_rider</code>, <code>pose_config</code>, <code>device</code> und <code>rider_masking</code> werden nicht mehr gelesen.</p>
       <pre><code>ai:
-  model_version: "v0.3-superanimal"
   model_path: "yolov8n.pt"                                        # YOLO-Pferdedetektor (liefert die Box)
-  pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"
-  pose_model_fallback: "/app/models/horse10_hrnet_w32.onnx"       # falls SuperAnimal fehlt
-  rider_masking: false
+  pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"  # einziges Pose-Modell, kein Fallback
+  yolo_conf: 0.3
+  yolo_imgsz: 640
   vid_stride: auto           # auto | feste Zahl
   analysis_target_hz: 50     # Mindest-Analyse-Rate bei auto
-  output_target_fps: 30      # Ausgabevideo</code></pre>
+  output_target_fps: 30      # Ausgabevideo
+  max_output_width: 1920
+upload:
+  ttl_hours: 0               # 0 = Original nach Verarbeitung löschen (außer keep_original)
+output:
+  ttl_hours: 24</code></pre>
       <h3>Analyse- und Ausgabe-Takt (<code>app/strides.py</code>)</h3>
       <p>Pro Video wird der Analyse-Stride so gewählt, dass mindestens <code>analysis_target_hz</code> Bilder pro Sekunde analysiert werden (60 fps → 1, 120 fps → 2, 30 fps → 1). Das Ausgabevideo bekommt jedes <code>output_stride</code>-te Quellbild (~30 fps), immer ein Vielfaches des Analyse-Strides. <code>videos.source_fps</code>, <code>analysis_stride</code> und <code>output_stride</code> werden gespeichert; <code>GET /api/frame</code> und die Frame-Navigation rechnen damit (Altjobs ohne Angabe: Stride 2). Der GaitDetector skaliert seine Fenster (auf 30 Hz abgestimmt) auf gleiche Dauer. Kosten: bei 60-fps-Videos etwa doppelte Verarbeitungszeit gegenüber dem früheren festen <code>vid_stride: 2</code>. Umgebungsvariablen: <code>VID_STRIDE</code>, <code>ANALYSIS_TARGET_HZ</code>, <code>OUTPUT_TARGET_FPS</code>.</p>
       <h3>SuperAnimal-Pipeline</h3>
       <ul>
-        <li><strong>Build:</strong> Docker-Stufe <code>superanimal-export</code> installiert <code>deeplabcut==3.0.3</code>, lädt die Gewichte und exportiert mit <code>models/export_onnx_superanimal.py</code> nach ONNX (Abgleich PyTorch↔ONNX &lt; 1e-3). Ins Produktions-Image kommen nur <code>.onnx</code>, <code>.names.json</code> und <code>SUPERANIMAL_LICENSE.txt</code>.</li>
-        <li><strong>Inferenz</strong> (<code>app/superanimal_estimator.py</code>): quadratischer Ausschnitt um die YOLO-Box (wie DLC <code>top_down_crop</code>), 256×256, ImageNet-Norm, Heatmap-argmax (Stride 4). Verifiziert gegen DeepLabCut: Median-Abweichung 0 px. ~85 ms/Frame (CPU, 1920 px).</li>
+        <li><strong>Build:</strong> Docker-Stufe <code>superanimal-export</code> installiert <code>deeplabcut==3.0.3</code>, lädt die Gewichte und exportiert mit <code>models/export_onnx_superanimal.py</code> nach ONNX (Abgleich PyTorch↔ONNX &lt; 1e-3). Ins Produktions-Image kommen nur <code>.onnx</code>, <code>.names.json</code> und <code>SUPERANIMAL_LICENSE.txt</code>. Die SHA-256 der ONNX wird gegen den Build-Arg <code>SUPERANIMAL_ONNX_SHA256</code> geprüft (N7) – Abweichung bricht den Build ab.</li>
+        <li><strong>Inferenz</strong> (<code>app/superanimal_estimator.py</code>): quadratischer Ausschnitt um die YOLO-Box (wie DLC <code>top_down_crop</code>), 256×256, ImageNet-Norm, Heatmap-argmax (Stride 4) plus <strong>Sub-Pixel-Verfeinerung</strong> (seit 09.12.2026, W4: Taylor-Entwicklung 2. Ordnung um das Maximum, DARK-ähnlich, <code>refine_subpixel</code>, Versatz höchstens 1 Zelle). Das argmax war gegen DeepLabCut verifiziert (Median-Abweichung 0 px). ~85 ms/Frame (CPU, 1920 px).</li>
         <li><strong>Mapping:</strong> SuperAnimal hat keinen Fesselgelenk-Punkt – <code>*_paw</code> (Huf) wird für <code>*fetlock</code> und <code>*foot</code> verwendet; „knee“ vorne = Karpus, hinten = Sprunggelenk. <code>Midshoulder</code> hat keine Entsprechung (Konfidenz 0).</li>
         <li><strong>Hufhöhe relativ zur Pferde-Box:</strong> <code>frames.bbox_y1</code>/<code>bbox_y2</code> (bildnormiert) werden je Frame gespeichert; Huf-Zeitreihen nutzen <code>(y − bbox_y1)/(bbox_y2 − bbox_y1)</code>, sofern alle Frames eine Box haben (ältere Jobs: bildnormiert). Gleicht Kamera-Nicken/Zoom aus.</li>
       </ul>
@@ -701,7 +734,7 @@ class TrainingState          # job_id, status, epoch, total_epochs, loss, output
         <li><code>upgrade()</code>/<code>downgrade()</code> ausfüllen; Datei nach <code>backend/app/alembic/versions/</code> übernehmen (im Container entstandene Dateien liegen nur im Container)</li>
         <li>Backend neu bauen – die Migration läuft beim Start</li>
       </ol>
-      <p>Revisionen: <code>0001</code> Baseline · <code>0002</code> input_path/speed_ms/output_fps · <code>0003</code> discipline/competition_round · <code>0004</code> validation_segment · <code>0005</code> <code>processed_at</code> (Ausgabe-TTL zählt ab der letzten Verarbeitung, nicht ab dem Upload).</p>
+      <p>Revisionen: <code>0001</code> Baseline · <code>0002</code> input_path/speed_ms/output_fps · <code>0003</code> discipline/competition_round · <code>0004</code> validation_segment · <code>0005</code> <code>processed_at</code> (Ausgabe-TTL zählt ab der letzten Verarbeitung, nicht ab dem Upload) · <code>0006</code> <code>pose_model</code>, <code>pose_model_sha256</code>, <code>keep_original</code> (Herkunft je Analyse, Original behalten; Review W3/W5).</p>
       <p>Den Job-Zustand (Status, Fortschritt, Pfade, Ergebnis) liest und schreibt der Code nur über <code>app/job_store.py</code>; es gibt keinen In-Memory-Cache mehr, der nach einem Neustart fehlen könnte.</p>
     </section>
 
@@ -725,11 +758,12 @@ class TrainingState          # job_id, status, epoch, total_epochs, loss, output
     ├── ToltScoreCard.tsx
     ├── RennpassScoreCard.tsx
     ├── AnnotationTool.tsx
-    ├── AuthModal.tsx
-    ├── AccountPage.tsx
-    ├── TrainingUpload.tsx
-    ├── TrainingManager.tsx
+    ├── HoofValidationPanel.tsx
+    ├── LernStatus.tsx
+    ├── AdminPanel.tsx
+    ├── …              # GaitSegmentBar, LapTempoChart, ReanalyseModal u. a.
     └── StatsDashboard.tsx</code></pre>
+      <p>Entfernt am 09.12.2026: <code>AuthModal.tsx</code>, <code>AccountPage.tsx</code> (nirgends eingebunden), <code>TrainingManager.tsx</code>, <code>TrainingUpload.tsx</code>.</p>
 
       <h3>State-Management</h3>
       <p>Kein Redux oder Zustand-Library – State läuft in <code>App.tsx</code> per <code>useState</code>/<code>useEffect</code> und wird als Props nach unten gereicht. Auth-Token in <code>localStorage</code> via <code>auth.ts</code>.</p>
@@ -789,32 +823,28 @@ return &lt;h2&gt;{t('trab.title')}&lt;/h2&gt;</code></pre>
 
     <!-- ML UPGRADE -->
     <section id="ml-upgrade" class="section-anchor">
-      <h2>Modell upgraden (v0.1 → v0.2)</h2>
+      <h2>Pose-Modell aktualisieren</h2>
       <ol>
-        <li>MMPose installieren (s. <a href="#ai-config">AI-Konfiguration</a>)</li>
-        <li>Modell-Checkpoint <code>hrnet_w32_horse10.pth</code> herunterladen:
-          <pre><code>mim download mmpose --config td-hm_hrnet-w32_8xb64-100e_horse10-256x256 --dest .</code></pre>
-        </li>
-        <li><code>config.yaml</code> aktualisieren (s. oben)</li>
-        <li>Backend neu starten: <code>docker compose restart backend</code></li>
-        <li>Health-Check: <code>curl localhost:8000/health</code></li>
+        <li>Export-Skript bzw. DLC-Version in <code>backend/models/export_onnx_superanimal.py</code> / <code>backend/Dockerfile</code> (Stufe <code>superanimal-export</code>) ändern</li>
+        <li>Neue SHA-256 bewusst in <code>SUPERANIMAL_ONNX_SHA256</code> (Dockerfile-<code>ARG</code>) eintragen – sonst bricht der Build ab</li>
+        <li>Bauen: <code>GIT_SHA=$(git rev-parse --short HEAD) docker compose build backend</code>, dann <code>docker compose up -d backend</code></li>
+        <li>Health-Check: <code>curl localhost:8000/health</code> (zeigt <code>scorer_version</code>)</li>
+        <li>Neue Analysen tragen die neue <code>pose_model_sha256</code>; alte Keypoints bleiben unverändert (für Vergleiche das Original behalten, <code>keep_original</code>)</li>
       </ol>
     </section>
 
     <!-- COCO EXPORT -->
     <section id="training-export" class="section-anchor">
-      <h2>COCO-Export für Training</h2>
-      <pre><code># Export über API
+      <h2>COCO-Export (Datenbasis für späteres Fine-Tuning)</h2>
+      <pre><code># Einzelnes Video als COCO-JSON
 curl -o training_data.json \
      http://localhost:8000/api/training/export/{job_id}
 
-# MMPose Training starten (Beispiel)
-python tools/train.py \
-  configs/body_2d_keypoint/topdown_heatmap/horse10/... \
-  --cfg-options \
-    data.train.ann_file=training_data.json</code></pre>
+# Alle freigegebenen Videos als ZIP (Admin-Token nötig)
+curl -H "Authorization: Bearer $TOKEN" -o coco_bulk.zip \
+     http://localhost:8000/api/training/export-bulk</code></pre>
 
-      <p>Das exportierte JSON folgt dem COCO-Keypoint-Format mit 17 Keypoints (v0.1) bzw. 22 (v0.2). Nur Videos mit gesetztem <code>training_consent=true</code> werden exportiert.</p>
+      <p>Das exportierte JSON folgt dem COCO-Keypoint-Format im Horse-10-Schema (22 Keypoints). Ein Fine-Tuning ist im Projekt derzeit nicht enthalten; falls es nötig wird (Ergebnis der Huf-Validierung), auf SuperAnimal (DeepLabCut) ausrichten.</p>
     </section>
 
   </main>

@@ -217,24 +217,23 @@
     <!-- TOLT SCORE -->
     <section id="tolt-score" class="section-anchor">
       <h2>Tölt-Score</h2>
-      <p>Der Tölt-Score bewertet die Qualität des Tölt auf einer Skala von 0–10 nach FEIF-Richtlinien (auf 0,5 gerundet).</p>
-
-      <div class="table-wrap"><table>
-        <thead><tr><th>Score-Bereich</th><th>Bedeutung</th></tr></thead>
-        <tbody>
-          <tr><td><span class="text-green">8,0–10,0</span></td><td>Ausgezeichneter Tölt – sehr regelmäßig, keine Fehler</td></tr>
-          <tr><td><span class="text-primary">6,0–7,5</span></td><td>Guter bis sehr guter Tölt – wenige Unregelmäßigkeiten</td></tr>
-          <tr><td class="text-muted">4,0–5,5</td><td>Mittelmäßiger Tölt – erkennbare Fehler</td></tr>
-          <tr><td><span class="text-red">0,0–3,5</span></td><td>Deutliche Gangfehler – Trabeinlagen, starke Taktfehler</td></tr>
-        </tbody>
-      </table></div>
-
-      <h4>Erkannte Fehler</h4>
-      <p>Unter dem Score siehst du eine Liste der erkannten Fehler mit Frame-Nummer und Schweregrad:</p>
+      <p>Die Tölt-Karte zeigt zuerst <strong>Messwerte</strong>, jeweils mit Bereich (Streuung über die Schrittzyklen) und je Durchgang:</p>
       <ul>
-        <li><strong>Trabeinlage</strong> <span class="text-red">(schwer)</span> – Diagonalpaar landet gleichzeitig → −1,5 Punkte</li>
-        <li><strong>Pass-Einlage</strong> <span style="color:#FFA500;">(mittel)</span> – Lateralpaar landet gleichzeitig → −0,8 Punkte</li>
-        <li><strong>Takt-Unregelmäßigkeit</strong> <span class="text-muted">(leicht)</span> – Beat-Intervall weicht >20% ab → −0,3 Punkte</li>
+        <li><strong>Beat-Abweichung</strong> – wie weit die vier Fußungen vom gleichmäßigen Viertakt (je 25&nbsp;% des Zyklus) abweichen (Median und 90.&nbsp;Perzentil)</li>
+        <li><strong>LAP</strong> mit Unterklasse passig / korrekt / trabig – ist die Klasse unsicher, werden alle möglichen Klassen genannt</li>
+        <li><strong>Einlagen-Anteil</strong> – Anteil der Zyklen mit Trab-, Pass- oder Galopp-Fußfolge</li>
+      </ul>
+      <p>Darunter steht eine Note von 0–10 (auf 0,5 gerundet) mit Bereich. Sie ist ein <strong>Richtwert und nicht an Richterurteilen kalibriert</strong> – verlass dich zuerst auf die Messwerte. „Datenabdeckung“ sagt nur, wie viel auswertbares Material vorlag, nicht wie genau die Keypoints sind.</p>
+
+      <h4>Erkannte Fehler und Hinweise</h4>
+      <p>Unter der Note siehst du die erkannten Fehler mit Frame-Bereich und Schweregrad:</p>
+      <ul>
+        <li><strong>Trabeinlage</strong> <span class="text-red">(schwer)</span> – Diagonalpaar fußt gleichzeitig → −1,0 je Zyklus (max. 3)</li>
+        <li><strong>Pass-Einlage</strong> <span style="color:#FFA500;">(mittel)</span> – Lateralpaar fußt gleichzeitig → −0,8 je Zyklus (max. 3)</li>
+        <li><strong>Aus der Gangart gefallen</strong> <span class="text-red">(schwer)</span> – ≥ 2 Zyklen Trab/Pass/Galopp am Stück → 1–3 Punkte, Note höchstens 6,5 (Vorlauf) bzw. 7,5 (Finale)</li>
+        <li><strong>Fußfolge nicht lateral</strong> <span style="color:#FFA500;">(mittel)</span> – vermutlich vom Modell vertauschte Beine; der Zyklus wird nicht bewertet</li>
+        <li><strong>Unregelmäßiger Takt</strong> <span class="text-muted">(leicht)</span> – ein Beat-Abstand weicht um mehr als 10&nbsp;% des Zyklus ab → nur Hinweis, kein Abzug</li>
+        <li><strong>Systematische Abweichung</strong> <span class="text-muted">(leicht)</span> – ein Beat-Intervall ist auf einer Körperseite durchgehend verschoben; kann ein Messartefakt der verdeckten Seite sein → kein Abzug. Zur Klärung das Pferd auch in Gegenrichtung filmen.</li>
       </ul>
       <div class="callout callout-danger">
         <strong>Wichtiger Hinweis:</strong> Der Tölt-Score ist kein offizieller FEIF-Befund. Er dient als Trainings- und Analysehilfe. Offizielle Bewertungen können nur von FEIF-lizenzierten Richtern vorgenommen werden.
@@ -286,10 +285,10 @@
         <li><strong>Filter:</strong> Nach Gangart oder Status (Fertig, In Bearbeitung, Fehler) filtern</li>
         <li><strong>Sortierung:</strong> Nach Datum oder Name sortieren</li>
         <li><strong>Herunterladen:</strong> Analysiertes Video mit Skelett-Overlay herunterladen</li>
-        <li><strong>Neu analysieren:</strong> Gangart-Erkennung auf den vorhandenen Keypoints erneut ausführen – nützlich nach Aktivierung eines verbesserten Modells. Kein Re-Upload nötig. Die Original-Videodatei ist nach der Verarbeitung gelöscht; neue Keypoints mit einem Fine-tuned-Modell erfordern einen erneuten Upload.</li>
+        <li><strong>Neu analysieren:</strong> Gangart-Erkennung auf den vorhandenen Keypoints erneut ausführen – kein Re-Upload nötig. Die Original-Videodatei ist nach der Verarbeitung gelöscht (außer sie wurde für die Huf-Validierung angehängt); neue Keypoints, etwa nach einem Wechsel des Pose-Modells, erfordern eine volle Neuanalyse mit dem Originalvideo.</li>
         <li><strong>Annotieren:</strong> Keypoints manuell korrigieren (öffnet das Annotationstool)</li>
         <li><strong>Export:</strong> Keypoints als COCO JSON exportieren</li>
-        <li><strong>COCO:</strong> ZIP-Paket mit Frame-JPEGs + coco.json für MMPose-Training exportieren</li>
+        <li><strong>COCO:</strong> ZIP-Paket mit Frame-JPEGs + coco.json exportieren (Datenbasis für ein späteres Fine-Tuning)</li>
         <li><strong>Annot. reset:</strong> Alle manuellen Annotationen für dieses Video löschen (ML-Keypoints bleiben erhalten)</li>
         <li><strong>Löschen:</strong> Video und alle Analysedaten unwiderruflich entfernen</li>
       </ul>
