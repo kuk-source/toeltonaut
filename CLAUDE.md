@@ -143,24 +143,25 @@ Notenskala 0,0–10,0 in 0,5-Schritten. WM: 5 Richter, FEIF-lizenziert Level 1�
 ## Technologie-Stack (Python)
 
 **Backend:** FastAPI + Uvicorn  
-**ML-Inferenz:** PyTorch CPU-only (GTX 1070 sm_61 inkompatibel mit PyTorch 2.1+) + Ultralytics YOLOv8 (AGPL-3.0)  
-**Pose-Estimation:** MMPose (Apache 2.0) ab v0.2 – Modell `hrnet_w32_horse10` (22 KP)  
+**ML-Inferenz:** CPU-only (GTX 1070 sm_61 inkompatibel mit PyTorch 2.1+); Ultralytics YOLOv8 (AGPL-3.0) für die Pferde-BBox  
+**Pose-Estimation:** DeepLabCut SuperAnimal-Quadruped HRNet-W32 via ONNX-Runtime (einziger Pose-Pfad seit 12/2026, kein stiller Fallback; Ausgabe auf Horse-10-Schema, 22 KP)  
 **Frontend:** React 18 + TypeScript + Vite + Tailwind CSS (Island-CI)  
 **Datenbank:** PostgreSQL + SQLAlchemy async + psycopg3; psycopg3 COPY für Bulk-Writes  
 **Videoverarbeitung:** OpenCV (`opencv-python-headless`) + imageio-ffmpeg  
 **Job-Queue MVP:** `threading.Thread` + `queue.Queue` | **Prod:** Celery + Redis  
-**ML-Training:** Python + MLflow → Modell per `config.yaml` ladbar  
+**ML-Training:** derzeit keins – Trainings-Pipeline, MLflow und MMPose im Dez 2026 entfernt (Review: funktionsunfähig, Fine-Tuning erst wenn die Huf-Validierung es verlangt). Annotationen + COCO-Export bleiben als Datenbasis.  
+**Versionierung:** `videos.pose_model` / `pose_model_sha256` je Analyse, `scorer_version` (Build-Arg `GIT_SHA`) in allen Score-Antworten  
 **Keypoints in DB:** PostgreSQL JSONB – `[{name, x, y, confidence}]`  
 **Deployment:** Docker + docker-compose
 
-### ML-Training-Workflow
+### ML-Training-Workflow (zurückgestellt)
 
 ```
-Horse-10 + AP-10K + eigene Videos → CVAT Annotation (COCO JSON)
-  → MMPose / YOLOv8 Training → MLflow Registry
-  → config.yaml: ai.model_path / ai.model_version
-  → FastAPI lädt Modell beim Start
+Eigene Videos → Annotationstool (Korrekturen) → COCO-Export
+  → (später) SuperAnimal-Fine-Tuning mit DeepLabCut → ONNX-Export
+  → config.yaml: ai.pose_model + SHA-256 im Dockerfile (SUPERANIMAL_ONNX_SHA256)
 ```
+Nur angehen, wenn die Huf-Validierung einen Keypoint-Fehler > 25 % der Hubhöhe zeigt.
 
 ---
 
@@ -184,12 +185,14 @@ v0.3  Fine-tuning auf nutzereigenen Islandpferd-Videos (+Sprunggelenk, +Kniegele
 - **Galopp-Asymmetrie-Metrik:** Vorhand-DF ÷ Hinterhand-DF. Galopp bei Asymmetrie > 1.25 + df < 0.40.
 - **Facing-Erkennung 3-stufig:** Bbox-Seitenverhältnis → Pixel-Varianz → Bewegungsrichtung (d-Cx). 20%-Varianz-Differenz-Schwelle.
 
-**Score-Transparenz (seit Mai 2026):**
-- `score_breakdown`: dict mit Einzelposten (Basis, Takt-Bonus, Trabeinlagen-Abzug, etc.) – vollständig über API sichtbar
-- `confidence: float` (0–1): Datenabdeckung × min(1, Zyklen/6) × (0.4 + 0.6 × Auflösungsfaktor min(1, 25 ms/Sample-Intervall))
+**Score-Transparenz (seit Mai 2026, ehrliche Ausgabe seit Dez 2026 nach Review):**
+- Note ist ein **Richtwert, nicht an Richterurteilen kalibriert**; UI zeigt Rohmetriken (Takt-Abweichung, LAP, Einlagen-Anteil) mit Bootstrap-Bereichen [p5, p95] vor der Note
+- `score_breakdown`: Basis 7 + `takt` (eine Komponente, zyklusnormiert, ±2) − Einlagen − `aus_der_gangart_abzug` (FEIF 1–3, max. 3) → Obergrenze 6,5/7,5
+- `takt_systematisch`: gleichbleibende L/R-Asymmetrie eines Beat-Intervalls (z. B. VR→HL bei Kappi, verdeckte Seite) → Hinweis ohne Notenabzug; `fussfolge_nicht_lateral`: LAP außerhalb 0–50 % (mögliche Bein-Verwechslung) → Zyklus nicht bewertet
+- `data_coverage` (früher `confidence`, bleibt als Alias): Datenabdeckung × min(1, Zyklen/6) × (0.4 + 0.6 × Auflösungsfaktor) – misst **nicht** die Messgüte
 - `lap_uncertainty`, `subclassification_certain`: LAP-Klasse gilt nur als sicher, wenn LAP ± Unsicherheit keine Grenze schneidet (praktisch erst ab ≥60 fps)
-- `rider_hint: str | None`: Tölt DF-Korrektur (−0.03), Rennpass Suspension-Bonus (+0.05), passiger Tölt mit hohem DF-Hinweis
-- `RIDER_DF_CORRECTION = 0.03`: Abzug vom erkannten DF durch den Reiter-Effekt auf dem Pferderücken
+- ~~`RIDER_DF_CORRECTION`~~ entfernt (Dez 2026, unbelegt); `df` = roher Kontaktanteil (unteres Hubviertel, nicht validiert); Tölt-`rider_hint` immer null
+- Messgüte offen (Review K1): Kontakt-Heuristik nie gegen echten Bodenkontakt geprüft; Hubform vorn/hinten verschiebt LAP systematisch (Simulation 25 → 22–28 %)
 - ~~`RIDER_SUSPENSION_BONUS`~~ entfernt (Sprint 1) – Schwebephase wird direkt gemessen; Versatz nur bei Sample-Intervall ≤ `VERSATZ_THRESHOLD_MS` (20 ms) bewertet
 
 **FEIF-Abdeckung:** 3/8 Kriterien (Takt, Schwung, Tritt). Restliche 5 (Tempo-Breite, Hals/Kopf, Losgelassenheit, Raumgriff, Gesamteindruck) nicht automatisiert messbar.
@@ -239,16 +242,16 @@ Korrelations-Features als Backup falls Peak-Detektion scheitert.
 
 ### Keypoint-Infrastruktur – Aktuell & geplant
 
-**Aktuell (seit Dez 2026):** DeepLabCut SuperAnimal-Quadruped HRNet-W32 (39 KP) via ONNX-Runtime (`model_version: v0.3-superanimal`, `app/superanimal_estimator.py`), auf Horse-10-Schema abgebildet; Horse-10 ONNX als Fallback. Export in Docker-Build-Stufe `superanimal-export`. Gewichte-Lizenz „Modified MIT“ (akademisch/nicht-kommerziell).
-**Reiter-Maskierung:** `rider_masker.py` via YOLOv8n-seg – seit Dez 2026 aus (`rider_masking: false`), kein messbarer Nutzen im Benchmark.
+**Aktuell (seit Dez 2026):** DeepLabCut SuperAnimal-Quadruped HRNet-W32 (39 KP) via ONNX-Runtime (`app/superanimal_estimator.py`, Sub-Pixel-Dekodierung), auf Horse-10-Schema abgebildet. **Achtung:** SuperAnimal „paw“ = Huf wird für Fesselgelenk UND Huf genutzt → bei Annotation/Validierung auf die Hufmitte klicken, nicht aufs anatomische Fesselgelenk. Kein Fallback (Horse-10/MMPose/proportional entfernt). Export in Docker-Build-Stufe `superanimal-export`, SHA-256-Prüfung. Gewichte-Lizenz „Modified MIT“ (akademisch/nicht-kommerziell).
+**Reiter-Maskierung:** entfernt (Dez 2026) – kein messbarer Nutzen im Benchmark.
 
 **Recherche Mai 2026 – Bessere Libs für Pferd+Reiter?**
 - **DeepLabCut Horse Dataset** (NarimanNiknejad, CC BY): 8 KP, nur Schritt – zu wenig für Tölt/Rennpass.
 - **easy_ViTPose** (JunkyByte, ★1.3k, MIT): Transformer-basiert, 17 KP animal – kein Pferd-Spezialtraining, aber vielversprechend für Zukunft.
 - **SuperAnimal** (DLC 2.x, LGPL): 39 KP, 40k+ Vierbeiner – aber ohne Reiter trainiert.
-- **Self-Finetuning** (Empfohlen): Unsere `finetune_rider_occlusion.py` (571 LOC) mit SaddleZoneOcclusion + Horse-10 + eigenen Islandpferd-Frames. Pipeline ist fertig, es fehlen ~50–100 annotierte Frames.
+- **Self-Finetuning:** frühere `finetune_rider_occlusion.py` (Horse-10/MMPose) im Dez 2026 entfernt; falls nötig, neu auf SuperAnimal/DeepLabCut aufsetzen.
 
-**Entscheidung:** Aktuellen Stack behalten + rider_masker aktiviert lassen. Mittelfristig Self-Finetuning mit Occlusion-Augmentation auf eigenen Daten.
+**Entscheidung (Dez 2026):** Erst messen (Huf-Validierung, 60 Hz aus angehängtem Original, 3 Abschnitte), Fine-Tuning nur bei Huf-Fehler > 25 % der Hubhöhe.
 
 ### Keypoint-Abdeckung Horse-10 (22 KP)
 
@@ -279,15 +282,16 @@ Keypoints + Metadaten in PostgreSQL gespeichert
         ↓
 Optional: Nutzer bestätigt/korrigiert Keypoints im Browser
         ↓
-COCO JSON Export → Training → neues Modell → config.yaml
+COCO JSON Export → (später) Fine-Tuning → neues Modell → config.yaml
 ```
+Stand Dez 2026: Upload, Keypoints, Annotationen und COCO-Export funktionieren; der Trainings-Schritt ist entfernt (siehe ML-Training-Workflow).
 
 **DB-Schema für Lern-Daten:**
 - `videos` – Pfad, Gangart-Label, Quelle (eigenes Upload / Lern-Beitrag), Datum
 - `frames` – video_id, frame_nr, timestamp
 - `keypoints` – frame_id, `[{name, x, y, confidence}]` als JSONB
 - `annotations` – frame_id, keypoints (manuell korrigiert), quality_flag, annotator
-- `training_jobs` – Modellversion, Dataset-Snapshot, MLflow-Run-ID, Metriken
+- `training_jobs` – Modellversion, Dataset-Snapshot, MLflow-Run-ID, Metriken (Tabelle bleibt, derzeit ungenutzt)
 
 Nur Videos, für die der Nutzer explizit Lernfreigabe gegeben hat, fließen ins Training.
 
@@ -344,7 +348,7 @@ Nach Videoverarbeitung **müssen** gelöscht werden:
 
 **F6 – Infrastruktur (Python)**
 - US-6.1 FastAPI + PostgreSQL + Docker | SP 8
-- US-6.2 YOLOv8 v0.1 + MMPose v0.2, per config umschaltbar | SP 8
+- US-6.2 YOLOv8 v0.1 + MMPose v0.2, per config umschaltbar | SP 8 *(überholt: seit Dez 2026 nur SuperAnimal)*
 - US-6.3 OpenCV + imageio-ffmpeg, Zwei-Stufen-Encoding | SP 5
 - US-6.4 React 18 + TypeScript + Vite + Tailwind | SP 13
 
