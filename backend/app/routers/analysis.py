@@ -331,7 +331,8 @@ async def get_rennpass_score(
         stride_count=result.stride_count,
         disclaimer=result.disclaimer,
         score_breakdown=result.score_breakdown,
-        confidence=result.confidence,
+        data_coverage=result.data_coverage,
+        confidence=result.data_coverage,  # veralteter Alias
         rider_hint=result.rider_hint,
         offset_measurable=result.offset_measurable,
         lateral_offset_ms_median=result.lateral_offset_ms_median,

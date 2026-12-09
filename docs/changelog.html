@@ -95,6 +95,15 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Offene Punkte nach der Review (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Admin ohne Login:</strong> <code>LOCAL_ADMIN=true</code> (Standard in docker-compose) – Anfragen ohne Token von diesem Rechner bzw. aus dem Docker-Netz gelten als lokaler Admin; der letzte <code>X-Forwarded-For</code>-Eintrag von nginx muss ebenfalls lokal sein, Heimnetz-Zugriffe bleiben gesperrt. Neuer Endpunkt <code>GET /api/admin/access</code>; Admin-Panel zeigt verständliche Fehlermeldungen. Vite-Dev-Proxy setzt <code>X-Forwarded-For</code>.</li>
+          <li><strong>Rennpass-Karte</strong> wie die Tölt-Karte: <code>data_coverage</code> („Datenabdeckung“, <code>confidence</code> bleibt Alias), Note als „Richtwert (nicht kalibriert)“, Reiter-Hinweis sichtbar.</li>
+          <li><strong>Video-Bibliothek:</strong> 2–3 Hauptaktionen sichtbar, Rest im „Mehr“-Menü (Tastatur, ARIA), destruktive Aktionen abgesetzt und rot.</li>
+          <li><strong>Handbuch:</strong> „Daten fürs Training“ statt „Beitragen“, neuer Abschnitt Huf-Validierung, Account-Abschnitte durch „Lokaler Betrieb“ ersetzt.</li>
+          <li><strong>CLAUDE.md</strong> an den aktuellen Stack angepasst.</li>
+        </ul>
+
         <h4 class="text-green">Review-Umsetzung (Dezember 2026)</h4>
         <p>Befunde aus dem Architektur-Review vom 09.12.2026 (K1–K3, W1–W8, N1–N8), Commit <code>cfb9f15</code>. Leitprinzip: lieber eine ehrliche, unsichere Zahl als eine präzise wirkende falsche.</p>
         <ul>

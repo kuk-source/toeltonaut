@@ -229,6 +229,12 @@ export interface RennpassScoreData {
   suspension_detected: boolean
   stride_count: number
   disclaimer: string
+  /** Datenabdeckung 0–1 (Anteil auswertbarer Daten – kein Maß für die Messgenauigkeit) */
+  data_coverage?: number
+  /** @deprecated gleicher Wert wie data_coverage */
+  confidence?: number
+  /** Bedingter Hinweis, z. B. keine Schwebephase bei grober Zeitauflösung */
+  rider_hint?: string | null
   /** false = Zeitauflösung gröber als Versatz-Schwelle → lateraler Versatz nicht messbar */
   offset_measurable?: boolean | null
   /** Median des lateralen Versatzes in ms */

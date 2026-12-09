@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth import (get_optional_user)
+from ..auth import get_optional_user, get_optional_user_or_local
 from ..config import MAX_UPLOAD_MB, OUTPUTS_DIR, UPLOADS_DIR
 from ..database import get_db
 from ..db_models import Annotation, Frame, Keypoint, User, Video
@@ -215,7 +215,7 @@ async def download_result(job_id: str, db: AsyncSession = Depends(get_db)) -> Fi
 async def delete_job(
     job_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     _require_job_id(job_id)
     await _require_owner(job_id, current_user, db)
@@ -246,7 +246,7 @@ async def update_job_metadata(
     job_id: str,
     body: VideoMetadataUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     _require_job_id(job_id)
     await _require_owner(job_id, current_user, db)
@@ -312,7 +312,7 @@ async def reanalyse_job(
     body: dict = Body({}),
     background_tasks: BackgroundTasks = ...,
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     """Schnelle Neuanalyse (mode='gait-only', Standard): Gangart-Erkennung auf den
     gespeicherten Keypoints, ~2 Sek.
@@ -595,7 +595,7 @@ async def reanalyse_full(
     job_id: str,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     """Volle Neuanalyse mit erneut hochgeladenem Originalvideo.
 

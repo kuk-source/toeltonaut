@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth import get_optional_user
+from ..auth import get_optional_user_or_local
 from ..config import UPLOADS_DIR
 from ..core import _output_stride, _probe_video, _require_job_id, _require_owner, logger
 from ..database import get_db
@@ -79,7 +79,7 @@ async def create_hoof_validation(
     job_id: str,
     body: dict = Body({}),
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     """Legt die Prüfabschnitte fest: ``start_frame``/``end_frame`` (ein Abschnitt) oder
     automatisch drei Abschnitte à 2 s (meiste Taktfehler, ohne Fehler, anderer Durchgang).
@@ -110,7 +110,7 @@ async def create_hoof_validation(
 async def delete_hoof_validation(
     job_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     """Entfernt nur die Abschnittsangabe – Annotationen bleiben erhalten."""
     _require_job_id(job_id)
@@ -236,7 +236,7 @@ async def attach_original(
     job_id: str,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     """Hängt das Originalvideo an einen fertigen Job an – ohne Neuverarbeitung.
 

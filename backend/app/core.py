@@ -280,7 +280,8 @@ threading.Thread(target=_cleanup_loop, daemon=True, name="ttl-cleanup").start()
 async def _require_owner(job_id: str, user: Optional[User], db: AsyncSession) -> None:
     """Videos mit Besitzer dürfen nur Besitzer oder Admin ändern (Sprint 3, R3.1).
     Ohne Besitzer (anonymer Upload) bleibt das Video für alle änderbar – die App ist
-    ohne Login nutzbar."""
+    ohne Login nutzbar. Der lokale Admin (LOCAL_ADMIN, auth.get_optional_user_or_local)
+    gilt als Admin und darf alles."""
     owner = (await db.execute(
         select(Video.user_id).where(Video.job_id == job_id)
     )).scalar_one_or_none()

@@ -239,7 +239,12 @@
     "offsetNotMeasurableNoMs": "Lateraler Versatz bei dieser Zeitauflösung nicht messbar – für Rennpass ≥120 fps empfohlen",
     "lateralOffsetMedian": "Lateraler Versatz (Median)",
     "suspensionRatio": "Schwebephasen-Anteil",
-    "speedEstimate": "Schätzung aus Boxhöhe und Stockmaß – nicht validiert"
+    "speedEstimate": "Schätzung aus Boxhöhe und Stockmaß – nicht validiert",
+    "guideValue": {
+      "label": "Richtwert (nicht kalibriert)",
+      "hint": "Nicht an Richterurteilen kalibriert, ohne FEIF-0,5-Raster. Die Rennpass-Analyse ist experimentell."
+    },
+    "dataCoverage": "Datenabdeckung {{pct}} % (Anteil auswertbarer Daten – kein Maß für die Messgenauigkeit)"
   },
   "timeline": {
     "title": "Takt-Timeline",
@@ -298,7 +303,12 @@
     "loadMore": "Mehr laden ({{count}} weitere)",
     "exportTitle": "Keypoints als COCO JSON exportieren",
     "cocoTitle": "COCO ZIP mit Frames + Keypoints für MMPose Fine-tuning",
-    "annotResetTitle": "Manuelle Annotationen löschen"
+    "annotResetTitle": "Manuelle Annotationen löschen",
+    "open": "Öffnen",
+    "more": "Mehr",
+    "moreActions": "Mehr Aktionen für {{name}}",
+    "exportJson": "Export (JSON)",
+    "cocoZip": "COCO-ZIP herunterladen"
   },
   "reanalyse": {
     "title": "Neu analysieren",
@@ -567,9 +577,12 @@
     "datasetImportRunning": "Import läuft…",
     "datasetImportStarted": "{{message}}",
     "datasetImportError": "Fehler beim Dataset-Import",
-    "loginRequired": "Admin-Funktionen (Backup, Leeren, Import, Training) erfordern eine Anmeldung als Administrator. Admin ist, wer in ADMIN_EMAILS steht – ohne Eintrag das zuerst registrierte Konto.",
+    "loginRequired": "Admin-Funktionen (Backup, Leeren, Import, Lern-Datensatz) sind gesperrt: Die App hat kein Login. Für den Betrieb auf diesem Rechner LOCAL_ADMIN=true für das Backend setzen (in docker-compose.yml Standard) und den Backend-Container neu starten.",
     "cocoBulk": "Lern-Datensatz (COCO)",
-    "cocoBulkDesc": "Keypoints und Annotationen aller Videos mit Lernfreigabe als ZIP – Datenbasis für ein späteres Fine-Tuning"
+    "cocoBulkDesc": "Keypoints und Annotationen aller Videos mit Lernfreigabe als ZIP – Datenbasis für ein späteres Fine-Tuning",
+    "errorNoAdmin": "Keine Admin-Berechtigung. LOCAL_ADMIN=true für das Backend setzen (docker-compose.yml) und den Backend-Container neu starten.",
+    "errorNotLocal": "Admin-Funktionen sind nur direkt auf dem Rechner erlaubt, auf dem Töltonaut läuft – nicht aus dem Heimnetz.",
+    "errorNetwork": "Backend nicht erreichbar. Läuft der Server? (docker compose up)"
   },
   "videoPlayer": {
     "prevFrame": "Voriger Frame (←)",

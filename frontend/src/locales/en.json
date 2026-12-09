@@ -239,7 +239,12 @@
     "offsetNotMeasurableNoMs": "Lateral offset not measurable at this time resolution – ≥120 fps recommended for flying pace",
     "lateralOffsetMedian": "Lateral offset (median)",
     "suspensionRatio": "Suspension share",
-    "speedEstimate": "Estimate from box height and withers height – not validated"
+    "speedEstimate": "Estimate from box height and withers height – not validated",
+    "guideValue": {
+      "label": "Guide value (not calibrated)",
+      "hint": "Not calibrated against judges' marks, no FEIF 0.5 grid. The flying pace analysis is experimental."
+    },
+    "dataCoverage": "Data coverage {{pct}} % (share of usable data – not a measure of accuracy)"
   },
   "timeline": {
     "title": "Beat Timeline",
@@ -298,7 +303,12 @@
     "loadMore": "Load more ({{count}} more)",
     "exportTitle": "Export keypoints as COCO JSON",
     "cocoTitle": "COCO ZIP with frames + keypoints for MMPose fine-tuning",
-    "annotResetTitle": "Delete manual annotations"
+    "annotResetTitle": "Delete manual annotations",
+    "open": "Open",
+    "more": "More",
+    "moreActions": "More actions for {{name}}",
+    "exportJson": "Export (JSON)",
+    "cocoZip": "Download COCO ZIP"
   },
   "reanalyse": {
     "title": "Re-analyse",
@@ -567,9 +577,12 @@
     "datasetImportRunning": "Import running…",
     "datasetImportStarted": "{{message}}",
     "datasetImportError": "Dataset import failed",
-    "loginRequired": "Admin functions (backup, reset, import, training) require signing in as an administrator. Admins are the accounts listed in ADMIN_EMAILS – if empty, the first registered account.",
+    "loginRequired": "Admin functions (backup, reset, import, learning dataset) are locked: the app has no login. To use them on this computer, set LOCAL_ADMIN=true for the backend (default in docker-compose.yml) and restart the backend container.",
     "cocoBulk": "Learning dataset (COCO)",
-    "cocoBulkDesc": "Keypoints and annotations of all videos with learning consent as ZIP – data basis for later fine-tuning"
+    "cocoBulkDesc": "Keypoints and annotations of all videos with learning consent as ZIP – data basis for later fine-tuning",
+    "errorNoAdmin": "No admin permission. Set LOCAL_ADMIN=true for the backend (docker-compose.yml) and restart the backend container.",
+    "errorNotLocal": "Admin functions are only allowed directly on the computer running Töltonaut – not from your home network.",
+    "errorNetwork": "Backend not reachable. Is the server running? (docker compose up)"
   },
   "videoPlayer": {
     "prevFrame": "Previous frame (←)",

@@ -85,3 +85,17 @@ def test_pass_with_toelt_strides_falls_out_of_gait():
     aus = [e for e in r.errors if e.type == "aus_der_gangart"]
     assert 1 <= len(aus) <= 5
     assert r.score_breakdown["aus_der_gangart_abzug"] == pytest.approx(-min(len(aus) * 1.0, 3.0))
+
+
+def test_data_coverage_and_deprecated_confidence_alias():
+    """Analog Tölt: data_coverage ist der ehrliche Name, confidence bleibt als Alias."""
+    r = _score(PASS, fps=120.0, duty=0.25, stride_ms=400.0)
+    assert 0.0 < r.data_coverage <= 1.0
+    assert r.confidence == r.data_coverage
+    assert RennpassScorer().score({}, fps=25.0).data_coverage == 0.0
+
+
+def test_response_model_carries_both_fields():
+    from app.models import RennpassScoreResponse
+    fields = RennpassScoreResponse.model_fields
+    assert "data_coverage" in fields and "confidence" in fields

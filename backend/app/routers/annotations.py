@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth import (get_optional_user)
+from ..auth import get_optional_user_or_local
 from ..database import get_db
 from ..db_models import Annotation, Frame, User, Video
 from ..models import (
@@ -21,7 +21,7 @@ router = APIRouter()
 async def reset_annotations(
     job_id: str,
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     """Löscht alle manuellen Annotationen für ein Video (Keypoints aus ML-Analyse bleiben)."""
     _require_job_id(job_id)
@@ -45,7 +45,7 @@ async def save_annotation(
     frame_nr: int,
     body: FrameKeypoints,
     db: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user_or_local),
 ) -> dict:
     """Speichert manuell korrigierte Keypoints in der annotations-Tabelle."""
     _require_job_id(job_id)

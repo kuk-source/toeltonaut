@@ -1,12 +1,14 @@
+import ipaddress
 from datetime import datetime, timedelta, timezone
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 import bcrypt
 import jwt  # PyJWT – ersetzt python-jose (Sprint 3, R3.2: CVEs, unmaintained)
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from . import config
 from .config import ADMIN_EMAILS, SECRET_KEY
 from .database import get_db
 from .db_models import User
@@ -52,10 +54,7 @@ def decode_token(token: str) -> dict:
         )
 
 
-async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: AsyncSession = Depends(get_db),
-) -> User:
+async def _user_from_token(token: str, db: AsyncSession) -> User:
     payload = decode_token(token)
     user_id = int(payload["sub"])
     result = await db.execute(select(User).where(User.id == user_id, User.is_active == True))
@@ -69,6 +68,13 @@ async def get_current_user(
     return user
 
 
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    return await _user_from_token(token, db)
+
+
 async def get_optional_user(
     token: str | None = Depends(oauth2_scheme_optional),
     db: AsyncSession = Depends(get_db),
@@ -76,18 +82,114 @@ async def get_optional_user(
     if token is None:
         return None
     try:
-        payload = decode_token(token)
-        user_id = int(payload["sub"])
-        result = await db.execute(select(User).where(User.id == user_id, User.is_active == True))
-        return result.scalar_one_or_none()
+        return await _user_from_token(token, db)
     except HTTPException:
         return None
 
 
-async def is_admin(user: User | None, db: AsyncSession) -> bool:
-    """Admin = E-Mail in ADMIN_EMAILS; ist die Liste leer, das zuerst registrierte Konto."""
+# ── Lokaler Admin (LOCAL_ADMIN) ──────────────────────────────────────────────
+# Das Frontend hat kein Login (Ein-Personen-Hobbyprojekt, Ports nur auf 127.0.0.1).
+# Mit LOCAL_ADMIN=true gelten Anfragen OHNE gültigen Token als Admin – aber nur,
+# wenn sie nachweislich von dieser Maschine kommen:
+#   * direkter Peer (request.client.host) in 127.0.0.0/8, ::1 oder 172.16.0.0/12.
+#     Im Container sieht das Backend nie 127.0.0.1: Aufrufe über den nginx-Frontend-
+#     Container kommen von dessen Compose-Adresse (z. B. 172.18.0.4), direkte Aufrufe
+#     auf 127.0.0.1:8000 über docker-proxy vom Bridge-Gateway (z. B. 172.18.0.1).
+#   * hat nginx X-Forwarded-For gesetzt, muss auch der LETZTE Eintrag (von nginx
+#     angehängte $remote_addr = echter Browser) in diesen Netzen liegen. Damit bleibt
+#     ein Browser aus dem LAN (BIND_ADDR=0.0.0.0 → z. B. 192.168.x.y) ausgesperrt,
+#     obwohl nginx selbst aus dem Docker-Netz anfragt. Frühere Einträge sind vom Client
+#     fälschbar und werden ignoriert.
+LOCAL_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "127.0.0.0/8", "::1/128", "172.16.0.0/12",
+))
+
+
+class LocalAdmin:
+    """Platzhalter für den lokalen Admin ohne Konto (kein DB-Eintrag, keine id)."""
+    id = None
+    email = "local-admin"
+    is_local_admin = True
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return "LocalAdmin()"
+
+
+LOCAL_ADMIN_USER = LocalAdmin()
+
+
+def _is_local_address(host: str | None) -> bool:
+    if not host:
+        return False
+    try:
+        addr = ipaddress.ip_address(host.strip().split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return any(addr in net for net in LOCAL_NETWORKS)
+
+
+def is_local_request(request: Request) -> bool:
+    """True, wenn Peer und (falls vorhanden) letzter X-Forwarded-For-Eintrag lokal sind."""
+    if not _is_local_address(request.client.host if request.client else None):
+        return False
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        last = xff.split(",")[-1].strip()
+        if not _is_local_address(last):
+            return False
+    return True
+
+
+def local_admin_allowed(request: Request) -> bool:
+    return config.LOCAL_ADMIN and is_local_request(request)
+
+
+async def get_request_user(
+    request: Request,
+    token: str | None = Depends(oauth2_scheme_optional),
+    db: AsyncSession = Depends(get_db),
+) -> "User | LocalAdmin | None":
+    """Wer fragt an? Gültiger Token → Konto (wie bisher). Ohne Token bzw. mit
+    ungültigem Token: LocalAdmin bei LOCAL_ADMIN + lokaler Adresse, sonst None
+    (ungültiger Token ohne lokalen Admin → 401 wie bisher)."""
+    if token is not None:
+        try:
+            return await _user_from_token(token, db)
+        except HTTPException:
+            # Veralteter Token aus der Zeit mit Login-UI darf den lokalen Admin
+            # nicht aussperren – es gibt keinen Weg mehr, ihn zu erneuern.
+            if local_admin_allowed(request):
+                return LOCAL_ADMIN_USER
+            raise
+    if local_admin_allowed(request):
+        return LOCAL_ADMIN_USER
+    return None
+
+
+async def get_optional_user_or_local(
+    request: Request,
+    token: str | None = Depends(oauth2_scheme_optional),
+    db: AsyncSession = Depends(get_db),
+) -> "User | LocalAdmin | None":
+    """Wie get_optional_user (ungültiger Token → anonym), aber mit lokalem Admin.
+    Nur für Rechteprüfungen (_require_owner) – nie für user_id beim Anlegen."""
+    if token is not None:
+        try:
+            return await _user_from_token(token, db)
+        except HTTPException:
+            pass
+    return LOCAL_ADMIN_USER if local_admin_allowed(request) else None
+
+
+async def is_admin(user: "User | LocalAdmin | None", db: AsyncSession) -> bool:
+    """Admin = lokaler Admin (LOCAL_ADMIN) oder E-Mail in ADMIN_EMAILS; ist die
+    Liste leer, das zuerst registrierte Konto."""
     if user is None:
         return False
+    if isinstance(user, LocalAdmin):
+        return True
     if ADMIN_EMAILS:
         return user.email.lower() in ADMIN_EMAILS
     first_id = (await db.execute(select(func.min(User.id)))).scalar_one_or_none()
@@ -95,9 +197,18 @@ async def is_admin(user: User | None, db: AsyncSession) -> bool:
 
 
 async def require_admin(
-    user: User = Depends(get_current_user),
+    user: "User | LocalAdmin | None" = Depends(get_request_user),
     db: AsyncSession = Depends(get_db),
-) -> User:
+) -> "User | LocalAdmin":
+    if user is None:
+        detail = ("Admin-Zugang nur von diesem Rechner (LOCAL_ADMIN) – Anfrage kam von außerhalb."
+                  if config.LOCAL_ADMIN else
+                  "Anmeldung als Administrator erforderlich (oder LOCAL_ADMIN=true setzen).")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=detail,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if not await is_admin(user, db):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur für Administratoren.")
     return user

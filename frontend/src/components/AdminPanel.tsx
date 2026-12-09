@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { adminResetAll, downloadAdminBackupFull, downloadAdminBackupLearned, downloadBulkCocoExport, getMe, startDatasetImport } from '../api/client'
+import { adminResetAll, downloadAdminBackupFull, downloadAdminBackupLearned, downloadBulkCocoExport, getAdminAccess, HttpError, startDatasetImport } from '../api/client'
+import type { AdminAccess } from '../api/client'
 import LernStatus from './LernStatus'
 
 const WIKIMEDIA_CATEGORIES = [
@@ -20,18 +21,28 @@ export default function AdminPanel({ onReset }: Props) {
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  // null = unbekannt/lädt, false = nicht angemeldet oder kein Admin
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null)
+  // null = unbekannt/lädt. Kein Login-UI: Admin ist i. d. R. der lokale Admin (LOCAL_ADMIN).
+  const [access, setAccess] = useState<AdminAccess | null>(null)
+  const [accessError, setAccessError] = useState(false)
   useEffect(() => {
-    getMe().then(u => setIsAdmin(!!u.is_admin)).catch(() => setIsAdmin(false))
+    getAdminAccess().then(setAccess).catch(() => setAccessError(true))
   }, [])
+
+  /** 401/403 in verständliche Hinweise übersetzen, sonst Backend-Meldung zeigen. */
+  const describe = (e: unknown, fallback: string): string => {
+    if (e instanceof HttpError && (e.status === 401 || e.status === 403)) {
+      return access?.local_admin_enabled ? t('admin.errorNotLocal') : t('admin.errorNoAdmin')
+    }
+    if (e instanceof TypeError) return t('admin.errorNetwork')
+    return e instanceof Error ? e.message : fallback
+  }
 
   const download = async (fn: () => Promise<void>) => {
     setError(null)
     try {
       await fn()
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(describe(e, t('admin.resultError')))
     }
   }
 
@@ -52,7 +63,7 @@ export default function AdminPanel({ onReset }: Props) {
       onReset()
     } catch (e) {
       setShowConfirm(false)
-      setError(e instanceof Error ? e.message : t('admin.resultError'))
+      setError(describe(e, t('admin.resultError')))
     } finally {
       setLoading(false)
     }
@@ -69,7 +80,7 @@ export default function AdminPanel({ onReset }: Props) {
       })
       setImportResult(t('admin.datasetImportStarted', { message: res.message }))
     } catch (e) {
-      setImportError(e instanceof Error ? e.message : t('admin.datasetImportError'))
+      setImportError(describe(e, t('admin.datasetImportError')))
     } finally {
       setImportLoading(false)
     }
@@ -77,9 +88,11 @@ export default function AdminPanel({ onReset }: Props) {
 
   return (
     <>
-      {isAdmin === false && (
+      {(accessError || (access && !access.is_admin)) && (
         <div className="text-xs border rounded-lg px-3 py-2 text-yellow-300 bg-yellow-500/10 border-yellow-500/25" role="status">
-          {t('admin.loginRequired')}
+          {accessError
+            ? t('admin.errorNetwork')
+            : access?.local_admin_enabled ? t('admin.errorNotLocal') : t('admin.loginRequired')}
         </div>
       )}
       <LernStatus />

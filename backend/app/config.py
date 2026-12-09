@@ -54,6 +54,10 @@ ADMIN_EMAILS: set[str] = {
     e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()
 }
 
+# Kein Login im Frontend: LOCAL_ADMIN=true macht Anfragen ohne Token von dieser
+# Maschine (Loopback / Docker-Bridge, siehe auth.LOCAL_NETWORKS) zum Admin.
+LOCAL_ADMIN: bool = os.getenv("LOCAL_ADMIN", "false").strip().lower() in ("1", "true", "yes")
+
 CORS_ORIGINS: list[str] = [
     o.strip()
     for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000").split(",")

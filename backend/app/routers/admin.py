@@ -7,12 +7,13 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import BackgroundTasks, Depends, HTTPException
+from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth import (require_admin)
+from ..auth import LocalAdmin, get_optional_user_or_local, is_admin, require_admin
+from .. import config
 from ..config import OUTPUTS_DIR, UPLOADS_DIR
 from ..database import get_db
 from ..db_models import Annotation, Frame, Keypoint, User, Video
@@ -23,6 +24,21 @@ from fastapi import APIRouter
 from ..core import _DB_URL_SYNC, logger
 
 router = APIRouter()
+
+
+@router.get("/api/admin/access")
+async def admin_access(
+    request: Request,
+    user=Depends(get_optional_user_or_local),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Darf diese Anfrage Admin-Funktionen nutzen? Für das AdminPanel (kein Login-UI).
+
+    mode: "local" (LOCAL_ADMIN + Anfrage von diesem Rechner), "account" (Admin-Token),
+    "none". local_admin_enabled verrät nur, ob LOCAL_ADMIN gesetzt ist."""
+    admin = await is_admin(user, db)
+    mode = "local" if isinstance(user, LocalAdmin) else ("account" if admin else "none")
+    return {"is_admin": admin, "mode": mode, "local_admin_enabled": config.LOCAL_ADMIN}
 
 
 @router.post("/api/admin/import-dataset", response_model=DatasetImportResponse)

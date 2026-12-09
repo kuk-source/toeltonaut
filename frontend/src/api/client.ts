@@ -211,13 +211,37 @@ export function getCocoZipUrl(jobId: string): string {
   return `${BASE}/export-coco/${jobId}`
 }
 
-/** Admin-Downloads brauchen den Login-Token – ein einfacher Link kann keinen Header senden. */
+/** Fehler mit HTTP-Status, damit das AdminPanel 401/403 verständlich übersetzen kann. */
+export class HttpError extends Error {
+  constructor(message: string, public status: number) {
+    super(message)
+  }
+}
+
+async function httpError(res: Response, fallback: string): Promise<HttpError> {
+  const err = await res.json().catch(() => ({})) as { detail?: unknown }
+  const detail = typeof err.detail === 'string' ? err.detail : `${fallback}: ${res.status}`
+  return new HttpError(detail, res.status)
+}
+
+export interface AdminAccess {
+  is_admin: boolean
+  /** local = LOCAL_ADMIN + Anfrage von diesem Rechner, account = Admin-Token */
+  mode: 'local' | 'account' | 'none'
+  local_admin_enabled: boolean
+}
+
+export async function getAdminAccess(): Promise<AdminAccess> {
+  const res = await fetch(`${BASE}/admin/access`, { headers: authHeader() })
+  if (!res.ok) throw await httpError(res, 'Admin-Status nicht abrufbar')
+  return res.json() as Promise<AdminAccess>
+}
+
+/** Admin-Downloads per fetch: ein evtl. vorhandener Token wird mitgeschickt
+ *  (ohne Login-UI greift sonst LOCAL_ADMIN im Backend). */
 export async function downloadWithAuth(path: string, fallbackName: string): Promise<void> {
   const res = await fetch(`${BASE}${path}`, { headers: authHeader() })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { detail?: string }
-    throw new Error(err.detail ?? `Download fehlgeschlagen: ${res.status}`)
-  }
+  if (!res.ok) throw await httpError(res, 'Download fehlgeschlagen')
   const disp = res.headers.get('Content-Disposition') ?? ''
   const name = /filename="?([^";]+)"?/.exec(disp)?.[1] ?? fallbackName
   const url = URL.createObjectURL(await res.blob())
@@ -233,7 +257,7 @@ export const downloadAdminBackupLearned = () => downloadWithAuth('/admin/backup/
 
 export async function adminResetAll(): Promise<{ deleted_videos: number; deleted_files: number }> {
   const res = await fetch(`${BASE}/admin/reset`, { method: 'DELETE', headers: authHeader() })
-  if (!res.ok) throw new Error(`Admin-Reset fehlgeschlagen: ${res.status}`)
+  if (!res.ok) throw await httpError(res, 'Admin-Reset fehlgeschlagen')
   return res.json() as Promise<{ deleted_videos: number; deleted_files: number }>
 }
 
@@ -318,9 +342,6 @@ export async function startDatasetImport(params: DatasetImportParams): Promise<D
     headers: { 'Content-Type': 'application/json', ...(authHeader() as Record<string, string>) },
     body: JSON.stringify({ source: params.source ?? 'wikimedia', ...params }),
   })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { detail?: string }
-    throw new Error(err.detail ?? `Dataset-Import fehlgeschlagen: ${res.status}`)
-  }
+  if (!res.ok) throw await httpError(res, 'Dataset-Import fehlgeschlagen')
   return res.json() as Promise<DatasetImportResult>
 }

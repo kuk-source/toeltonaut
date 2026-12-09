@@ -6,6 +6,8 @@ import StatsDashboard from './StatsDashboard'
 import AnnotationTool from './AnnotationTool'
 import MetadataEditModal from './MetadataEditModal'
 import ReanalyseModal from './ReanalyseModal'
+import ActionMenu from './ActionMenu'
+import type { ActionMenuItem } from './ActionMenu'
 import { gaitTranslationKey } from '../utils/gait'
 
 const POLL_INTERVAL = 30_000
@@ -83,6 +85,12 @@ function formatDate(iso: string): string {
 const CHIP_ACTIVE   = 'bg-islandblau text-geysirweiss'
 const CHIP_INACTIVE = 'border border-lava/60 text-geysirweiss/60 hover:border-gletscherblau/40 hover:text-geysirweiss/70'
 const CHIP_BASE     = 'text-xs px-3 py-1 rounded-full font-medium transition-colors cursor-pointer select-none'
+
+const BTN_BASE      = 'text-xs px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap'
+const BTN_PRIMARY   = BTN_BASE + ' bg-islandblau hover:bg-islandblau/80 text-geysirweiss'
+const BTN_SECONDARY = BTN_BASE + ' border border-geysirweiss/20 text-geysirweiss/70 hover:border-gletscherblau/50 hover:text-gletscherblau'
+const BTN_DANGER    = 'text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors'
+const BTN_CANCEL    = 'text-xs px-2.5 py-1.5 rounded-lg bg-geysirweiss/10 text-geysirweiss/70 hover:bg-geysirweiss/20 transition-colors'
 
 interface Props {
   onSelect?: (entry: VideoEntry) => void
@@ -181,21 +189,53 @@ export default function VideoLibrary({ onSelect }: Props) {
     finally { setReanalysingId(null) }
   }
 
-  const reanalyseButton = (entry: VideoEntry) => (
-    reanalysingId === entry.job_id ? (
-      <span className="text-xs text-gletscherblau/70 px-1">{t('library.reanalysing')}</span>
-    ) : reanalyseOkId === entry.job_id ? (
-      <span className="text-xs text-nordlicht px-1">{t('library.reanalyseOk')}</span>
-    ) : (
-      <button
-        onClick={(e) => { e.stopPropagation(); setReanalyseError(null); setReanalyseModalId(entry.job_id) }}
-        className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:text-gletscherblau hover:border-gletscherblau/40 transition-colors"
-        title={reanalyseError?.jobId === entry.job_id ? reanalyseError.message : undefined}
-      >
-        {t('library.reanalyse')}
-      </button>
-    )
-  )
+  const reanalyseBusy = (entry: VideoEntry) =>
+    reanalysingId === entry.job_id || reanalyseOkId === entry.job_id
+
+  const openReanalyse = (jobId: string) => {
+    setReanalyseError(null)
+    setReanalyseModalId(jobId)
+  }
+
+  const moreButtonId = (jobId: string) => `library-more-${jobId}`
+  /** Nach Abbruch einer Bestätigung den Fokus an den „Mehr“-Button zurückgeben */
+  const refocusMore = (jobId: string) => {
+    requestAnimationFrame(() => document.getElementById(moreButtonId(jobId))?.focus())
+  }
+
+  /** Nebenaktionen im „Mehr“-Menü – destruktive landen automatisch unten (abgesetzt) */
+  const menuItems = (entry: VideoEntry): ActionMenuItem[] => {
+    const id = entry.job_id
+    const items: ActionMenuItem[] = []
+    if (entry.status === 'done') {
+      if (!reanalyseBusy(entry)) {
+        items.push({ key: 'reanalyse', label: t('library.reanalyse'), onSelect: () => openReanalyse(id) })
+      }
+      items.push(
+        { key: 'edit', label: t('metadata.title'), onSelect: () => setEditingId(id) },
+        {
+          key: 'export', label: t('library.exportJson'), title: t('library.exportTitle'),
+          href: getExportUrl(id), download: `toeltonaut_export_${id.slice(0, 8)}.json`,
+        },
+        {
+          key: 'coco', label: t('library.cocoZip'), title: t('library.cocoTitle'),
+          href: getCocoZipUrl(id), download: `toeltonaut_coco_${id.slice(0, 8)}.zip`,
+        },
+        {
+          key: 'reset', label: t('library.annotResetTitle'), destructive: true,
+          onSelect: () => { setResetErrorId(null); setConfirmResetId(id) },
+        },
+      )
+    }
+    if (entry.status === 'processing' || entry.status === 'queued') {
+      items.push({ key: 'edit', label: t('metadata.title'), onSelect: () => setEditingId(id) })
+    }
+    items.push({
+      key: 'delete', label: t('library.delete'), destructive: true,
+      onSelect: () => { setDeleteErrorId(null); setConfirmDeleteId(id) },
+    })
+    return items
+  }
 
   const filtered = useMemo(() => {
     setVisibleCount(12)
@@ -341,7 +381,7 @@ export default function VideoLibrary({ onSelect }: Props) {
             <li
               key={entry.job_id}
               className={[
-                'bg-lava rounded-xl border border-lava/80 px-5 py-4 flex items-center gap-4 transition-colors',
+                'bg-lava rounded-xl border border-lava/80 px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 transition-colors',
                 entry.status === 'done' && onSelect
                   ? 'cursor-pointer hover:border-gletscherblau/40 hover:bg-lava/80'
                   : '',
@@ -350,9 +390,9 @@ export default function VideoLibrary({ onSelect }: Props) {
                 if (entry.status === 'done' && onSelect) onSelect(entry)
               }}
             >
-              <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex-1 min-w-0 w-full space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-geysirweiss font-medium text-sm truncate max-w-xs">
+                  <span className="text-geysirweiss font-medium text-sm truncate max-w-[60vw] sm:max-w-xs">
                     {entry.horse_name ?? entry.filename}
                   </span>
                   {entry.horse_name && (
@@ -429,137 +469,146 @@ export default function VideoLibrary({ onSelect }: Props) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+              <div
+                className="flex flex-wrap items-center justify-end gap-2 sm:shrink-0"
+                onClick={(e) => e.stopPropagation()}
+              >
                 {reanalyseError?.jobId === entry.job_id && (
                   <span className="text-xs text-flaggenrot-text max-w-[16rem] truncate" title={reanalyseError.message}>
                     {reanalyseError.message}
                   </span>
                 )}
-                {/* Ausgabe abgelaufen / Fehler: nur volle Neuanalyse mit Originalvideo */}
-                {(entry.status === 'expired' || entry.status === 'error') && reanalyseButton(entry)}
+                {reanalysingId === entry.job_id && (
+                  <span className="text-xs text-gletscherblau/70 px-1">{t('library.reanalysing')}</span>
+                )}
+                {reanalyseOkId === entry.job_id && (
+                  <span className="text-xs text-nordlicht px-1">{t('library.reanalyseOk')}</span>
+                )}
+
+                {/* Hauptaktionen (max. 3 sichtbar) */}
                 {entry.status === 'done' && (<>
-                  <a
-                    href={getDownloadUrl(entry.job_id)}
-                    download
-                    className="text-xs px-3 py-1.5 rounded-lg bg-islandblau hover:bg-islandblau/80 text-geysirweiss transition-colors"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {t('library.download')}
-                  </a>
-                  {reanalyseButton(entry)}
+                  {onSelect && (
+                    <button
+                      type="button"
+                      onClick={() => onSelect(entry)}
+                      className={BTN_PRIMARY}
+                    >
+                      {t('library.open')}
+                    </button>
+                  )}
                   <button
-                    onClick={(e) => { e.stopPropagation(); setAnnotatingId(entry.job_id) }}
-                    className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/20 text-geysirweiss/60 hover:border-gletscherblau hover:text-gletscherblau transition-colors"
+                    type="button"
+                    onClick={() => setAnnotatingId(entry.job_id)}
+                    className={BTN_SECONDARY}
                   >
                     {t('library.annotate')}
                   </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setEditingId(entry.job_id) }}
-                    className="text-xs px-2.5 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:border-gletscherblau/50 hover:text-gletscherblau transition-colors"
-                    title={t('metadata.title')}
-                  >
-                    ✏
-                  </button>
                   <a
-                    href={getExportUrl(entry.job_id)}
-                    download={`toeltonaut_export_${entry.job_id.slice(0, 8)}.json`}
-                    onClick={e => e.stopPropagation()}
-                    className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:text-geysirweiss/70 hover:border-geysirweiss/30 transition-colors"
-                    title={t('library.exportTitle')}
+                    href={getDownloadUrl(entry.job_id)}
+                    download
+                    className={BTN_SECONDARY}
                   >
-                    {t('library.export')}
+                    {t('library.download')}
                   </a>
-                  <a
-                    href={getCocoZipUrl(entry.job_id)}
-                    download={`toeltonaut_coco_${entry.job_id.slice(0, 8)}.zip`}
-                    onClick={e => e.stopPropagation()}
-                    className="text-xs px-3 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:text-geysirweiss/70 hover:border-geysirweiss/30 transition-colors"
-                    title={t('library.cocoTitle')}
-                  >
-                    COCO
-                  </a>
-                  {resettingId === entry.job_id ? (
-                    <span className="text-xs text-geysirweiss/55 px-2">…</span>
-                  ) : resetErrorId === entry.job_id ? (
-                    <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                      <span className="text-xs text-flaggenrot-text">{t('library.annotResetError')}</span>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setResetErrorId(null); setConfirmResetId(entry.job_id) }}
-                        className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors"
-                      >
-                        {t('library.annotResetRetry')}
-                      </button>
-                    </div>
-                  ) : confirmResetId === entry.job_id ? (
-                    <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                      <span className="text-xs text-flaggenrot-text">{t('library.annotResetConfirm')}</span>
-                      <button
-                        onClick={() => void handleResetAnnotations(entry.job_id)}
-                        className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors font-medium"
-                      >
-                        {t('library.annotResetYes')}
-                      </button>
-                      <button
-                        onClick={() => setConfirmResetId(null)}
-                        className="text-xs px-2.5 py-1.5 rounded-lg bg-geysirweiss/10 text-geysirweiss/60 hover:bg-geysirweiss/20 transition-colors"
-                      >
-                        {t('library.annotResetNo')}
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={e => { e.stopPropagation(); setConfirmResetId(entry.job_id) }}
-                      className="text-xs px-3 py-1.5 rounded-lg border border-lava/80 text-geysirweiss/55 hover:text-flaggenrot-text hover:border-flaggenrot/40 transition-colors"
-                      title={t('library.annotResetTitle')}
-                    >
-                      {t('library.annotReset')}
-                    </button>
-                  )}
                 </>)}
-                {(entry.status === 'processing' || entry.status === 'queued') && (
+                {/* Ausgabe abgelaufen / Fehler: nur volle Neuanalyse mit Originalvideo */}
+                {(entry.status === 'expired' || entry.status === 'error') && !reanalyseBusy(entry) && (
                   <button
-                    onClick={(e) => { e.stopPropagation(); setEditingId(entry.job_id) }}
-                    className="text-xs px-2.5 py-1.5 rounded-lg border border-geysirweiss/15 text-geysirweiss/60 hover:border-gletscherblau/50 hover:text-gletscherblau transition-colors"
-                    title={t('metadata.title')}
+                    type="button"
+                    onClick={() => openReanalyse(entry.job_id)}
+                    className={BTN_PRIMARY}
+                    title={reanalyseError?.jobId === entry.job_id ? reanalyseError.message : undefined}
                   >
-                    ✏
+                    {t('library.reanalyse')}
                   </button>
                 )}
-                {deletingId === entry.job_id ? (
+
+                {/* Status/Bestätigung destruktiver Aktionen – ersetzt das Menü, solange aktiv */}
+                {deletingId === entry.job_id || resettingId === entry.job_id ? (
                   <span className="text-xs text-geysirweiss/55 px-2">…</span>
                 ) : deleteErrorId === entry.job_id ? (
-                  <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center gap-1.5">
                     <span className="text-xs text-flaggenrot-text">{t('library.deleteError')}</span>
                     <button
-                      onClick={(e) => { e.stopPropagation(); setDeleteErrorId(null); setConfirmDeleteId(entry.job_id) }}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors"
+                      type="button"
+                      autoFocus
+                      onClick={() => { setDeleteErrorId(null); setConfirmDeleteId(entry.job_id) }}
+                      className={BTN_DANGER}
                     >
                       {t('library.deleteRetry')}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => { setDeleteErrorId(null); refocusMore(entry.job_id) }}
+                      className={BTN_CANCEL}
+                    >
+                      {t('common.cancel')}
+                    </button>
                   </div>
                 ) : confirmDeleteId === entry.job_id ? (
-                  <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                  <div className="flex items-center gap-1.5" role="group" aria-label={t('library.delete')}>
                     <span className="text-xs text-flaggenrot-text">{t('library.deleteConfirm')}</span>
                     <button
+                      type="button"
                       onClick={() => void handleDelete(entry.job_id)}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors font-medium"
+                      className={BTN_DANGER + ' font-medium'}
                     >
                       {t('library.deleteYes')}
                     </button>
                     <button
-                      onClick={() => setConfirmDeleteId(null)}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-geysirweiss/10 text-geysirweiss/60 hover:bg-geysirweiss/20 transition-colors"
+                      type="button"
+                      autoFocus
+                      onClick={() => { setConfirmDeleteId(null); refocusMore(entry.job_id) }}
+                      className={BTN_CANCEL}
                     >
                       {t('library.deleteNo')}
                     </button>
                   </div>
+                ) : resetErrorId === entry.job_id ? (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-flaggenrot-text">{t('library.annotResetError')}</span>
+                    <button
+                      type="button"
+                      autoFocus
+                      onClick={() => { setResetErrorId(null); setConfirmResetId(entry.job_id) }}
+                      className={BTN_DANGER}
+                    >
+                      {t('library.annotResetRetry')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setResetErrorId(null); refocusMore(entry.job_id) }}
+                      className={BTN_CANCEL}
+                    >
+                      {t('common.cancel')}
+                    </button>
+                  </div>
+                ) : confirmResetId === entry.job_id ? (
+                  <div className="flex items-center gap-1.5" role="group" aria-label={t('library.annotResetTitle')}>
+                    <span className="text-xs text-flaggenrot-text">{t('library.annotResetConfirm')}</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleResetAnnotations(entry.job_id)}
+                      className={BTN_DANGER + ' font-medium'}
+                    >
+                      {t('library.annotResetYes')}
+                    </button>
+                    <button
+                      type="button"
+                      autoFocus
+                      onClick={() => { setConfirmResetId(null); refocusMore(entry.job_id) }}
+                      className={BTN_CANCEL}
+                    >
+                      {t('library.annotResetNo')}
+                    </button>
+                  </div>
                 ) : (
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(entry.job_id) }}
-                    className="text-xs px-3 py-1.5 rounded-lg border border-lava/80 text-flaggenrot-text hover:text-flaggenrot-text hover:border-flaggenrot/40 transition-colors"
-                  >
-                    {t('library.delete')}
-                  </button>
+                  <ActionMenu
+                    buttonId={moreButtonId(entry.job_id)}
+                    label={t('library.more')}
+                    ariaLabel={t('library.moreActions', { name: entry.horse_name ?? entry.filename })}
+                    items={menuItems(entry)}
+                  />
                 )}
               </div>
             </li>

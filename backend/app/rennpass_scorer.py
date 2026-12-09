@@ -45,8 +45,9 @@ class RennpassScore:
     disclaimer: str
     score_breakdown: dict[str, float] | None = field(default_factory=dict)
     """Transparenter Score-Breakdown: {'basis': 7.0, 'sync_bonus': +2.0, ...}"""
-    confidence: float = 0.0
-    """Gesamtkonfidenz der Analyse (0-1)."""
+    data_coverage: float = 0.0
+    """Datenabdeckung (0-1): bekannte Samples × Zyklenzahl × Zeitauflösung × Anteil
+    plausibler Zyklen. Kein Maß für die Messgüte der Keypoints (analog ToltScore)."""
     rider_hint: str | None = None
     """Hinweis auf möglichen Reiter-Einfluss."""
     offset_measurable: bool | None = None
@@ -60,6 +61,11 @@ class RennpassScore:
     lap: float | None = None
     """Median-LAP (Rennpass ≈ 0, Tölt ≈ 0,25, Trab ≈ 0,5)."""
     implausible_strides: int = 0
+
+    @property
+    def confidence(self) -> float:
+        """Veralteter Name für data_coverage (Rückwärtskompatibilität)."""
+        return self.data_coverage
 
 
 _DISCLAIMER = (
@@ -126,7 +132,7 @@ class RennpassScorer:
                     f"Zu wenige auswertbare Schrittzyklen ({len(complete)} < {_MIN_STRIDES}). "
                     + _DISCLAIMER
                 ),
-                confidence=0.0,
+                data_coverage=0.0,
                 offset_measurable=offset_measurable,
                 sample_interval_ms=round(dt, 2) if dt else None,
                 implausible_strides=implausible,
@@ -161,7 +167,7 @@ class RennpassScorer:
                 stride_count=len(complete),
                 disclaimer="Keine Rennpass-Bewertung – die Fußfolge entspricht nicht dem Rennpass. "
                            + _DISCLAIMER,
-                confidence=0.0,
+                data_coverage=0.0,
                 offset_measurable=offset_measurable,
                 sample_interval_ms=round(dt, 2) if dt else None,
                 pass_detected=False,
@@ -255,7 +261,7 @@ class RennpassScorer:
         ))
 
         res = float(np.clip(VERSATZ_THRESHOLD_MS / dt, 0.0, 1.0)) if dt else 0.0
-        confidence = (
+        data_coverage = (
             series.coverage() * min(1.0, len(complete) / 6.0) * (0.4 + 0.6 * res)
             * (len(complete) / len(complete_all))
         )
@@ -282,7 +288,7 @@ class RennpassScorer:
             stride_count=len(complete),
             disclaimer=_DISCLAIMER,
             score_breakdown=breakdown,
-            confidence=round(float(confidence), 2),
+            data_coverage=round(float(data_coverage), 2),
             rider_hint=rider_hint,
             offset_measurable=offset_measurable,
             lateral_offset_ms_median=round(float(np.median(offsets_ms)), 1) if offsets_ms else None,

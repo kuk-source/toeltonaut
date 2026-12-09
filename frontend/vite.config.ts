@@ -11,6 +11,7 @@ export default defineConfig({
       '/api': {
         target: apiTarget,
         changeOrigin: true,
+        xfwd: true,  // X-Forwarded-For setzen – LOCAL_ADMIN prüft die echte Client-Adresse
         // Kein Keep-Alive: frische Verbindung pro Request, keine stale-Connection-Resets
         // wenn der Backend-Container neustartet.
         agent: new http.Agent({ keepAlive: false }),
@@ -18,6 +19,7 @@ export default defineConfig({
       '/docs': {
         target: apiTarget,
         changeOrigin: true,
+        xfwd: true,  // X-Forwarded-For setzen – LOCAL_ADMIN prüft die echte Client-Adresse
         agent: new http.Agent({ keepAlive: false }),
       },
     },

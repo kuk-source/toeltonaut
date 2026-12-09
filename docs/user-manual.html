@@ -26,7 +26,7 @@
     <div class="sidebar-section">
       <div class="sidebar-label">Erste Schritte</div>
       <a href="#getting-started">Erste Schritte</a>
-      <a href="#account">Account erstellen</a>
+      <a href="#account">Lokaler Betrieb</a>
       <a href="#recording-tips">Video-Aufnahme</a>
     </div>
     <div class="sidebar-section">
@@ -46,12 +46,12 @@
       <a href="#video-player">Video-Player</a>
       <a href="#library">Video-Bibliothek</a>
       <a href="#annotation">Annotationstool</a>
+      <a href="#hoof-validation">Huf-Validierung</a>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Mitmachen</div>
-      <a href="#contribute">Trainingsdaten beitragen</a>
-      <a href="#account-mgmt">Account verwalten</a>
-    </div>
+      <a href="#contribute">Daten fürs Training</a>
+          </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Hilfe</div>
       <a href="#faq">Häufige Fragen</a>
@@ -90,17 +90,9 @@
 
     <!-- ACCOUNT -->
     <section id="account" class="section-anchor">
-      <h2>Account erstellen</h2>
-      <p>Ein Account ist optional, aber empfohlen: Nur mit Account bleiben deine Videos gespeichert und du kannst die Videobibliothek nutzen.</p>
-      <ol>
-        <li>Klicke oben rechts auf <strong>Anmelden</strong></li>
-        <li>Wähle den Tab <strong>Registrieren</strong></li>
-        <li>Gib deine E-Mail-Adresse und ein Passwort (mind. 8 Zeichen) ein</li>
-        <li>Klicke auf <strong>Konto erstellen</strong></li>
-      </ol>
-      <div class="callout callout-info">
-        Ohne Account werden deine Videos anonym gespeichert und nach 24 Stunden automatisch gelöscht.
-      </div>
+      <h2>Lokaler Betrieb (ohne Anmeldung)</h2>
+      <p>Töltonaut läuft lokal auf deinem Rechner und braucht keine Anmeldung. Die Oberfläche bietet kein Login; alle Videos, Analysen und Annotationen bleiben in der lokalen Datenbank.</p>
+      <p>Der <strong>Admin-Bereich</strong> (Backup, Lern-Datensatz als COCO, Import, Leeren) ist ohne Login nutzbar, solange <code>LOCAL_ADMIN=true</code> gesetzt ist (Standard in <code>docker-compose.yml</code>) und du die App auf diesem Rechner öffnest. Zugriffe aus dem Heimnetz werden abgelehnt.</p>
     </section>
 
     <!-- RECORDING TIPS -->
@@ -136,7 +128,7 @@
     <section id="upload" class="section-anchor">
       <h2>Video hochladen</h2>
       <ol>
-        <li>Auf der <strong>Analyse</strong>-Seite findest du die Upload-Zone</li>
+        <li>Auf der <strong>Startseite</strong> (Klick aufs Logo) findest du die Upload-Zone</li>
         <li>Ziehe dein Video per Drag &amp; Drop in die Zone, oder klicke darauf und wähle die Datei</li>
         <li>Fülle optional die Metadaten aus:
           <ul>
@@ -146,7 +138,8 @@
             <li><strong>Kamerawinkel:</strong> seitlich links, seitlich rechts, schräg vorn, schräg hinten</li>
           </ul>
         </li>
-        <li>Klicke <strong>Analyse starten</strong></li>
+        <li>Optional: <strong>„Zur Modellverbesserung freigeben"</strong> anhaken (dafür muss eine Gangart gewählt sein, siehe <a href="#contribute">Daten fürs Training</a>)</li>
+        <li>Klicke <strong>Analysieren</strong></li>
       </ol>
       <div class="callout callout-info">
         <strong>Tipp:</strong> Die Gangart-Angabe hilft der KI, sich auf die richtigen Metriken zu konzentrieren. Die KI erkennt die Gangart zwar automatisch, aber deine Angabe verbessert die Erkennung.
@@ -279,19 +272,30 @@
     <!-- LIBRARY -->
     <section id="library" class="section-anchor">
       <h2>Video-Bibliothek</h2>
-      <p>In der Bibliothek (Tab „Analyse" → unten) findest du alle deine analysierten Videos:</p>
+      <p>Die Bibliothek steht auf der Startseite unterhalb der Upload-Zone und listet alle analysierten Videos:</p>
       <ul>
         <li><strong>Suche:</strong> Nach Pferdename oder Dateiname suchen</li>
-        <li><strong>Filter:</strong> Nach Gangart oder Status (Fertig, In Bearbeitung, Fehler) filtern</li>
+        <li><strong>Filter:</strong> Nach Gangart oder Status (Fertig, Läuft, Fehler) filtern</li>
         <li><strong>Sortierung:</strong> Nach Datum oder Name sortieren</li>
-        <li><strong>Herunterladen:</strong> Analysiertes Video mit Skelett-Overlay herunterladen</li>
-        <li><strong>Neu analysieren:</strong> Gangart-Erkennung auf den vorhandenen Keypoints erneut ausführen – kein Re-Upload nötig. Die Original-Videodatei ist nach der Verarbeitung gelöscht (außer sie wurde für die Huf-Validierung angehängt); neue Keypoints, etwa nach einem Wechsel des Pose-Modells, erfordern eine volle Neuanalyse mit dem Originalvideo.</li>
-        <li><strong>Annotieren:</strong> Keypoints manuell korrigieren (öffnet das Annotationstool)</li>
-        <li><strong>Export:</strong> Keypoints als COCO JSON exportieren</li>
-        <li><strong>COCO:</strong> ZIP-Paket mit Frame-JPEGs + coco.json exportieren (Datenbasis für ein späteres Fine-Tuning)</li>
-        <li><strong>Annot. reset:</strong> Alle manuellen Annotationen für dieses Video löschen (ML-Keypoints bleiben erhalten)</li>
-        <li><strong>Löschen:</strong> Video und alle Analysedaten unwiderruflich entfernen</li>
       </ul>
+      <h4>Aktionen je Video</h4>
+      <p>Sichtbar sind nur die Hauptaktionen; alles Weitere steckt im Menü <strong>„Mehr ▾"</strong>.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Wo</th><th>Aktion</th><th>Wirkung</th></tr></thead>
+        <tbody>
+          <tr><td rowspan="3">Sichtbar</td><td><strong>Öffnen</strong></td><td>Ergebnisansicht mit Player, Takt-Timeline und Score (auch per Klick auf die Zeile)</td></tr>
+          <tr><td><strong>Annotieren</strong></td><td>Öffnet das <a href="#annotation">Annotationstool</a> (inkl. <a href="#hoof-validation">Huf-Validierung</a>)</td></tr>
+          <tr><td><strong>Herunterladen</strong></td><td>Analysiertes Video mit Skelett-Overlay</td></tr>
+          <tr><td rowspan="6">Menü „Mehr"</td><td><strong>Neu analysieren</strong></td><td>Gangart-Erkennung auf den vorhandenen Keypoints erneut ausführen – kein Re-Upload nötig. Die Original-Videodatei ist nach der Verarbeitung gelöscht (außer sie wurde für die Huf-Validierung angehängt); neue Keypoints, etwa nach einem Wechsel des Pose-Modells, erfordern eine volle Neuanalyse mit dem Originalvideo.</td></tr>
+          <tr><td><strong>Metadaten bearbeiten</strong></td><td>Pferdename, Gangart usw. nachträglich ändern</td></tr>
+          <tr><td><strong>Export (JSON)</strong></td><td>Keypoints als COCO JSON exportieren</td></tr>
+          <tr><td><strong>COCO-ZIP herunterladen</strong></td><td>ZIP-Paket mit Frame-JPEGs + coco.json (Datenbasis für ein Training außerhalb der App)</td></tr>
+          <tr><td><strong class="text-red">Manuelle Annotationen löschen</strong></td><td>Alle manuellen Korrekturen für dieses Video verwerfen (ML-Keypoints bleiben erhalten) – mit Rückfrage</td></tr>
+          <tr><td><strong class="text-red">Löschen</strong></td><td>Video und alle Analysedaten unwiderruflich entfernen – mit Rückfrage</td></tr>
+        </tbody>
+      </table></div>
+      <p>Abgelaufene oder fehlgeschlagene Analysen zeigen stattdessen <strong>„Neu analysieren"</strong> (volle Neuanalyse mit dem Originalvideo); laufende Analysen haben im Menü nur „Metadaten bearbeiten" und „Löschen".</p>
+      <p><strong>Tastatur:</strong> „Mehr" mit Enter, Leertaste oder ↓ öffnen, mit ↑/↓ (Pos1/Ende) navigieren, Enter wählt, Esc schließt und setzt den Fokus zurück auf den Button.</p>
       <div class="callout callout-info">
         Videos werden nach 24 Stunden automatisch gelöscht, wenn das TTL abgelaufen ist.
       </div>
@@ -302,11 +306,11 @@
       <h2>Annotationstool</h2>
       <p>Das Annotationstool ermöglicht dir, die KI-erkannten Keypoints manuell zu korrigieren. Das verbessert zukünftige Modelle.</p>
       <ol>
-        <li>Klicke in der Ergebnisansicht auf <strong>„Keypoints korrigieren"</strong></li>
+        <li>Klicke in der <a href="#library">Video-Bibliothek</a> beim gewünschten Video auf <strong>„Annotieren"</strong></li>
         <li>Navigiere zu einem Frame, bei dem Keypoints falsch liegen</li>
         <li>Klicke auf einen Keypoint und ziehe ihn an die richtige Position</li>
-        <li>Klicke <strong>„Speichern"</strong> – die korrigierten Keypoints werden in der Datenbank gespeichert</li>
-        <li>Optional: <strong>COCO-JSON exportieren</strong> für externes Training</li>
+        <li>Klicke <strong>„Änderungen speichern"</strong> (oder Enter) – die korrigierten Keypoints werden in der Datenbank gespeichert</li>
+        <li>Optional: in der Bibliothek über <strong>„Mehr" → „Export (JSON)"</strong> bzw. <strong>„COCO-ZIP herunterladen"</strong> exportieren</li>
       </ol>
       <h4>Zoom &amp; Pan</h4>
       <ul>
@@ -323,31 +327,38 @@
       </div>
     </section>
 
-    <!-- CONTRIBUTE -->
-    <section id="contribute" class="section-anchor">
-      <h2>Trainingsdaten beitragen</h2>
-      <p>Im Tab <strong>„Beitragen"</strong> kannst du Videos für das Training des KI-Modells zur Verfügung stellen:</p>
+    <!-- HOOF VALIDATION -->
+    <section id="hoof-validation" class="section-anchor">
+      <h2>Huf-Validierung</h2>
+      <p>Die Huf-Validierung misst, wie genau das Modell die Hufe trifft – und ob die Takt-Auswertung dadurch belastbar ist. Du korrigierst dafür in einigen kurzen Prüfabschnitten nur die 4 Huf-Punkte (VL/VR/HL/HR); die App vergleicht danach Modell und Korrektur (Keypoint-Fehler, Fußungszeitpunkte, Standphase, Takt je Schrittzyklus).</p>
       <ol>
-        <li>Video hochladen und <strong>Gangart korrekt angeben</strong> (wichtig für die Trainingsqualität)</li>
-        <li>Die Checkbox <strong>„Für KI-Training freigeben"</strong> aktivieren</li>
-        <li>Der Hinweistext erklärt, was mit dem Video passiert</li>
-        <li>Auf <strong>„Beitragen"</strong> klicken</li>
+        <li>Video in der Bibliothek mit <strong>„Annotieren"</strong> öffnen und im Panel <strong>Huf-Validierung</strong> auf <strong>„Prüfabschnitt anlegen"</strong> klicken – die App wählt die Abschnitte (z. B. Stelle mit den meisten Taktfehlern, Stelle ohne gemeldete Fehler).</li>
+        <li><strong>Huf-Modus</strong> einschalten (Taste <code>F</code>): nur die 4 Huf-Punkte sind sichtbar und bearbeitbar.</li>
+        <li>Mit <code>1</code>–<code>4</code> das Bein wählen, ein <strong>Klick ins Bild</strong> setzt den Punkt (Ziehen geht auch).</li>
+        <li>Ist ein Huf nicht sicher erkennbar (verdeckt, unscharf): <code>Q</code> markiert ihn als verdeckt – er zählt dann nicht mit.</li>
+        <li><code>Enter</code> speichert und springt zum nächsten offenen Prüf-Frame.</li>
+        <li><code>Z</code> zoomt auf die Beine; „Mitführen" lässt den Ausschnitt den Beinen von Frame zu Frame folgen.</li>
       </ol>
-      <p>Nur Videos mit expliziter Freigabe werden für das Training verwendet. Du kannst die Freigabe nicht rückwirkend entziehen – aber du kannst das Video löschen, wodurch alle zugehörigen Daten entfernt werden.</p>
+      <div class="callout callout-warn">
+        <strong>Punkt auf die Hufmitte</strong> (zwischen Kronrand und Sohle) setzen, <em>nicht</em> auf das anatomische Fesselgelenk – das Modell verfolgt den Huf. Beim Speichern gilt jeder nicht verschobene Punkt als „Modell sitzt richtig".
+      </div>
+      <ul>
+        <li><strong>Ergebnis:</strong> erscheint je Abschnitt, sobald dort mindestens <strong>80 %</strong> der Frames korrigiert sind; das Gesamtergebnis fasst alle Abschnitte zusammen.</li>
+        <li><strong>60 Hz:</strong> Ohne Original prüfst du auf dem Raster des Ausgabevideos (meist halbe Bildrate, Zwischenbilder interpoliert). Mit <strong>„Original anhängen"</strong> lädst du das Originalvideo nochmals hoch und prüfst jeden analysierten Frame (z. B. 60 Hz). Das Original bleibt dann gespeichert, bis du das Video löschst.</li>
+        <li>Bodenkontakt wird für Modell und Korrektur mit derselben Heuristik bestimmt – gemessen wird der Keypoint-Fehler und seine Wirkung, nicht der echte Bodenkontakt.</li>
+      </ul>
     </section>
 
-    <!-- ACCOUNT MGMT -->
-    <section id="account-mgmt" class="section-anchor">
-      <h2>Account verwalten</h2>
-      <p>Im Tab <strong>„Account"</strong> (nur wenn angemeldet) findest du:</p>
-      <ul>
-        <li>Deine E-Mail-Adresse und das Registrierungsdatum</li>
-        <li><strong>Abmelden:</strong> Klick auf „Abmelden" entfernt den Token aus dem Browser</li>
-        <li><strong>Account löschen:</strong> Löscht deinen Account und <em>alle</em> zugehörigen Videos, Frames, Keypoints und Annotationen (DSGVO-konform)</li>
-      </ul>
-      <div class="callout callout-danger">
-        <strong>Achtung:</strong> Die Account-Löschung ist unwiderruflich. Alle deine Daten werden sofort und dauerhaft gelöscht.
-      </div>
+    <!-- CONTRIBUTE -->
+    <section id="contribute" class="section-anchor">
+      <h2>Daten fürs Training</h2>
+      <p>Einen eigenen Tab „Beitragen" und ein Fine-Tuning in der App gibt es nicht (mehr). Zur Verbesserung künftiger Modelle tragen deine Daten so bei:</p>
+      <ol>
+        <li><strong>Freigabe beim Upload:</strong> In der Upload-Zone <strong>„Zur Modellverbesserung freigeben"</strong> anhaken. Dafür muss eine <strong>Gangart angegeben</strong> sein (wichtig für die Trainingsqualität). Freigegebene Videos tragen in der Bibliothek das Abzeichen <strong>„✓ Training"</strong>.</li>
+        <li><strong>Keypoints korrigieren:</strong> Im <a href="#annotation">Annotationstool</a> korrigierte Punkte werden gespeichert und sind die wertvollste Trainingsgrundlage.</li>
+        <li><strong>Exportieren:</strong> Über <strong>„Mehr" → „Export (JSON)"</strong> oder <strong>„COCO-ZIP herunterladen"</strong> stehen Keypoints und Frames im COCO-Format bereit. Das Training selbst findet außerhalb der App statt.</li>
+      </ol>
+      <p>Nur Videos mit expliziter Freigabe werden für das Training verwendet. Du kannst die Freigabe nicht rückwirkend entziehen – aber du kannst das Video löschen, wodurch alle zugehörigen Daten entfernt werden.</p>
     </section>
 
     <!-- FAQ -->
@@ -372,7 +383,7 @@
       <p>Nein. Der Score ist kein offizieller FEIF-Befund und darf nicht als Grundlage für Turnierbewertungen verwendet werden.</p>
 
       <h4>Werden meine Videos gespeichert?</h4>
-      <p>Videos ohne Account werden nach 24 Stunden automatisch gelöscht. Videos mit Account bleiben gespeichert, bis du sie manuell löscht. Das Original-Upload-Video wird sofort nach der Verarbeitung gelöscht.</p>
+      <p>Analysen, Keypoints und Annotationen bleiben in der lokalen Datenbank, bis du das Video löschst. Das Ausgabevideo mit Skelett wird nach der eingestellten Frist (Standard 24 Stunden, <code>OUTPUT_TTL_HOURS</code>) gelöscht; danach kannst du es mit dem Originalvideo neu analysieren. Das Original-Upload wird nach der Verarbeitung gelöscht – außer du hängst es für die Huf-Validierung bewusst an („Original anhängen“), dann bleibt es erhalten.</p>
 
       <h4>Funktioniert die App auch auf dem Smartphone?</h4>
       <p>Die Benutzeroberfläche ist responsive und funktioniert auf dem Smartphone. Das Video hochladen funktioniert über den Datei-Upload. Der Upload großer Videos über mobiles Netz kann jedoch langsam sein.</p>

@@ -263,10 +263,12 @@ class RennpassScoreResponse(BaseModel):
     disclaimer: str
     score_breakdown: Optional[Dict[str, float]] = None
     """Transparenter Score-Breakdown: {'basis': 7.0, 'sync_bonus': +2.0, ...}"""
+    data_coverage: float = 0.0
+    """Datenabdeckung (0-1), analog ToltScoreResponse. Kein Maß für die Messgüte."""
     confidence: float = 0.0
-    """Gesamtkonfidenz der Analyse (0-1)."""
+    """VERALTET – gleicher Wert wie data_coverage (Rückwärtskompatibilität)."""
     rider_hint: Optional[str] = None
-    """Hinweis auf möglichen Reiter-Einfluss."""
+    """Bedingter Hinweis (keine Schwebephase erkannt: Zeitauflösung bzw. Reitergewicht)."""
     offset_measurable: Optional[bool] = None
     """False = Zeitauflösung gröber als Versatz-Schwelle → lateraler Versatz nicht messbar."""
     lateral_offset_ms_median: Optional[float] = None

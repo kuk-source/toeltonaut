@@ -36,6 +36,9 @@ services:
       - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-toeltonaut}:${POSTGRES_PASSWORD:-toeltonaut-dev}@db:5432/${POSTGRES_DB:-toeltonaut}
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY fehlt – in .env setzen (siehe .env.example)}
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
+      # Kein Login im Frontend: Anfragen von diesem Rechner (Loopback/Docker-Bridge)
+      # gelten ohne Token als Admin. Bei BIND_ADDR=0.0.0.0 bleibt das LAN ausgesperrt.
+      - LOCAL_ADMIN=${LOCAL_ADMIN:-true}
     depends_on:
       db:
         condition: service_healthy

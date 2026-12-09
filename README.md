@@ -146,6 +146,7 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 | `OUTPUTS_DIR` | Pfad für verarbeitete Videos | `/data/outputs` |
 | `SECRET_KEY` | JWT-Signing-Key | — ⚠️ **Pflicht** (Backend startet sonst nicht) |
 | `ADMIN_EMAILS` | Admin-Konten (kommagetrennt) für Backup, Leeren, Import, Bulk-COCO-Export | leer = zuerst registriertes Konto |
+| `LOCAL_ADMIN` | Kein Login im Frontend: Anfragen ohne Token von diesem Rechner (Loopback/Docker-Bridge, nicht aus dem LAN) gelten als Admin | `true` (im Code: `false`) |
 | `BIND_ADDR` | Adresse, auf der Ports 5173/8000 lauschen | `127.0.0.1` (nur lokal; `0.0.0.0` fürs Heimnetz) |
 | `CORS_ORIGINS` | Erlaubte CORS-Origins (kommagetrennt) | `http://localhost:5173,http://localhost:3000` |
 | `OUTPUT_TTL_HOURS` | Auto-Delete nach N Stunden | `24` |

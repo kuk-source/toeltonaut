@@ -172,6 +172,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
             <tr><td><code>DATABASE_URL</code></td><td>—</td><td>psycopg3-DSN, z.B. <code>postgresql+psycopg://user:pw@host/db</code></td></tr>
             <tr><td><code>SECRET_KEY</code></td><td>— (Pflicht)</td><td>JWT-Signing-Secret. Fehlt er oder ist er der alte Entwicklungswert, bricht der Start ab (außer <code>ALLOW_DEV_SECRET=1</code>).</td></tr>
             <tr><td><code>ADMIN_EMAILS</code></td><td>leer</td><td>Kommagetrennte Admin-E-Mails; leer = zuerst registriertes Konto ist Admin</td></tr>
+            <tr><td><code>LOCAL_ADMIN</code></td><td><code>false</code> (docker-compose: <code>true</code>)</td><td>Ohne Login nutzbar: Anfragen <em>ohne</em> (gültigen) Token gelten als Admin, wenn sie von dieser Maschine kommen (Peer und letzter <code>X-Forwarded-For</code>-Eintrag in 127.0.0.0/8, ::1 oder 172.16.0.0/12). Aus dem LAN (<code>BIND_ADDR=0.0.0.0</code>) weiterhin gesperrt.</td></tr>
             <tr><td><code>GIT_SHA</code></td><td><code>dev</code></td><td>Build-Arg (docker-compose) → Umgebungsvariable; erscheint als <code>scorer_version</code> in <code>/health</code>, Status, Video-Liste und Score-Antworten. Lokal ohne Docker: <code>export GIT_SHA=$(git rev-parse --short HEAD)</code></td></tr>
             <tr><td><code>SUPERANIMAL_ONNX_SHA256</code></td><td>im Dockerfile festgelegt</td><td>Build-Arg: erwartete SHA-256 der exportierten SuperAnimal-ONNX; Abweichung bricht den Build ab (bewusst aktualisieren, <code>videos.pose_model_sha256</code> ändert sich mit)</td></tr>
             <tr><td><code>BIND_ADDR</code></td><td><code>127.0.0.1</code></td><td>docker-compose: Adresse für die Ports 5173/8000</td></tr>
@@ -388,6 +389,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
     "sequenz_abzug": 0.0,
     "aus_der_gangart_abzug": -1.0
   },
+  "data_coverage": 0.9,
   "confidence": 0.9,
   "rider_hint": "Keine Schwebephase erkannt – kann am Reitergewicht liegen.",
   "offset_measurable": true,
@@ -405,7 +407,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       <p><strong>Neue Felder (seit Sprint Analyse):</strong></p>
       <ul>
         <li><code>score_breakdown</code> – Transparenter Breakdown: Basis (7.0) + Lateral-Sync-Bonus (0–2.5) + Suspension-Bonus (0.5) − Versatz (je 0.8) − Sequenzfehler (je 1.5).</li>
-        <li><code>confidence</code> – Gesamtkonfidenz der Analyse (0–1).</li>
+        <li><code>data_coverage</code> – Datenabdeckung (0–1), analog Tölt: bekannte Samples × min(1, Zyklen/6) × (0,4 + 0,6 × Auflösungsfaktor) × Anteil plausibler Zyklen. <strong>Kein Maß für die Messgüte.</strong> <code>confidence</code> ist seit 12/2026 ein veralteter Alias mit gleichem Wert. Die Rennpass-Karte zeigt die Note nur als „Richtwert (nicht kalibriert)“.</li>
         <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss oder unzureichende Zeitauflösung.</li>
       </ul>
       <p>Seit 09.12.2026 zusätzlich <code>scorer_version</code>; sonst unverändert (Rennpass zurückgestellt, Review-Änderungen nur am Tölt-Scorer).</p>
@@ -595,10 +597,15 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       </table></div>
 
       <h3>Admin-Endpunkte</h3>
-      <p><strong>Seit Sprint 3 (R3.1)</strong> verlangen alle Admin-Endpunkte einen Bearer-Token eines Admin-Kontos (<code>ADMIN_EMAILS</code>, sonst das zuerst registrierte Konto): ohne Token <code>401</code>, als normaler Nutzer <code>403</code>. Gleiches gilt für <code>GET /api/training/export-bulk</code>. <code>GET /api/auth/me</code> liefert <code>is_admin</code>. Ändernde Job-Endpunkte (<code>DELETE /api/job</code>, <code>PATCH …/metadata</code>, <code>POST …/reanalyse</code>, Annotationen) prüfen den Besitzer: Videos mit <code>user_id</code> darf nur der Besitzer oder ein Admin ändern; anonyme Uploads bleiben offen. Uploads über <code>MAX_UPLOAD_MB</code> werden per <code>Content-Length</code> vorab und beim Kopieren abgewiesen (<code>413</code>).</p>
+      <p><strong>Seit Sprint 3 (R3.1)</strong> verlangen alle Admin-Endpunkte Admin-Rechte (<code>auth.require_admin</code>); gleiches gilt für <code>GET /api/training/export-bulk</code>. Admin ist entweder ein Konto mit Bearer-Token (<code>ADMIN_EMAILS</code>, sonst das zuerst registrierte Konto) oder – <strong>seit 12/2026, da das Frontend kein Login hat</strong> – der <em>lokale Admin</em>: mit <code>LOCAL_ADMIN=true</code> (in <code>docker-compose.yml</code> Standard) gilt eine Anfrage ohne bzw. mit ungültigem Token als Admin, wenn <code>request.client.host</code> in 127.0.0.0/8, ::1 oder 172.16.0.0/12 liegt <em>und</em> der letzte <code>X-Forwarded-For</code>-Eintrag (von nginx angehängte Browser-Adresse) ebenfalls. Im Container kommen Anfragen über das Frontend vom nginx-Container (z. B. 172.18.0.4), direkte Aufrufe auf <code>127.0.0.1:8000</code> vom Bridge-Gateway (z. B. 172.18.0.1); ein Browser aus dem Heimnetz bleibt über die XFF-Prüfung ausgesperrt. Ein gültiger Token behält das bisherige Verhalten (Nicht-Admin → <code>403</code>). Sonst: <code>401</code>. <code>GET /api/admin/access</code> liefert <code>{ is_admin, mode: "local"|"account"|"none", local_admin_enabled }</code> für das AdminPanel. Ändernde Job-Endpunkte (<code>DELETE /api/job</code>, <code>PATCH …/metadata</code>, <code>POST …/reanalyse</code>, Annotationen, Huf-Validierung) prüfen den Besitzer: Videos mit <code>user_id</code> darf nur der Besitzer oder ein Admin (auch der lokale Admin) ändern; anonyme Uploads bleiben offen. Uploads über <code>MAX_UPLOAD_MB</code> werden per <code>Content-Length</code> vorab und beim Kopieren abgewiesen (<code>413</code>).</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Methode</th><th>Pfad</th><th>Body / Beschreibung</th></tr></thead>
         <tbody>
+          <tr>
+            <td><span class="method method-get">GET</span></td>
+            <td><code>/api/admin/access</code></td>
+            <td>Ohne Admin-Pflicht: <code>{ is_admin, mode, local_admin_enabled }</code> – ob diese Anfrage Admin-Funktionen nutzen darf</td>
+          </tr>
           <tr>
             <td><span class="method method-post">POST</span></td>
             <td><code>/api/admin/import-dataset</code></td>

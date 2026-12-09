@@ -9,13 +9,6 @@ interface Props {
   speedMs?: number | null
 }
 
-function gradeColor(feifGrade: string, score: number): string {
-  if (feifGrade === '–') return 'text-geysirweiss/60'
-  if (score >= 8.0) return 'text-nordlicht'
-  if (score >= 6.0) return 'text-gletscherblau'
-  return 'text-flaggenrot-text'
-}
-
 function speedColor(speedMs: number): string {
   if (speedMs >= 8.0) return '#00C896'  // Nordlicht-Grün – Rennpass klar erkennbar
   if (speedMs >= 5.0) return '#F0F4F8'  // Geysir-Weiß – mittlerer Bereich
@@ -47,7 +40,7 @@ function Skeleton() {
 }
 
 export default function RennpassScoreCard({ jobId, speedMs }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [data, setData] = useState<RennpassScoreData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -86,24 +79,38 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
   if (!data) return null
 
   const noData = data.feif_grade === '–'
-  const scoreColor = gradeColor(data.feif_grade, data.score)
   const syncPct = Math.round(data.lateral_sync * 100)
+  const num = (v: number) =>
+    v.toLocaleString(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const coverage = data.data_coverage ?? data.confidence
 
   return (
     <div className="bg-lava rounded-2xl p-6 space-y-5">
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-geysirweiss font-semibold text-base">{t('rennpass.title')}</h3>
-        <div className={`text-right shrink-0 ${scoreColor}`}>
+        {/* Keine große Note mit Ampelfarbe – wie bei Tölt nur ein unkalibrierter Richtwert (unten) */}
+        <div className="text-right shrink-0 text-geysirweiss/60">
           {data.pass_detected === false ? (
             <span className="text-sm">{t('rennpass.noPace')}</span>
           ) : noData ? (
             <span className="text-sm">{t('rennpass.noData')}</span>
-          ) : (
-            <span className="text-3xl font-bold tabular-nums">{data.feif_grade}</span>
-          )}
+          ) : null}
         </div>
       </div>
       <FeifDisclaimer />
+
+      {!noData && data.pass_detected !== false && (
+        <div className="text-xs text-geysirweiss/70 border-t border-geysirweiss/10 pt-2">
+          <span className="text-geysirweiss/60">{t('rennpass.guideValue.label')}: </span>
+          <span className="tabular-nums">{num(data.score)}</span>
+          <span className="block text-geysirweiss/60 mt-0.5">{t('rennpass.guideValue.hint')}</span>
+        </div>
+      )}
+      {coverage != null && (
+        <p className="text-xs text-geysirweiss/60">
+          {t('rennpass.dataCoverage', { pct: Math.round(coverage * 100) })}
+        </p>
+      )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between text-sm">
@@ -148,6 +155,12 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
           <span className="text-geysirweiss/60">{t('rennpass.lateralOffsetMedian')}</span>
           <span className="text-geysirweiss/80 tabular-nums">{Math.round(data.lateral_offset_ms_median)} ms</span>
         </div>
+      )}
+
+      {data.rider_hint && (
+        <p role="note" className="text-gletscherblau text-xs bg-gletscherblau/10 border border-gletscherblau/25 rounded-lg px-3 py-1.5">
+          ℹ {data.rider_hint}
+        </p>
       )}
 
       {speedMs != null && (
