@@ -104,6 +104,9 @@
           <li><code>rider_masking</code> standardmäßig aus.</li>
           <li><strong>Schräge Ansichten aus Keypoints erkannt</strong> (<code>app/side_view.py</code>): Rumpflänge/Hüfthöhe, geglättet; ergänzt den Bbox-Test, der schräg anlaufende Pferde durchließ. Neues Feld <code>videos.frame_aspect</code>.</li>
           <li><strong>Unmögliche Fußfolgen verworfen</strong> statt als Pass-/Trabeinlage gezählt (<code>implausible_strides</code>, in der Score-Karte angezeigt).</li>
+          <li><strong>Konfidenz korrigiert:</strong> Datenabdeckung nur über analysierte Frames – ausgeschlossene Frames (keine Seitenansicht, schräg, andere Gangart) zählten als Datenlücke (Kappi: 0,19 → 0,81).</li>
+          <li><strong>Frontend als Produktions-Container:</strong> <code>frontend/Dockerfile</code> (Vite-Build → nginx), Proxy für <code>/api</code> und <code>/docs</code>; Hot-Reload über <code>docker-compose.dev.yml</code>. Die ganze App ist damit aus Images auslieferbar.</li>
+          <li><strong>Fix:</strong> Projekt-Doku unter <code>/docs</code> lieferte 404 (leere <code>DOCS_DIR</code> wurde zu <code>Path(".")</code>).</li>
           <li><strong>Taktfehler-Toleranz an Messauflösung gekoppelt</strong> (5 % + Sample-Intervall/Schrittdauer statt Maximum).</li>
           <li>Ergebnis Kappi-Testvideo: Note 1,0 → 7,0; 7 Phantom-Pass-Einlagen + 1 Trabeinlage → 0; Taktfehler 18 → 3; LAP 23,6 % ± 3,5 („korrekt“). Nicht gegen Richterurteil validiert.</li>
           <li><strong>Upload-Gangart als Vorwissen:</strong> Gangart „Tölt“ beim Upload → alle Seitenansicht-Frames werden bewertet (<code>analysed_scope = "user_label"</code>).</li>

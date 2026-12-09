@@ -148,3 +148,22 @@ def test_clearly_uneven_beat_is_still_an_error():
     r = _score(very_uneven, fps=60.0)
     assert len([e for e in r.errors if e.type == "unregelmaessiger_takt"]) == r.stride_count
     assert r.stride_count >= 8
+
+
+def test_excluded_frames_do_not_lower_coverage_or_confidence():
+    """Regression: ausgeschlossene Frames zählten als Datenlücke → Kappi-Konfidenz 0,19."""
+    tracks, times = make_tracks(TOELT, fps=60.0, duration_ms=12000.0)  # beide Hälften ≥ 6 Zyklen
+    frames = sorted(times)
+    excl = set(frames[: len(frames) // 2])          # erste Hälfte z. B. keine Seitenansicht
+    series = build_hoof_series(tracks, frame_times=times, fps=60.0, exclude_frames=excl)
+    assert series.coverage() == pytest.approx(1.0, abs=0.02)
+    full = ToltScorer().score(tracks, fps=60.0, frame_times=times)
+    half = ToltScorer().score(tracks, fps=60.0, frame_times=times, exclude_frames=excl)
+    assert half.confidence == pytest.approx(full.confidence, abs=0.05)
+    assert half.confidence > 0.8
+
+
+def test_real_gaps_still_lower_coverage():
+    tracks, times = make_tracks(TOELT, fps=60.0, gap_frames=range(100, 160))
+    series = build_hoof_series(tracks, frame_times=times, fps=60.0)
+    assert series.coverage() < 0.9

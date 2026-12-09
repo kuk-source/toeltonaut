@@ -54,12 +54,14 @@ app.add_middleware(
 )
 
 # Dokumentation als statische Dateien: /docs/* → docs/-Ordner im Projekt
+# Achtung: Path("") == Path(".") ist „truthy“ und ein Verzeichnis – leere ENV daher vorher filtern,
+# sonst wird das Arbeitsverzeichnis statt der Doku unter /docs eingehängt (404 auf alle Seiten).
 _DOCS_CANDIDATES = [
-    Path(os.getenv("DOCS_DIR", "")),
+    *([Path(os.environ["DOCS_DIR"])] if os.getenv("DOCS_DIR") else []),
     Path(__file__).parent.parent.parent / "docs",   # dev: Töltonaut/docs
     Path("/app/docs"),                               # Docker-Volume-Mount
 ]
-_DOCS_DIR = next((p for p in _DOCS_CANDIDATES if p and p.is_dir()), None)
+_DOCS_DIR = next((p for p in _DOCS_CANDIDATES if (p / "index.html").is_file()), None)
 if _DOCS_DIR:
     app.mount("/docs", StaticFiles(directory=str(_DOCS_DIR), html=True), name="docs")
 

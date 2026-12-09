@@ -63,12 +63,20 @@ docker compose up
 
 | Service | URL |
 |---|---|
-| Frontend | http://localhost:5173 |
-| Backend API | http://localhost:8000 |
-| Swagger UI | http://localhost:8000/docs |
-| ReDoc | http://localhost:8000/redoc |
+| Frontend (nginx, Produktions-Build) | http://localhost:5173 |
+| Backend API | http://localhost:8000 (auch über http://localhost:5173/api) |
+| Swagger UI | http://localhost:8000/api/docs |
+| ReDoc | http://localhost:8000/api/redoc |
+| Projekt-Doku | http://localhost:5173/docs/ |
 
-Beim **ersten Start** wird das Backend-Image gebaut und npm-Pakete installiert – das dauert 3–5 Minuten.
+Beim **ersten Start** werden Backend- und Frontend-Image gebaut (inkl. Modell-Export) – das dauert einige Minuten.
+Alle Modelle und das fertige Frontend sind in den Images enthalten; es ist kein lokales Node/Python nötig.
+
+**Entwicklung mit Hot-Reload** (Vite-Dev-Server statt nginx):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+```
 
 ---
 
@@ -82,8 +90,8 @@ docker compose up -d
 docker compose logs -f backend
 docker compose logs -f frontend
 
-# Rebuild erzwingen (nach Code-Änderungen am Backend)
-docker compose up --build backend
+# Rebuild erzwingen (nach Code-Änderungen an Backend oder Frontend)
+docker compose up -d --build
 
 # Einzelnen Service neu starten
 docker compose restart backend

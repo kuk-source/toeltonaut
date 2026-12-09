@@ -73,6 +73,9 @@ class HoofSeries:
     """1.0 = Bodenkontakt, 0.0 = in der Luft, NaN = unbekannt."""
     threshold: dict[str, np.ndarray]
     events: list[FootOn] = field(default_factory=list)
+    excluded: np.ndarray | None = None
+    """True = bewusst ausgeschlossener Frame (keine Seitenansicht, schräg, andere Gangart).
+    Zählt nicht als fehlende Messung."""
 
     @property
     def n(self) -> int:
@@ -95,10 +98,17 @@ class HoofSeries:
         return int(self.frame_nr[int(np.argmin(np.abs(self.t_ms - t)))])
 
     def coverage(self) -> float:
-        """Anteil der Samples mit bekanntem Kontaktzustand, gemittelt über die 4 Beine."""
+        """Anteil der Samples mit bekanntem Kontaktzustand, gemittelt über die 4 Beine.
+
+        Nur über die analysierten Frames: Bewusst ausgeschlossene Frames sind keine
+        Datenlücke – sonst sinkt die Konfidenz, je mehr Nicht-Tölt im Video ist.
+        """
         if self.n == 0:
             return 0.0
-        return float(np.mean([np.mean(~np.isnan(self.contact[leg])) for leg in LEGS]))
+        analysed = ~self.excluded if self.excluded is not None else np.ones(self.n, bool)
+        if not analysed.any():
+            return 0.0
+        return float(np.mean([np.mean(~np.isnan(self.contact[leg][analysed])) for leg in LEGS]))
 
     def duty_factor(self, leg: str) -> float | None:
         c = self.contact[leg]
@@ -250,8 +260,9 @@ def build_hoof_series(
                 events.append(FootOn(leg=leg, t_ms=t_on, frame=int(frame_nr[i])))
 
     events.sort(key=lambda e: e.t_ms)
+    excluded = np.array([f in exclude_frames for f in frames], dtype=bool)
     return HoofSeries(frame_nr=frame_nr, t_ms=t_ms, y=y, contact=contact,
-                      threshold=threshold, events=events)
+                      threshold=threshold, events=events, excluded=excluded)
 
 
 def strides(series: HoofSeries) -> list[Stride]:

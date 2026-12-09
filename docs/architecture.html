@@ -381,12 +381,12 @@
           <tbody>
             <tr><td><code>db</code></td><td>postgres:16-alpine</td><td>5432</td><td>toeltonaut_pg</td></tr>
             <tr><td><code>backend</code></td><td>./backend (Build)</td><td>8000</td><td>toeltonaut_data:/data</td></tr>
-            <tr><td><code>frontend</code></td><td>node:20-alpine (Dev)</td><td>5173</td><td>./frontend:/app</td></tr>
+            <tr><td><code>frontend</code></td><td>./frontend (Build: Vite → nginx:1.27-alpine, ~50 MB)</td><td>5173 → 80</td><td>–</td></tr>
           </tbody>
         </table>
       </div>
-      <div class="callout callout-warn">
-        <strong>Produktion:</strong> Das Frontend-Service im docker-compose ist ein Dev-Server (<code>npm run dev</code>). Für Produktion: <code>npm run build</code> und statische Dateien per Nginx oder direkt vom FastAPI-<code>StaticFiles</code>-Mount ausliefern.
+      <div class="callout">
+        <strong>Auslieferung:</strong> <code>docker compose up -d --build</code> liefert die komplette App aus Images – Frontend als statischer Build hinter nginx (<code>frontend/nginx.conf</code>: Proxy <code>/api</code> und <code>/docs</code> → <code>backend:8000</code>, Uploads bis 4 GB, Streaming ohne Pufferung), Backend inkl. aller Modelle. Hot-Reload-Entwicklung: <code>docker-compose.dev.yml</code> ersetzt den Frontend-Service durch den Vite-Dev-Server (<code>node:20-alpine</code>, <code>./frontend</code> gemountet).
       </div>
 
       <h3>Datei-Cleanup</h3>
