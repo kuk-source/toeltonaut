@@ -284,6 +284,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
   "lap_uncertainty": 0.033,
   "subclassification_certain": true,
   "stride_count": 12,
+  "implausible_strides": 1,
   "sample_interval_ms": 16.7,
   "analysed_scope": "toelt_segments",
   "suspension_ratio": 0.0,
@@ -291,11 +292,12 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
 }</code></pre>
       <p><strong>Seit Sprint 1 „Ehrliche Zahlen“:</strong></p>
       <ul>
-        <li>Bewertungsumfang (<code>analysed_scope</code>): Nutzer-Gangart beim Upload = Tölt → alle Seitenansicht-Frames (<code>"user_label"</code>); sonst Frames mit live erkannter Gangart „Tölt“ (<code>"toelt_segments"</code>); sonst ganzes Video (<code>"whole_video"</code>). Frames ohne Seitenansicht sind immer ausgeschlossen.</li>
-        <li>Fehler (<code>trabeinlage</code>, <code>pass_einlage</code>, <code>unregelmaessiger_takt</code>) werden pro Schrittzyklus HL→HL erkannt; <code>frame_range</code> = Zyklus. Gleichzeitig = Phasenabstand &lt; max(10 %, Zeitauflösung/Schrittdauer).</li>
+        <li>Bewertungsumfang (<code>analysed_scope</code>): Nutzer-Gangart beim Upload = Tölt → alle Seitenansicht-Frames (<code>"user_label"</code>); sonst Frames mit live erkannter Gangart „Tölt“ (<code>"toelt_segments"</code>); sonst ganzes Video (<code>"whole_video"</code>). Frames ohne Seitenansicht sind immer ausgeschlossen – das sind Frames, die der Bbox-Test (Box breiter als hoch) ablehnt, <em>und</em> schräge Ansichten aus den Keypoints (<code>app/side_view.py</code>: waagerechte Rumpflänge Ellbogen↔Stifle / Hüfthöhe über Boden, gleitender Median 0,5 s, Schwelle 0,72; nutzt <code>videos.frame_aspect</code>, Altjobs 16:9). Sie erscheinen auch in <code>non_side_view_frames</code> der Takt-Timeline.</li>
+        <li><strong>Plausibilität (Sprint 2):</strong> Zyklen, in denen links/rechts nicht im Gegentakt laufen (HR nicht ≈ ½ Zyklus nach HL oder VR nicht ≈ ½ Zyklus nach VL, Toleranz 0,2), haben eine physikalisch unmögliche Fußfolge – typisch für ein falsch zugeordnetes verdecktes Bein. Sie werden verworfen (<code>implausible_strides</code>) statt als Pass-/Trabeinlage gewertet und senken <code>confidence</code>.</li>
+        <li>Fehler (<code>trabeinlage</code>, <code>pass_einlage</code>, <code>unregelmaessiger_takt</code>) werden pro Schrittzyklus HL→HL erkannt; <code>frame_range</code> = Zyklus. Gleichzeitig = Phasenabstand &lt; max(10 %, Zeitauflösung/Schrittdauer). Taktfehler ab Beat-Abweichung &gt; 5 % <strong>+</strong> Zeitauflösung/Schrittdauer (seit Sprint 2 additiv – vorher wurde bei 30 Hz Messrauschen als Taktfehler gezählt).</li>
         <li>Abzüge je betroffenem Zyklus, gedeckelt: Trabeinlagen 1,5 (max. 5), Pass-Einlagen 0,8 (max. 3), Taktfehler 0,3 (max. 2).</li>
         <li><code>lap_uncertainty</code> = max(½ Sample-Intervall / Schrittdauer, 95 %-Fehler des Medians). <code>subclassification_certain = false</code>, wenn LAP ± Unsicherheit eine Klassengrenze (22 % / 28 %) schneidet.</li>
-        <li><code>confidence</code> = Datenabdeckung × min(1, Zyklen/6) × (0,4 + 0,6 × Auflösungsfaktor); Auflösungsfaktor = min(1, 25 ms / Sample-Intervall).</li>
+        <li><code>confidence</code> = Datenabdeckung × min(1, Zyklen/6) × (0,4 + 0,6 × Auflösungsfaktor) × Anteil plausibler Zyklen; Auflösungsfaktor = min(1, 25 ms / Sample-Intervall).</li>
       </ul>
       <p><strong>Neue Felder (seit Sprint Analyse):</strong></p>
       <ul>

@@ -113,3 +113,38 @@ def test_feif_grade_rounds_to_half():
     grade_val = float(r.feif_grade)
     assert grade_val % 0.5 == 0.0
     assert 0.0 <= grade_val <= 10.0
+
+
+# ── Sprint 2: Plausibilität + auflösungsabhängige Takt-Toleranz ─────────────────
+
+def test_impossible_footfall_order_is_discarded_not_scored_as_pass():
+    """Kappi-Testvideo: verdecktes VR falsch zugeordnet → HL→VL→VR→HR (VR vor HR).
+    Das ist kein Pass, sondern ein Messfehler – Zyklus verwerfen statt Pass-Abzug."""
+    swapped = {"HL": 0.0, "VL": 0.22, "HR": 0.45, "VR": 0.38}
+    r = _score(swapped, fps=60.0)
+    assert not [e for e in r.errors if e.type in ("pass_einlage", "trabeinlage")]
+    assert r.stride_count == 0
+    assert r.implausible_strides >= 8
+    assert "unmöglicher Fußfolge" in r.disclaimer
+
+
+def test_real_pass_and_trab_stay_plausible():
+    for phases in (PASS, TRAB, TOELT):
+        r = _score(phases, fps=60.0, duty=0.40)
+        assert r.implausible_strides == 0
+
+
+def test_slightly_uneven_beat_within_resolution_is_no_error():
+    """Regression: Toleranz war max(5 %, Auflösung) → bei 30 Hz wurde jede Abweichung
+    knapp über der Sample-Periode (≈7 % bei 480 ms) als Taktfehler gezählt."""
+    uneven = {"HL": 0.0, "VL": 0.22, "HR": 0.46, "VR": 0.67}  # Kappi-Median, max. Abw. 8 %
+    r = _score(uneven, fps=30.0, vid_stride=2, stride_ms=480.0)
+    assert not [e for e in r.errors if e.type == "unregelmaessiger_takt"]
+    assert r.implausible_strides == 0
+
+
+def test_clearly_uneven_beat_is_still_an_error():
+    very_uneven = {"HL": 0.0, "VL": 0.14, "HR": 0.50, "VR": 0.68}  # Beats 14/36/18/32 % → Abw. 11 %
+    r = _score(very_uneven, fps=60.0)
+    assert len([e for e in r.errors if e.type == "unregelmaessiger_takt"]) == r.stride_count
+    assert r.stride_count >= 8

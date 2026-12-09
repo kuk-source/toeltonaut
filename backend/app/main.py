@@ -36,6 +36,7 @@ from .models import (
     TrainingJobItem, TrainingStatusResponse, UploadResponse, UserMe, VideoListItem, VideoMetadataUpdate,
 )
 from .rennpass_scorer import RennpassScorer
+from .side_view import oblique_frames
 from .timeseries import build_hoof_series
 from .tolt_scorer import ToltScorer
 from .video_processor import get_processor
@@ -632,13 +633,23 @@ async def _load_hoof_data(job_id: str, db: AsyncSession) -> _HoofData:
 
     video = (await db.execute(select(Video).where(Video.job_id == job_id))).scalar_one_or_none()
 
+    # Schräge Ansichten, die der Bbox-Test durchgelassen hat, aus den Keypoints erkennen
+    # Ältere Jobs ohne gespeichertes Seitenverhältnis: 16:9 (Standard-Querformat)
+    stored = getattr(video, "frame_aspect", None)
+    aspect = float(stored) if isinstance(stored, (int, float)) and stored > 0 else 16 / 9
+    oblique = oblique_frames(
+        [(f.frame_nr, f.timestamp_ms, kp_by_frame.get(f.id, [])) for f in frames
+         if f.is_side_view is not False],
+        aspect=aspect,
+    )
+
     return _HoofData(
         gait_label=getattr(video, "gait_label", None),
         frames=frames,
         tracks=tracks,
         frame_times={f.frame_nr: f.timestamp_ms for f in frames},
         fps=fps,
-        non_side_view={f.frame_nr for f in frames if f.is_side_view is False},
+        non_side_view={f.frame_nr for f in frames if f.is_side_view is False} | oblique,
     )
 
 
@@ -792,6 +803,7 @@ async def get_toelt_score(
         lap_uncertainty=result.lap_uncertainty,
         subclassification_certain=result.subclassification_certain,
         stride_count=result.stride_count,
+        implausible_strides=result.implausible_strides,
         sample_interval_ms=result.sample_interval_ms,
         analysed_scope=scope,
         suspension_ratio=result.suspension_ratio,

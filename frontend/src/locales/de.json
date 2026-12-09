@@ -106,6 +106,8 @@
     "scopeUserLabel": "Alle Seitenansicht-Abschnitte bewertet (Gangart laut Upload: Tölt)",
     "strideCount_one": "{{count}} Schrittzyklus",
     "strideCount_other": "{{count}} Schrittzyklen",
+    "implausibleStrides_one": "{{count}} Zyklus mit unmöglicher Fußfolge verworfen",
+    "implausibleStrides_other": "{{count}} Zyklen mit unmöglicher Fußfolge verworfen",
     "resolutionMs": "{{ms}} ms Auflösung"
   },
   "rennpass": {

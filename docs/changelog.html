@@ -102,6 +102,10 @@
           <li><strong>Hufhöhe relativ zur Pferde-Box</strong> (<code>frames.bbox_y1/bbox_y2</code>, Migration per <code>ALTER TABLE … IF NOT EXISTS</code>): stabilere Bodenkontakte bei Kameraschwenks.</li>
           <li><strong>Container-Auslieferung:</strong> Export in eigener Docker-Build-Stufe, Produktions-Image enthält nur die ONNX-Datei + Lizenzhinweis; Horse-10 bleibt als Fallback.</li>
           <li><code>rider_masking</code> standardmäßig aus.</li>
+          <li><strong>Schräge Ansichten aus Keypoints erkannt</strong> (<code>app/side_view.py</code>): Rumpflänge/Hüfthöhe, geglättet; ergänzt den Bbox-Test, der schräg anlaufende Pferde durchließ. Neues Feld <code>videos.frame_aspect</code>.</li>
+          <li><strong>Unmögliche Fußfolgen verworfen</strong> statt als Pass-/Trabeinlage gezählt (<code>implausible_strides</code>, in der Score-Karte angezeigt).</li>
+          <li><strong>Taktfehler-Toleranz an Messauflösung gekoppelt</strong> (5 % + Sample-Intervall/Schrittdauer statt Maximum).</li>
+          <li>Ergebnis Kappi-Testvideo: Note 1,0 → 7,0; 7 Phantom-Pass-Einlagen + 1 Trabeinlage → 0; Taktfehler 18 → 3; LAP 23,6 % ± 3,5 („korrekt“). Nicht gegen Richterurteil validiert.</li>
           <li><strong>Upload-Gangart als Vorwissen:</strong> Gangart „Tölt“ beim Upload → alle Seitenansicht-Frames werden bewertet (<code>analysed_scope = "user_label"</code>).</li>
         </ul>
 

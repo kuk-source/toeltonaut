@@ -139,6 +139,12 @@ class _DbWriter:
         if self._count % self.BATCH == 0:
             self._conn.commit()
 
+    def set_frame_aspect(self, aspect: float) -> None:
+        """Seitenverhältnis des analysierten Bildes (Breite/Höhe) – Keypoints sind je Achse normiert."""
+        self._cur.execute(
+            "UPDATE videos SET frame_aspect = %s WHERE job_id = %s", (aspect, self._video_id)
+        )
+
     def close(self) -> None:
         self._conn.commit()
         self._cur.close()
@@ -235,6 +241,7 @@ class VideoProcessor:
         if video_db_id and _DB_URL_SYNC:
             try:
                 db_writer = _DbWriter(video_db_id)
+                db_writer.set_frame_aspect(round(out_w / out_h, 4))
             except Exception:
                 logger.exception("DB-Verbindung fehlgeschlagen – Keypoints werden nicht gespeichert")
 

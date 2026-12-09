@@ -51,6 +51,8 @@ class ToltScore:
     """± Unsicherheit der LAP (Anteil) aus Zeitauflösung / Schrittdauer."""
     subclassification_certain: bool | None = None
     stride_count: int = 0
+    implausible_strides: int = 0
+    """Verworfene Zyklen mit physikalisch unmöglicher Fußfolge (vermutlich Keypoint-Verwechslung)."""
     sample_interval_ms: float | None = None
     suspension_ratio: float | None = None
     lap_reference: str | None = None
@@ -72,8 +74,18 @@ _MIN_STRIDES = 2
 # Zwei Foot-Ons gelten als gleichzeitig, wenn ihr Phasenabstand < 10 % des Zyklus ist
 # (korrekter Tölt: 25 % Abstand zwischen aufeinanderfolgenden Fußungen).
 _SIMULTANEOUS_PHASE = 0.10
-# Takt unregelmäßig, wenn ein Beat-Intervall > 5 % des Zyklus vom Ideal (25 %) abweicht.
+# Takt unregelmäßig, wenn ein Beat-Intervall um mehr als 5 % des Zyklus + Messauflösung
+# vom Ideal (25 %) abweicht. Die 5 % decken die natürliche Streuung korrekten Tölts ab
+# (LAP 22–28 %); die Auflösung (Sample-Intervall / Zyklusdauer) kommt ADDITIV dazu, weil
+# jedes Beat-Intervall die Differenz zweier quantisierter Zeitpunkte ist. Vorher galt
+# max(5 %, Auflösung) → bei 30 Hz wurde Messrauschen als Taktfehler gezählt.
 _IRREGULAR_PHASE = 0.05
+# Links/rechts arbeiten bei symmetrischen Gangarten (Tölt, Trab, Pass, Schritt) im Gegentakt:
+# HR fußt ~½ Zyklus nach HL, VR ~½ Zyklus nach VL. Weicht ein Zyklus um mehr als diese
+# Toleranz ab, ist die Fußfolge physikalisch unmöglich (z. B. HL→VL→VR→HR) – typisch für
+# ein falsch zugeordnetes verdecktes Bein. Solche Zyklen werden verworfen, nicht als
+# Pass-/Trabeinlage gewertet.
+_ANTIPHASE_TOL = 0.20
 
 _DIAGONAL_PAIRS = (("VL", "HR"), ("VR", "HL"))
 _LATERAL_PAIRS = (("VL", "HL"), ("VR", "HR"))
@@ -110,7 +122,7 @@ def _resolution_factor(dt_ms: float | None) -> float:
     return float(np.clip(25.0 / dt_ms, 0.0, 1.0))
 
 
-def _too_few(reason: str, series: HoofSeries | None = None) -> ToltScore:
+def _too_few(reason: str, series: HoofSeries | None = None, implausible: int = 0) -> ToltScore:
     return ToltScore(
         score=0.0,
         feif_grade="–",
@@ -121,6 +133,7 @@ def _too_few(reason: str, series: HoofSeries | None = None) -> ToltScore:
         confidence=0.0,
         sample_interval_ms=series.sample_interval_ms if series else None,
         lap_reference=LAP_REFERENCE,
+        implausible_strides=implausible,
     )
 
 
@@ -145,10 +158,14 @@ class ToltScorer:
 
     def score_series(self, series: HoofSeries) -> ToltScore:
         all_strides = strides(series)
-        complete = [s for s in all_strides if s.complete]
+        complete_all = [s for s in all_strides if s.complete]
+        complete = [s for s in complete_all if is_plausible(s)]
+        implausible = len(complete_all) - len(complete)
         if len(complete) < _MIN_STRIDES:
+            extra = f", {implausible} mit unmöglicher Fußfolge verworfen" if implausible else ""
             return _too_few(
-                f"Zu wenige auswertbare Schrittzyklen ({len(complete)} < {_MIN_STRIDES}).", series
+                f"Zu wenige auswertbare Schrittzyklen ({len(complete)} < {_MIN_STRIDES}{extra}).", series,
+                implausible,
             )
 
         dt = series.sample_interval_ms or 0.0
@@ -180,7 +197,7 @@ class ToltScorer:
 
         # ── Fehler pro Schrittzyklus ─────────────────────────────────
         sim = max(_SIMULTANEOUS_PHASE, phase_resolution)
-        irr_tol = max(_IRREGULAR_PHASE, phase_resolution)
+        irr_tol = _IRREGULAR_PHASE + phase_resolution
         errors: list[ToltError] = []
         trab_strides = pass_strides = irregular_strides = 0
         beat_intervals_ms: list[float] = []
@@ -245,6 +262,7 @@ class ToltScorer:
             series.coverage()
             * min(1.0, len(complete) / 6.0)
             * (0.4 + 0.6 * _resolution_factor(dt))
+            * (len(complete) / len(complete_all))  # Anteil plausibler Zyklen
         )
 
         rider_hint = None
@@ -272,10 +290,20 @@ class ToltScorer:
             lap_uncertainty=lap_uncertainty,
             subclassification_certain=subclassification_certain,
             stride_count=len(complete),
+            implausible_strides=implausible,
             sample_interval_ms=round(dt, 2) if dt else None,
             suspension_ratio=round(suspension_ratio, 4) if suspension_ratio is not None else None,
             lap_reference=LAP_REFERENCE,
         )
+
+
+def is_plausible(s: Stride) -> bool:
+    """Links/rechts im Gegentakt (siehe _ANTIPHASE_TOL)? Nur für vollständige Zyklen."""
+    hr, vl, vr = s.phase["HR"], s.phase["VL"], s.phase["VR"]
+    return (
+        circular_distance(hr, 0.5) <= _ANTIPHASE_TOL
+        and circular_distance(vr - vl, 0.5) <= _ANTIPHASE_TOL
+    )
 
 
 def _beat_intervals(s: Stride) -> list[float]:

@@ -109,9 +109,11 @@ class ToltScoreResponse(BaseModel):
     """± LAP-Unsicherheit (Anteil) aus Zeitauflösung / Schrittdauer."""
     subclassification_certain: Optional[bool] = None
     stride_count: int = 0
+    implausible_strides: int = 0
+    """Verworfene Zyklen mit physikalisch unmöglicher Fußfolge (vermutlich Keypoint-Verwechslung)."""
     sample_interval_ms: Optional[float] = None
     analysed_scope: Optional[str] = None
-    """'toelt_segments' = nur erkannte Tölt-Abschnitte, 'whole_video' = ganzes Video."""
+    """'user_label' = Upload-Gangart, 'toelt_segments' = erkannte Tölt-Abschnitte, 'whole_video' = ganzes Video."""
     suspension_ratio: Optional[float] = None
     lap_reference: Optional[str] = None
 

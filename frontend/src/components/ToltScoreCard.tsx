@@ -221,6 +221,7 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
             <p className="text-geysirweiss/50 tabular-nums">
               {[
                 data.stride_count != null ? t('tolt.strideCount', { count: data.stride_count }) : null,
+                data.implausible_strides ? t('tolt.implausibleStrides', { count: data.implausible_strides }) : null,
                 data.sample_interval_ms != null ? t('tolt.resolutionMs', { ms: Math.round(data.sample_interval_ms) }) : null,
               ].filter(Boolean).join(' · ')}
             </p>

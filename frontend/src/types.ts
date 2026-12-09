@@ -90,6 +90,8 @@ export interface ToltScoreData {
   subclassification_certain?: boolean | null
   /** Anzahl ausgewerteter Schrittzyklen */
   stride_count?: number
+  /** Verworfene Zyklen mit unmöglicher Fußfolge (vermutlich Keypoint-Verwechslung) */
+  implausible_strides?: number
   /** Zeitlicher Abstand der analysierten Samples in ms */
   sample_interval_ms?: number | null
   /** Bewerteter Bereich: nur Tölt-Abschnitte oder ganzes Video */

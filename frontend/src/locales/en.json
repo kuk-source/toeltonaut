@@ -106,6 +106,8 @@
     "scopeUserLabel": "All side-view sections assessed (gait per upload: tölt)",
     "strideCount_one": "{{count}} stride cycle",
     "strideCount_other": "{{count}} stride cycles",
+    "implausibleStrides_one": "{{count}} cycle with impossible footfall order discarded",
+    "implausibleStrides_other": "{{count}} cycles with impossible footfall order discarded",
     "resolutionMs": "{{ms}} ms resolution"
   },
   "rennpass": {

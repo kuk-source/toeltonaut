@@ -37,3 +37,6 @@ async def init_db() -> None:
         await conn.execute(text(
             "ALTER TABLE frames ADD COLUMN IF NOT EXISTS bbox_y2 FLOAT"
         ))
+        await conn.execute(text(
+            "ALTER TABLE videos ADD COLUMN IF NOT EXISTS frame_aspect FLOAT"
+        ))

@@ -45,6 +45,8 @@ class Video(Base):
     is_training_contribution: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     training_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     stockmass_cm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    frame_aspect: Mapped[float | None] = mapped_column(Float, nullable=True)
+    """Breite/Höhe des analysierten Bildes (Keypoints sind je Achse normiert)."""
 
     user: Mapped["User | None"] = relationship("User", back_populates="videos")
     frames: Mapped[list["Frame"]] = relationship("Frame", back_populates="video", cascade="all, delete-orphan")
