@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getTrainingJobs, getVideos, getCocoExportUrl, getBulkCocoExportUrl, startTraining, getTrainingStatus, activateModel, getLearningStatus } from '../api/client'
+import { getTrainingJobs, getVideos, getCocoExportUrl, downloadBulkCocoExport, startTraining, getTrainingStatus, activateModel, getLearningStatus } from '../api/client'
 import type { LearningStatus, TrainingJobItem, TrainingStatusResponse, VideoEntry } from '../types'
 
 function formatDate(iso: string): string {
@@ -319,13 +319,13 @@ export default function TrainingManager() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-geysirweiss/60 text-xs font-semibold">{t('training.cocoExport')}</span>
-                  <a
-                    href={getBulkCocoExportUrl()}
-                    download
+                  <button
+                    type="button"
+                    onClick={() => { downloadBulkCocoExport().catch(e => alert(e instanceof Error ? e.message : String(e))) }}
                     className="text-xs px-3 py-1.5 rounded-lg bg-nordlicht/20 text-nordlicht hover:bg-nordlicht/30 transition-colors shrink-0"
                   >
                     {t('training.trainingPackageExport', { count: contributions.length })}
-                  </a>
+                  </button>
                 </div>
                 <ul className="space-y-2">
                   {contributions.map(video => (

@@ -17,8 +17,10 @@ services:
     build:
       context: ./backend
       network: host
+    # Nur lokal erreichbar (Sprint 3, R3.1); für Zugriff aus dem LAN BIND_ADDR=0.0.0.0 in .env.
+    # Das Frontend spricht das Backend über das Compose-Netz an, nicht über diesen Port.
     ports:
-      - "8000:8000"
+      - "${BIND_ADDR:-127.0.0.1}:8000:8000"
     volumes:
       - toeltonaut_data:/data
       - ./backend/config.yaml:/app/config.yaml:ro
@@ -29,7 +31,8 @@ services:
       - OUTPUTS_DIR=/data/outputs
       - MODELS_DIR=/data/models
       - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-toeltonaut}:${POSTGRES_PASSWORD:-toeltonaut-dev}@db:5432/${POSTGRES_DB:-toeltonaut}
-      - SECRET_KEY=${SECRET_KEY:-dev-secret-key-change-in-production}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY fehlt – in .env setzen (siehe .env.example)}
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
     depends_on:
       db:
         condition: service_healthy
@@ -41,7 +44,7 @@ services:
       context: ./frontend
       network: host
     ports:
-      - "5173:80"
+      - "${BIND_ADDR:-127.0.0.1}:5173:80"
     depends_on:
       - backend
     restart: unless-stopped

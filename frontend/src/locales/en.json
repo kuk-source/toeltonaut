@@ -428,7 +428,8 @@
     "datasetImportStart": "Start import",
     "datasetImportRunning": "Import running…",
     "datasetImportStarted": "{{message}}",
-    "datasetImportError": "Dataset import failed"
+    "datasetImportError": "Dataset import failed",
+    "loginRequired": "Admin functions (backup, reset, import, training) require signing in as an administrator. Admins are the accounts listed in ADMIN_EMAILS – if empty, the first registered account."
   },
   "videoPlayer": {
     "prevFrame": "Previous frame (←)",

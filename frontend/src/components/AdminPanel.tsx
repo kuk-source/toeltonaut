@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { adminResetAll, getAdminBackupFullUrl, getAdminBackupLearnedUrl, startDatasetImport } from '../api/client'
+import { adminResetAll, downloadAdminBackupFull, downloadAdminBackupLearned, getMe, startDatasetImport } from '../api/client'
 import LernStatus from './LernStatus'
 import TrainingManager from './TrainingManager'
 
@@ -20,6 +20,21 @@ export default function AdminPanel({ onReset }: Props) {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // null = unbekannt/lädt, false = nicht angemeldet oder kein Admin
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null)
+  useEffect(() => {
+    getMe().then(u => setIsAdmin(!!u.is_admin)).catch(() => setIsAdmin(false))
+  }, [])
+
+  const download = async (fn: () => Promise<void>) => {
+    setError(null)
+    try {
+      await fn()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
 
   // Dataset-Import-State
   const [importCategory, setImportCategory] = useState(WIKIMEDIA_CATEGORIES[0])
@@ -63,6 +78,11 @@ export default function AdminPanel({ onReset }: Props) {
 
   return (
     <>
+      {isAdmin === false && (
+        <div className="text-xs border rounded-lg px-3 py-2 text-yellow-300 bg-yellow-500/10 border-yellow-500/25" role="status">
+          {t('admin.loginRequired')}
+        </div>
+      )}
       <LernStatus />
       <TrainingManager />
 
@@ -139,13 +159,13 @@ export default function AdminPanel({ onReset }: Props) {
                 {t('admin.backupFullDesc')}
               </p>
             </div>
-            <a
-              href={getAdminBackupFullUrl()}
-              download
+            <button
+              type="button"
+              onClick={() => download(downloadAdminBackupFull)}
               className="ml-4 shrink-0 text-xs px-3 py-1.5 rounded-lg border border-gletscherblau/40 text-gletscherblau/80 hover:bg-gletscherblau/10 hover:border-gletscherblau transition-colors"
             >
               {t('admin.download')}
-            </a>
+            </button>
           </div>
 
           {/* Gelerntes Backup */}
@@ -156,13 +176,13 @@ export default function AdminPanel({ onReset }: Props) {
                 {t('admin.backupLearnedDesc')}
               </p>
             </div>
-            <a
-              href={getAdminBackupLearnedUrl()}
-              download
+            <button
+              type="button"
+              onClick={() => download(downloadAdminBackupLearned)}
               className="ml-4 shrink-0 text-xs px-3 py-1.5 rounded-lg border border-nordlicht/40 text-nordlicht/80 hover:bg-nordlicht/10 hover:border-nordlicht transition-colors"
             >
               {t('admin.download')}
-            </a>
+            </button>
           </div>
 
           {/* DB leeren */}

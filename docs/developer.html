@@ -146,7 +146,8 @@ pip install -r requirements.txt
 
 # Umgebungsvariablen setzen
 export DATABASE_URL="postgresql+psycopg://toeltonaut:toeltonaut@localhost:5432/toeltonaut"
-export SECRET_KEY="dev-secret-key-change-in-prod"
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+# alternativ nur lokal: export ALLOW_DEV_SECRET=1
 
 # Server starten (Hot-Reload)
 uvicorn app.main:app --reload --port 8000</code></pre>
@@ -164,7 +165,9 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <thead><tr><th>Variable</th><th>Default</th><th>Beschreibung</th></tr></thead>
           <tbody>
             <tr><td><code>DATABASE_URL</code></td><td>—</td><td>psycopg3-DSN, z.B. <code>postgresql+psycopg://user:pw@host/db</code></td></tr>
-            <tr><td><code>SECRET_KEY</code></td><td>—</td><td>JWT-Signing-Secret (in Produktion ändern!)</td></tr>
+            <tr><td><code>SECRET_KEY</code></td><td>— (Pflicht)</td><td>JWT-Signing-Secret. Fehlt er oder ist er der alte Entwicklungswert, bricht der Start ab (außer <code>ALLOW_DEV_SECRET=1</code>).</td></tr>
+            <tr><td><code>ADMIN_EMAILS</code></td><td>leer</td><td>Kommagetrennte Admin-E-Mails; leer = zuerst registriertes Konto ist Admin</td></tr>
+            <tr><td><code>BIND_ADDR</code></td><td><code>127.0.0.1</code></td><td>docker-compose: Adresse für die Ports 5173/8000</td></tr>
             <tr><td><code>UPLOADS_DIR</code></td><td><code>/data/uploads</code></td><td>Pfad für hochgeladene Videos</td></tr>
             <tr><td><code>OUTPUTS_DIR</code></td><td><code>/data/outputs</code></td><td>Pfad für verarbeitete Videos</td></tr>
             <tr><td><code>CORS_ORIGINS</code></td><td><code>http://localhost:5173,http://localhost:3000</code></td><td>Kommagetrennte Liste erlaubter CORS-Origins</td></tr>
@@ -527,6 +530,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       </table></div>
 
       <h3>Admin-Endpunkte</h3>
+      <p><strong>Seit Sprint 3 (R3.1)</strong> verlangen alle Admin-Endpunkte einen Bearer-Token eines Admin-Kontos (<code>ADMIN_EMAILS</code>, sonst das zuerst registrierte Konto): ohne Token <code>401</code>, als normaler Nutzer <code>403</code>. Gleiches gilt für <code>POST /api/training/jobs</code>, <code>/api/training/start</code>, <code>/api/training/activate/{id}</code> und <code>GET /api/training/export-bulk</code>. <code>GET /api/auth/me</code> liefert <code>is_admin</code>. Ändernde Job-Endpunkte (<code>DELETE /api/job</code>, <code>PATCH …/metadata</code>, <code>POST …/reanalyse</code>, Annotationen) prüfen den Besitzer: Videos mit <code>user_id</code> darf nur der Besitzer oder ein Admin ändern; anonyme Uploads bleiben offen. Uploads über <code>MAX_UPLOAD_MB</code> werden per <code>Content-Length</code> vorab und beim Kopieren abgewiesen (<code>413</code>).</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Methode</th><th>Pfad</th><th>Body / Beschreibung</th></tr></thead>
         <tbody>

@@ -681,9 +681,9 @@
             <strong>R2.1</strong> ✓ Automatischer Analyse-Stride (≥ 50 Hz, 60 fps → jedes Bild), Ausgabevideo ~30 fps, <code>fps</code>/Strides pro Video in der DB.
             <strong>R2.2</strong> Sub-Frame-Interpolation der Foot-On-Events (Basis in Sprint 1 gelegt, mit echten Videos validieren).
             <strong>R2.3</strong> ✓ Aufnahme-Qualitätsampel in der Tölt-Karte (grün/gelb/rot mit Gründen: Bildrate, Zyklenzahl, Huf-Konfidenz, LAP-Unterklasse unsicher). Rennpass-Versatz nur ab ≥120fps (bereits im Scorer).
-            <strong>R2.4</strong> Konfidenz als echte Messunsicherheit (±LAP in Sprint 1 umgesetzt; Validierung an annotierten Videos).</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
+            <strong>R2.4</strong> <em>Zurückgestellt (Dez 2026):</em> Konfidenz als echte Messunsicherheit validieren – braucht ein Tölt-Video mit bekannter Richter-Note.</td><td><span class="status-pill status-done">✓ Fertig (ohne R2.4)</span></td></tr>
           <tr><td>3 – Betriebssicher</td><td>
-            <strong>R3.1</strong> Admin-/Owner-Guards, Secret ohne Default, Upload-Limit im Stream, Ports auf 127.0.0.1.
+            <strong>R3.1</strong> ✓ Admin-/Owner-Guards, Secret ohne Default, Upload-Limit im Stream, Ports auf 127.0.0.1.
             <strong>R3.2</strong> python-jose → PyJWT, <code>npm audit fix</code>, Versionen im Dockerfile pinnen (constraints aus dem laufenden Image).
             <strong>R3.3</strong> Ein Worker mit Queue statt Thread pro Upload; DB als einzige Job-Quelle.
             <strong>R3.4</strong> main.py in Router aufteilen, Alembic statt <code>ALTER TABLE</code>.</td><td><span class="status-pill status-planned">Geplant</span></td></tr>

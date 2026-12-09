@@ -147,6 +147,8 @@ export interface CurrentUser {
   id: number
   email: string
   created_at: string
+  /** Darf Admin-Funktionen nutzen (Backup, Reset, Training) */
+  is_admin?: boolean
 }
 
 export interface AppStats {

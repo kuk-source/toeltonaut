@@ -24,7 +24,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .auth import create_access_token, get_current_user, get_optional_user, hash_password, verify_password
+from .auth import (create_access_token, get_current_user, get_optional_user, hash_password,
+                   is_admin, require_admin, verify_password)
 from .config import CORS_ORIGINS, DATABASE_URL, MAX_UPLOAD_MB, MODELS_DIR, OUTPUT_TTL_HOURS, UPLOAD_TTL_HOURS, OUTPUTS_DIR, UPLOADS_DIR, SECRET_KEY, LEGACY_VID_STRIDE, _DEFAULT_SECRET
 from .database import get_db, init_db
 from .db_models import Annotation, Frame, Keypoint, TrainingJob, User, Video
@@ -52,6 +53,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def _limit_upload_size(request, call_next):
+    """Zu große Uploads abweisen, bevor Starlette sie in eine Temp-Datei spoolt."""
+    if request.url.path == "/api/upload":
+        length = request.headers.get("content-length")
+        # + 1 MB Spielraum für Formularfelder/Multipart-Grenzen
+        if length and length.isdigit() and int(length) > (MAX_UPLOAD_MB + 1) * 1024 * 1024:
+            return JSONResponse({"detail": f"Datei zu groß. Maximum: {MAX_UPLOAD_MB} MB"}, status_code=413)
+    return await call_next(request)
 
 # Dokumentation als statische Dateien: /docs/* → docs/-Ordner im Projekt
 # Achtung: Path("") == Path(".") ist „truthy“ und ein Verzeichnis – leere ENV daher vorher filtern,
@@ -448,12 +460,17 @@ async def upload_video(
     input_path = str(UPLOADS_DIR / f"{job_id}{suffix}")
     output_path = str(OUTPUTS_DIR / f"{job_id}.mp4")
 
+    # Grenze beim Kopieren prüfen statt danach (Sprint 3, R3.1); Anfragen mit zu großem
+    # Content-Length weist schon die Middleware _limit_upload_size ab.
+    limit = MAX_UPLOAD_MB * 1024 * 1024
+    written = 0
     async with aiofiles.open(input_path, "wb") as fp:
         while chunk := await file.read(1024 * 1024):
+            written += len(chunk)
+            if written > limit:
+                break
             await fp.write(chunk)
-
-    file_size_mb = Path(input_path).stat().st_size / (1024 * 1024)
-    if file_size_mb > MAX_UPLOAD_MB:
+    if written > limit:
         Path(input_path).unlink(missing_ok=True)
         raise HTTPException(413, f"Datei zu groß. Maximum: {MAX_UPLOAD_MB} MB")
 
@@ -893,8 +910,12 @@ async def login(
 
 
 @app.get("/api/auth/me", response_model=UserMe)
-async def me(current_user: User = Depends(get_current_user)) -> UserMe:
-    return UserMe(id=current_user.id, email=current_user.email, created_at=current_user.created_at)
+async def me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserMe:
+    return UserMe(id=current_user.id, email=current_user.email, created_at=current_user.created_at,
+                  is_admin=await is_admin(current_user, db))
 
 
 @app.delete("/api/auth/account")
@@ -933,12 +954,33 @@ async def delete_account(
     return {"deleted": user_email}
 
 
+async def _require_owner(job_id: str, user: Optional[User], db: AsyncSession) -> None:
+    """Videos mit Besitzer dürfen nur Besitzer oder Admin ändern (Sprint 3, R3.1).
+    Ohne Besitzer (anonymer Upload) bleibt das Video für alle änderbar – die App ist
+    ohne Login nutzbar."""
+    owner = (await db.execute(
+        select(Video.user_id).where(Video.job_id == job_id)
+    )).scalar_one_or_none()
+    if owner is None:
+        with _lock:
+            job = jobs.get(job_id)
+        owner = job.user_id if job else None
+    if owner is None:
+        return
+    if user is None:
+        raise HTTPException(401, "Anmeldung erforderlich – das Video gehört einem Konto.")
+    if user.id != owner and not await is_admin(user, db):
+        raise HTTPException(403, "Nur der Besitzer darf dieses Video ändern.")
+
+
 @app.delete("/api/job/{job_id}")
 async def delete_job(
     job_id: str,
     db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ) -> dict:
     _require_job_id(job_id)
+    await _require_owner(job_id, current_user, db)
     with _lock:
         job = jobs.pop(job_id, None)
 
@@ -973,8 +1015,10 @@ async def update_job_metadata(
     job_id: str,
     body: VideoMetadataUpdate,
     db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ) -> dict:
     _require_job_id(job_id)
+    await _require_owner(job_id, current_user, db)
     with _lock:
         job = jobs.get(job_id)
     if not job:
@@ -1537,6 +1581,7 @@ async def reanalyse_job(
     body: dict = Body({}),
     background_tasks: BackgroundTasks = ...,
     db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ) -> dict:
     """Neuanalyse in zwei Modi:
     - mode='gait-only' (Standard): Gangart-Erkennung auf gespeicherten Keypoints. ~2 Sek.
@@ -1548,6 +1593,7 @@ async def reanalyse_job(
 
     mode = body.get("mode", "gait-only")
     _require_job_id(job_id)
+    await _require_owner(job_id, current_user, db)
     with _lock:
         job = jobs.get(job_id)
     if not job or job.status not in ("done", "expired"):
@@ -1688,9 +1734,11 @@ async def reanalyse_job(
 async def reset_annotations(
     job_id: str,
     db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ) -> dict:
     """Löscht alle manuellen Annotationen für ein Video (Keypoints aus ML-Analyse bleiben)."""
     _require_job_id(job_id)
+    await _require_owner(job_id, current_user, db)
     frame_ids_result = await db.execute(
         select(Frame.id).where(Frame.video_id == job_id)
     )
@@ -1724,6 +1772,7 @@ async def list_training_jobs(db: AsyncSession = Depends(get_db)) -> List[Trainin
 async def create_training_job(
     body: CreateTrainingJobRequest,
     db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> TrainingJobItem:
     job = TrainingJob(
         model_version=body.model_version,
@@ -1895,9 +1944,11 @@ async def save_annotation(
     frame_nr: int,
     body: FrameKeypoints,
     db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ) -> dict:
     """Speichert manuell korrigierte Keypoints in der annotations-Tabelle."""
     _require_job_id(job_id)
+    await _require_owner(job_id, current_user, db)
     # Frame anlegen falls noch nicht vorhanden (z.B. bei Videos ohne DB-Frames)
     frame_result = await db.execute(
         select(Frame)
@@ -1950,6 +2001,7 @@ async def save_annotation(
 async def admin_import_dataset(
     req: DatasetImportRequest,
     background_tasks: BackgroundTasks,
+    _admin: User = Depends(require_admin),
 ) -> DatasetImportResponse:
     """Startet einen asynchronen Wikimedia-Bild-Import.
 
@@ -2017,7 +2069,10 @@ async def admin_import_dataset(
 
 
 @app.delete("/api/admin/reset", response_model=dict)
-async def admin_reset_all(db: AsyncSession = Depends(get_db)) -> dict:
+async def admin_reset_all(
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> dict:
     """Löscht ALLE Videos, Frames, Keypoints, Annotationen und Output-Dateien."""
     result = await db.execute(delete(Video))
     await db.commit()
@@ -2057,6 +2112,7 @@ def _video_to_dict(v: "Video") -> dict:
 async def admin_backup_full(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> FileResponse:
     """ZIP: alle analysierten Videos + vollständiger DB-Export."""
     import tempfile
@@ -2086,7 +2142,10 @@ async def admin_backup_full(
 
 
 @app.get("/api/admin/backup/learned")
-async def admin_backup_learned(db: AsyncSession = Depends(get_db)) -> Response:
+async def admin_backup_learned(
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> Response:
     """ZIP: Keypoints + Annotationen aller freigegebenen Videos (kein Videomaterial)."""
     v_result = await db.execute(
         select(Video).where(Video.training_consent == True)  # noqa: E712
@@ -2281,6 +2340,7 @@ def _build_bulk_coco_zip(jobs_data: list[dict]) -> bytes:
 @app.get("/api/training/export-bulk")
 async def export_bulk_coco(
     db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> Response:
     """Bulk COCO ZIP export: alle Videos mit training_consent=True und status='done'
     werden zu einem einzigen COCO-Datensatz zusammengeführt."""
@@ -2360,6 +2420,7 @@ async def export_bulk_coco(
 @app.post("/api/training/start", response_model=TrainingJobItem, status_code=202)
 async def start_training(
     db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> TrainingJobItem:
     """Startet Fine-tuning in einem Hintergrundthread.
     Exportiert zunächst das Bulk-COCO-ZIP aus der DB, legt einen TrainingJob-Eintrag an
@@ -2522,6 +2583,7 @@ async def get_training_status(job_id: int, db: AsyncSession = Depends(get_db)) -
 async def activate_model(
     job_id: int,
     db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> dict:
     """Aktiviert ein fertig trainiertes Modell: aktualisiert config.yaml und
     invalidiert die AIConfig- und PoseEstimator-Singletons (wirkt beim nächsten Video)."""

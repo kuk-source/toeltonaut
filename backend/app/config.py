@@ -37,8 +37,23 @@ LEGACY_VID_STRIDE = 2
 MAX_OUTPUT_WIDTH = int(os.getenv("MAX_OUTPUT_WIDTH", str(_ai.max_output_width)))
 RIDER_MASKING = os.getenv("RIDER_MASKING", str(_ai.rider_masking)).lower() in ("1", "true", "yes")
 
-SECRET_KEY: str = os.getenv("SECRET_KEY", "dev-secret-key-change-in-production")
 _DEFAULT_SECRET = "dev-secret-key-change-in-production"
+# Kein Default mehr (Sprint 3, R3.1): ohne eigenen Schlüssel ließen sich Tokens fälschen.
+# Nur Tests/Entwicklung dürfen mit ALLOW_DEV_SECRET=1 auf den Entwicklungswert zurückfallen.
+SECRET_KEY: str = os.getenv("SECRET_KEY", "")
+if not SECRET_KEY or SECRET_KEY == _DEFAULT_SECRET:
+    if os.getenv("ALLOW_DEV_SECRET", "").lower() in ("1", "true", "yes"):
+        SECRET_KEY = _DEFAULT_SECRET
+    else:
+        raise RuntimeError(
+            "SECRET_KEY fehlt oder ist der Entwicklungswert – in .env setzen, z. B. "
+            "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+        )
+
+# Admin = angemeldete Nutzer mit diesen E-Mails; leer = das zuerst registrierte Konto.
+ADMIN_EMAILS: set[str] = {
+    e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()
+}
 
 CORS_ORIGINS: list[str] = [
     o.strip()

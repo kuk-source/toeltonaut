@@ -428,7 +428,8 @@
     "datasetImportStart": "Import starten",
     "datasetImportRunning": "Import läuft…",
     "datasetImportStarted": "{{message}}",
-    "datasetImportError": "Fehler beim Dataset-Import"
+    "datasetImportError": "Fehler beim Dataset-Import",
+    "loginRequired": "Admin-Funktionen (Backup, Leeren, Import, Training) erfordern eine Anmeldung als Administrator. Admin ist, wer in ADMIN_EMAILS steht – ohne Eintrag das zuerst registrierte Konto."
   },
   "videoPlayer": {
     "prevFrame": "Voriger Frame (←)",

@@ -95,6 +95,15 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Sprint 3 (R3.1) – Absicherung (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Admin-Prüfung:</strong> Reset, Backups, Dataset-Import, Training starten/aktivieren und Bulk-Export nur noch für Admin-Konten (<code>ADMIN_EMAILS</code>, sonst das zuerst registrierte Konto). Frontend lädt Backups mit Token herunter und zeigt einen Hinweis, wenn man nicht als Admin angemeldet ist.</li>
+          <li><strong>Besitzer-Prüfung</strong> für Löschen, Metadaten, Neuanalyse und Annotationen bei Videos mit Besitzer; anonyme Uploads bleiben ohne Login nutzbar.</li>
+          <li><strong><code>SECRET_KEY</code> ohne Default:</strong> Backend startet nicht mehr mit fehlendem oder dem alten Entwicklungs-Schlüssel (<code>ALLOW_DEV_SECRET=1</code> nur für Tests/Entwicklung).</li>
+          <li><strong>Upload-Grenze</strong> greift vor dem Spoolen (Content-Length) und beim Kopieren statt erst nach dem Schreiben.</li>
+          <li><strong>Ports nur auf 127.0.0.1</strong> (<code>BIND_ADDR</code> zum Öffnen fürs Heimnetz); Dev-Frontend spricht das Backend über das Compose-Netz an.</li>
+        </ul>
+
         <h4 class="text-green">Sprint 2 (R2.1) – Analyse-Takt pro Video (Dezember 2026)</h4>
         <ul>
           <li><strong>R2.0 Live-Gangart aus der Huf-Zeitreihe:</strong> GaitDetector nutzt <code>app/timeseries.py</code> (3-s-Fenster, nur plausible Zyklen) statt eigener Foot-On-Erkennung; alter Pfad nur noch als Fallback (Galopp).</li>

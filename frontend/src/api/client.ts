@@ -60,7 +60,7 @@ export async function getJobStatus(jobId: string): Promise<JobState> {
 }
 
 export async function deleteJob(jobId: string): Promise<void> {
-  const res = await fetch(`${BASE}/job/${jobId}`, { method: 'DELETE' })
+  const res = await fetch(`${BASE}/job/${jobId}`, { method: 'DELETE', headers: authHeader() })
   if (!res.ok) throw new Error(`Löschen fehlgeschlagen: ${res.status}`)
 }
 
@@ -160,7 +160,7 @@ export async function createTrainingJob(
 ): Promise<TrainingJobItem> {
   const res = await fetch(`${BASE}/training/jobs`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(authHeader() as Record<string, string>) },
     body: JSON.stringify({ model_version, dataset_snapshot }),
   })
   if (!res.ok) throw new Error(`Training-Job erstellen fehlgeschlagen: ${res.status}`)
@@ -191,7 +191,7 @@ export async function saveAnnotation(
 ): Promise<void> {
   const res = await fetch(`${BASE}/annotations/${jobId}/${frameNr}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(authHeader() as Record<string, string>) },
     body: JSON.stringify({ keypoints }),
   })
   if (!res.ok) throw new Error(`Annotation speichern fehlgeschlagen: ${res.status}`)
@@ -217,26 +217,36 @@ export function getCocoZipUrl(jobId: string): string {
   return `${BASE}/export-coco/${jobId}`
 }
 
-export function getAdminBackupFullUrl(): string {
-  return `${BASE}/admin/backup/full`
+/** Admin-Downloads brauchen den Login-Token – ein einfacher Link kann keinen Header senden. */
+export async function downloadWithAuth(path: string, fallbackName: string): Promise<void> {
+  const res = await fetch(`${BASE}${path}`, { headers: authHeader() })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { detail?: string }
+    throw new Error(err.detail ?? `Download fehlgeschlagen: ${res.status}`)
+  }
+  const disp = res.headers.get('Content-Disposition') ?? ''
+  const name = /filename="?([^";]+)"?/.exec(disp)?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function getAdminBackupLearnedUrl(): string {
-  return `${BASE}/admin/backup/learned`
-}
+export const downloadAdminBackupFull = () => downloadWithAuth('/admin/backup/full', 'toeltonaut_backup_full.zip')
+export const downloadAdminBackupLearned = () => downloadWithAuth('/admin/backup/learned', 'toeltonaut_backup_learned.zip')
 
 export async function adminResetAll(): Promise<{ deleted_videos: number; deleted_files: number }> {
-  const res = await fetch(`${BASE}/admin/reset`, { method: 'DELETE' })
+  const res = await fetch(`${BASE}/admin/reset`, { method: 'DELETE', headers: authHeader() })
   if (!res.ok) throw new Error(`Admin-Reset fehlgeschlagen: ${res.status}`)
   return res.json() as Promise<{ deleted_videos: number; deleted_files: number }>
 }
 
-export function getBulkCocoExportUrl(): string {
-  return `${BASE}/training/export-bulk`
-}
+export const downloadBulkCocoExport = () => downloadWithAuth('/training/export-bulk', 'toeltonaut_coco_bulk.zip')
 
 export async function resetAnnotations(jobId: string): Promise<{ deleted: number }> {
-  const res = await fetch(`${BASE}/annotations/${jobId}`, { method: 'DELETE' })
+  const res = await fetch(`${BASE}/annotations/${jobId}`, { method: 'DELETE', headers: authHeader() })
   if (!res.ok) throw new Error('Annotationen konnten nicht zurückgesetzt werden')
   return res.json() as Promise<{ deleted: number }>
 }
@@ -330,7 +340,7 @@ export interface DatasetImportResult {
 export async function startDatasetImport(params: DatasetImportParams): Promise<DatasetImportResult> {
   const res = await fetch(`${BASE}/admin/import-dataset`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(authHeader() as Record<string, string>) },
     body: JSON.stringify({ source: params.source ?? 'wikimedia', ...params }),
   })
   if (!res.ok) {

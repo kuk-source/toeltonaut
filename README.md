@@ -55,7 +55,8 @@ cd Töltonaut
 
 # Umgebungsvariablen einrichten (JWT-Secret und DB-Passwort)
 cp .env.example .env
-# .env öffnen und SECRET_KEY setzen
+# .env öffnen und SECRET_KEY setzen – Pflicht, ohne startet das Backend nicht:
+#   python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 
 # Alle Services starten
 docker compose up
@@ -134,7 +135,9 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 | `DATABASE_URL` | PostgreSQL DSN (psycopg3) | `postgresql+psycopg://toeltonaut:toeltonaut@db:5432/toeltonaut` |
 | `UPLOADS_DIR` | Pfad für hochgeladene Videos | `/data/uploads` |
 | `OUTPUTS_DIR` | Pfad für verarbeitete Videos | `/data/outputs` |
-| `SECRET_KEY` | JWT-Signing-Key | — ⚠️ **Pflicht in Produktion** |
+| `SECRET_KEY` | JWT-Signing-Key | — ⚠️ **Pflicht** (Backend startet sonst nicht) |
+| `ADMIN_EMAILS` | Admin-Konten (kommagetrennt) für Backup, Leeren, Import, Training | leer = zuerst registriertes Konto |
+| `BIND_ADDR` | Adresse, auf der Ports 5173/8000 lauschen | `127.0.0.1` (nur lokal; `0.0.0.0` fürs Heimnetz) |
 | `CORS_ORIGINS` | Erlaubte CORS-Origins (kommagetrennt) | `http://localhost:5173,http://localhost:3000` |
 | `OUTPUT_TTL_HOURS` | Auto-Delete nach N Stunden | `24` |
 | `UPLOAD_TTL_HOURS` | Upload-Datei nach Verarbeitung behalten | `0` (sofort löschen) |
@@ -142,7 +145,7 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 | `ANALYSIS_TARGET_HZ` | Mindest-Analyse-Rate bei `auto` | `50` |
 | `OUTPUT_TARGET_FPS` | Bildrate des Ausgabevideos | `30` |
 
-> **Produktion:** `SECRET_KEY` in `.env` setzen – niemals den Default verwenden.
+> **Sicherheit:** Ohne `SECRET_KEY` (oder mit dem alten Entwicklungswert) bricht der Backend-Start ab; nur Tests/lokale Entwicklung dürfen mit `ALLOW_DEV_SECRET=1` darauf zurückfallen. Admin-Endpunkte verlangen Login als Admin; Videos mit Besitzer kann nur dieser (oder ein Admin) ändern/löschen. Anonyme Uploads bleiben ohne Login nutzbar.
 
 ---
 
@@ -187,7 +190,7 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 
 export DATABASE_URL="postgresql+psycopg://toeltonaut:toeltonaut@localhost:5432/toeltonaut"
-export SECRET_KEY="dev-key"
+export SECRET_KEY="dev-key"            # oder ALLOW_DEV_SECRET=1
 # oder: cp .env.example .env && source .env
 
 uvicorn app.main:app --reload --port 8000

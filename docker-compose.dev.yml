@@ -8,9 +8,7 @@ services:
     volumes:
       - ./frontend:/app
     ports: !override
-      - "5173:5173"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "${BIND_ADDR:-127.0.0.1}:5173:5173"
     environment:
-      - VITE_API_TARGET=http://host.docker.internal:8000
+      - VITE_API_TARGET=http://backend:8000
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0"

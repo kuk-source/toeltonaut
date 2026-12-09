@@ -168,6 +168,7 @@ class UserMe(BaseModel):
     id: int
     email: str
     created_at: datetime
+    is_admin: bool = False
 
 
 class AppStats(BaseModel):

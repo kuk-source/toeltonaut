@@ -4,10 +4,10 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .config import SECRET_KEY
+from .config import ADMIN_EMAILS, SECRET_KEY
 from .database import get_db
 from .db_models import User
 
@@ -74,3 +74,22 @@ async def get_optional_user(
         return result.scalar_one_or_none()
     except HTTPException:
         return None
+
+
+async def is_admin(user: User | None, db: AsyncSession) -> bool:
+    """Admin = E-Mail in ADMIN_EMAILS; ist die Liste leer, das zuerst registrierte Konto."""
+    if user is None:
+        return False
+    if ADMIN_EMAILS:
+        return user.email.lower() in ADMIN_EMAILS
+    first_id = (await db.execute(select(func.min(User.id)))).scalar_one_or_none()
+    return first_id is not None and user.id == first_id
+
+
+async def require_admin(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    if not await is_admin(user, db):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur für Administratoren.")
+    return user
