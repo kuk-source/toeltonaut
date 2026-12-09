@@ -100,6 +100,8 @@ export interface ToltScoreData {
   suspension_ratio?: number | null
   /** Quellenangabe der LAP-Klassengrenzen */
   lap_reference?: string | null
+  /** Datenabdeckung × Zyklenzahl × Zeitauflösung (0–1) */
+  confidence?: number
 }
 
 export interface RennpassError {

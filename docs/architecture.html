@@ -154,7 +154,9 @@
 
 2. Background Thread  ──►  VideoProcessor.process()
    │
-   ├─ YOLO-seg Detection    jedes n-te Frame (vid_stride=2), Klassen 0+17
+   ├─ Takt-Wahl             app/strides.py: Analyse ≥ 50 Hz (60 fps → jedes Bild),
+   │                        Ausgabevideo ~30 fps; fps + Strides in videos gespeichert
+   ├─ YOLO Detection        jedes n-te Frame (Analyse-Stride), Klasse 17
    ├─ Focus-Lock            Zentrum-Distanz → konsistentes Fokuspferd
    ├─ Facing Detection      Pixel-Varianz links vs. rechts
    ├─ Segmentierungsmaske   Pferd + Reiter kombiniert → Kontureffekt
@@ -411,7 +413,9 @@
   device: "cpu"                 # cpu | cuda | mps
   yolo_conf: 0.3
   yolo_imgsz: 640
-  vid_stride: 2                 # Frames überspringen (Geschwindigkeit)
+  vid_stride: auto              # auto = ≥ analysis_target_hz pro Video; Zahl = fester Stride
+  analysis_target_hz: 50
+  output_target_fps: 30         # Ausgabevideo
   max_output_width: 1920
 
 upload:

@@ -8,7 +8,9 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-from .config import DATABASE_URL, YOLO_MODEL, YOLO_CONF, YOLO_IMGSZ, VID_STRIDE, MAX_OUTPUT_WIDTH, RIDER_MASKING
+from .config import (DATABASE_URL, YOLO_MODEL, YOLO_CONF, YOLO_IMGSZ, VID_STRIDE, MAX_OUTPUT_WIDTH,
+                     RIDER_MASKING, ANALYSIS_TARGET_HZ, OUTPUT_TARGET_FPS)
+from .strides import choose_strides
 from .gait_detector import GaitDetector, detect_facing
 from .pose_factory import get_pose_estimator
 
@@ -145,6 +147,14 @@ class _DbWriter:
             "UPDATE videos SET frame_aspect = %s WHERE job_id = %s", (aspect, self._video_id)
         )
 
+    def set_stride_plan(self, fps: float, analysis_stride: int, output_stride: int) -> None:
+        """Quell-fps und Strides – nötig, um Frame-Nummern aufs Ausgabevideo abzubilden."""
+        self._cur.execute(
+            "UPDATE videos SET source_fps = %s, analysis_stride = %s, output_stride = %s"
+            " WHERE job_id = %s",
+            (fps, analysis_stride, output_stride, self._video_id),
+        )
+
     def close(self) -> None:
         self._conn.commit()
         self._cur.close()
@@ -209,17 +219,23 @@ class VideoProcessor:
         out_w = int(orig_w * scale) if scale != 1.0 else orig_w
         out_h = (int(orig_h * scale) & ~1) if scale != 1.0 else orig_h
 
+        plan = choose_strides(fps, VID_STRIDE, ANALYSIS_TARGET_HZ, OUTPUT_TARGET_FPS)
+        stride = plan.analysis_stride
+        output_every = plan.output_every
+        logger.info("Takt: Quelle %.2f fps → Analyse %.1f Hz (Stride %d), Ausgabe %.1f fps (Stride %d)",
+                    fps, plan.analysis_hz, stride, plan.output_fps, plan.output_stride)
+
         tmp_path = output_path + ".tmp.mp4"
         writer = cv2.VideoWriter(
             tmp_path,
             cv2.VideoWriter_fourcc(*"mp4v"),
-            fps / VID_STRIDE,
+            plan.output_fps,
             (out_w, out_h),
         )
 
         pose_est = get_pose_estimator()
         fetlock_indices = getattr(pose_est, "FETLOCK_INDICES", None)
-        gait_detector = GaitDetector(fps=fps, vid_stride=VID_STRIDE, fetlock_indices=fetlock_indices, stockmass_cm=stockmass_cm)
+        gait_detector = GaitDetector(fps=fps, vid_stride=stride, fetlock_indices=fetlock_indices, stockmass_cm=stockmass_cm)
         current_gait: str | None = None
         gait_counts: dict[str, int] = {}   # für dominante Gangart am Ende
         pending_gait: str | None = None
@@ -233,7 +249,7 @@ class VideoProcessor:
         _pending_new_id_count: int = 0
         _focus_absent_count: int = 0   # aufeinanderfolgende Frames ohne Fokus-ID
         _focus_bbox_h_ref: float = 0.0  # Referenz-Bbox-Höhe des Fokuspferds (EMA)
-        expected = max(1, total_frames // VID_STRIDE)
+        expected = max(1, total_frames // stride)
         facing_left_frames = 0
         facing_right_frames = 0
         prev_gray: np.ndarray | None = None
@@ -242,6 +258,7 @@ class VideoProcessor:
             try:
                 db_writer = _DbWriter(video_db_id)
                 db_writer.set_frame_aspect(round(out_w / out_h, 4))
+                db_writer.set_stride_plan(fps, stride, plan.output_stride)
             except Exception:
                 logger.exception("DB-Verbindung fehlgeschlagen – Keypoints werden nicht gespeichert")
 
@@ -254,7 +271,7 @@ class VideoProcessor:
                 conf=YOLO_CONF,
                 imgsz=YOLO_IMGSZ,
                 device="cpu",
-                vid_stride=VID_STRIDE,
+                vid_stride=stride,
                 tracker="bytetrack.yaml",
                 persist=True,
             )
@@ -270,7 +287,8 @@ class VideoProcessor:
                     boxes = result.boxes
                     horse_indices = list(range(len(boxes)))
                     if not horse_indices:
-                        writer.write(frame)
+                        if i % output_every == 0:
+                            writer.write(frame)
                         if i % 30 == 0:
                             pct = min(int(i / expected * 88), 88)
                             progress_callback(pct, f"Frame {i}/{expected} – {current_gait or '...'}")
@@ -395,7 +413,8 @@ class VideoProcessor:
                         best_idx = horse_indices[int(max(range(len(horse_areas)), key=lambda k: horse_areas[k]))]
 
                     if best_idx is None:
-                        writer.write(frame)
+                        if i % output_every == 0:
+                            writer.write(frame)
                         if i % 30 == 0:
                             pct = min(int(i / expected * 88), 88)
                             progress_callback(pct, f"Frame {i}/{expected} – {current_gait or '...'}")
@@ -460,7 +479,7 @@ class VideoProcessor:
                             current_gait = pending_gait
                         gait_counts[gait_result.name] = gait_counts.get(gait_result.name, 0) + 1
                     if db_writer and kpts:
-                        actual_frame_nr = i * VID_STRIDE
+                        actual_frame_nr = i * stride
                         timestamp_ms = actual_frame_nr * 1000.0 / fps
                         kp_names = pose_est.keypoint_names()
                         kp_data = [
@@ -480,7 +499,8 @@ class VideoProcessor:
                         except Exception:
                             logger.exception("Keypoint-DB-Write fehlgeschlagen (frame %d)", actual_frame_nr)
 
-                writer.write(frame)
+                if i % output_every == 0:
+                    writer.write(frame)
                 prev_gray = curr_gray
 
                 if i % 30 == 0:
@@ -516,7 +536,7 @@ class VideoProcessor:
         final_result = gait_detector.detect()
         speed_ms = final_result.speed_ms
         progress_callback(100, f"Fertig! Erkannte Gangart: {detected}")
-        return detected, detected_angle, speed_ms, fps / VID_STRIDE
+        return detected, detected_angle, speed_ms, plan.output_fps
 
 
 def _transcode_h264(src: str, dst: str) -> None:

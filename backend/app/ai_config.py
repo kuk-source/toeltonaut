@@ -30,7 +30,11 @@ class AIConfig:
         self.device: str = ai.get("device", "cpu")
         self.yolo_conf: float = ai.get("yolo_conf", 0.3)
         self.yolo_imgsz: int = ai.get("yolo_imgsz", 640)
-        self.vid_stride: int = ai.get("vid_stride", 2)
+        # "auto" (Standard) = Analyse-Stride pro Video aus analysis_target_hz; Zahl = fest.
+        _vs = ai.get("vid_stride", "auto")
+        self.vid_stride: int | None = None if str(_vs).lower() == "auto" else int(_vs)
+        self.analysis_target_hz: float = float(ai.get("analysis_target_hz", 50))
+        self.output_target_fps: float = float(ai.get("output_target_fps", 30))
         self.max_output_width: int = ai.get("max_output_width", 1920)
         self.rider_masking: bool = bool(ai.get("rider_masking", False))
         upload = cfg.get("upload", {})

@@ -24,7 +24,16 @@ MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "4096"))
 YOLO_MODEL = os.getenv("YOLO_MODEL", _ai.model_path)
 YOLO_CONF = float(os.getenv("YOLO_CONF", str(_ai.yolo_conf)))
 YOLO_IMGSZ = int(os.getenv("YOLO_IMGSZ", str(_ai.yolo_imgsz)))
-VID_STRIDE = int(os.getenv("VID_STRIDE", str(_ai.vid_stride)))
+# VID_STRIDE: None = automatisch pro Video (siehe app/strides.py); Zahl = fester Analyse-Stride.
+_vs_env = os.getenv("VID_STRIDE")
+if _vs_env is not None:
+    VID_STRIDE: int | None = None if _vs_env.strip().lower() == "auto" else int(_vs_env)
+else:
+    VID_STRIDE = _ai.vid_stride
+ANALYSIS_TARGET_HZ = float(os.getenv("ANALYSIS_TARGET_HZ", str(_ai.analysis_target_hz)))
+OUTPUT_TARGET_FPS = float(os.getenv("OUTPUT_TARGET_FPS", str(_ai.output_target_fps)))
+# Stride alter Jobs ohne gespeicherte Werte (bis Dez 2026 fest 2)
+LEGACY_VID_STRIDE = 2
 MAX_OUTPUT_WIDTH = int(os.getenv("MAX_OUTPUT_WIDTH", str(_ai.max_output_width)))
 RIDER_MASKING = os.getenv("RIDER_MASKING", str(_ai.rider_masking)).lower() in ("1", "true", "yes")
 

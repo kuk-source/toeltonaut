@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getToltScore } from '../api/client'
 import type { ToltError, ToltScoreData } from '../types'
+import { recordingQuality } from '../utils/quality'
 
 interface Props {
   jobId: string
@@ -95,6 +96,12 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
   const regularityPct = Math.round(data.takt_regularity * 100)
   // LAP±Unsicherheit überschreitet Klassengrenze → neutrale Darstellung statt grün/rot
   const subUncertain = data.subclassification_certain === false
+  const quality = recordingQuality(data)
+  const qualityStyle = {
+    good: 'text-nordlicht bg-nordlicht/10 border-nordlicht/30',
+    limited: 'text-yellow-300 bg-yellow-500/10 border-yellow-500/25',
+    poor: 'text-flaggenrot-text bg-flaggenrot/10 border-flaggenrot/30',
+  }
 
   return (
     <div className="bg-lava rounded-2xl p-6 space-y-5">
@@ -203,6 +210,23 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
             {t('tolt.lapReference', { ref: data.lap_reference })}
           </p>
         )}
+        </div>
+      )}
+
+      {quality && (
+        <div
+          className={`text-xs border rounded-lg px-3 py-2 ${qualityStyle[quality.level]}`}
+          role="status"
+        >
+          <span className="font-semibold">
+            {t('tolt.quality.label')}: {t(`tolt.quality.${quality.level}`)}
+          </span>
+          {quality.reasons.length > 0 && (
+            <span className="opacity-80">
+              {' – '}
+              {quality.reasons.map(r => t(`tolt.quality.reasons.${r}`)).join(' · ')}
+            </span>
+          )}
         </div>
       )}
 

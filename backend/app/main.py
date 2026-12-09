@@ -25,7 +25,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .auth import create_access_token, get_current_user, get_optional_user, hash_password, verify_password
-from .config import CORS_ORIGINS, DATABASE_URL, MAX_UPLOAD_MB, MODELS_DIR, OUTPUT_TTL_HOURS, UPLOAD_TTL_HOURS, OUTPUTS_DIR, UPLOADS_DIR, SECRET_KEY, VID_STRIDE, _DEFAULT_SECRET
+from .config import CORS_ORIGINS, DATABASE_URL, MAX_UPLOAD_MB, MODELS_DIR, OUTPUT_TTL_HOURS, UPLOAD_TTL_HOURS, OUTPUTS_DIR, UPLOADS_DIR, SECRET_KEY, LEGACY_VID_STRIDE, _DEFAULT_SECRET
 from .database import get_db, init_db
 from .db_models import Annotation, Frame, Keypoint, TrainingJob, User, Video
 from .models import (
@@ -1741,8 +1741,16 @@ async def create_training_job(
     )
 
 
+async def _output_stride(db: AsyncSession, job_id: str) -> int:
+    """Jedes wievielte Quellbild im Ausgabevideo steht (Altjobs ohne Angabe: fest 2)."""
+    stride = (await db.execute(
+        select(Video.output_stride).where(Video.job_id == job_id)
+    )).scalar_one_or_none()
+    return int(stride) if stride and stride > 0 else LEGACY_VID_STRIDE
+
+
 @app.get("/api/frame/{job_id}/{frame_nr}")
-async def get_frame(job_id: str, frame_nr: int) -> Response:
+async def get_frame(job_id: str, frame_nr: int, db: AsyncSession = Depends(get_db)) -> Response:
     """Extrahiert einen Frame aus dem Output-Video und gibt ihn als JPEG zurück."""
     _require_job_id(job_id)
     import cv2  # type: ignore
@@ -1763,8 +1771,8 @@ async def get_frame(job_id: str, frame_nr: int) -> Response:
     total_output_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
     # frame_nr ist die Original-Framenummer (wie in der DB gespeichert).
-    # Das Output-Video hat nur jeden VID_STRIDE-ten Frame → umrechnen.
-    output_pos = frame_nr // VID_STRIDE
+    # Das Output-Video hat nur jedes output_stride-te Quellbild → umrechnen.
+    output_pos = round(frame_nr / await _output_stride(db, job_id))
     if frame_nr < 0 or output_pos >= total_output_frames:
         cap.release()
         raise HTTPException(416, f"Frame {frame_nr} außerhalb des gültigen Bereichs.")
@@ -1807,8 +1815,12 @@ async def get_frame_keypoints(
         )
         frame_row = frame_result.scalar_one_or_none()
     else:
+        # Nur Bilder, die auch im Ausgabevideo stehen – sonst zeigt das Annotations-Tool
+        # Keypoints eines analysierten Zwischenbilds über dem Nachbarbild.
+        ostride = await _output_stride(db, job_id)
+        in_output = (Frame.frame_nr % ostride) == 0
         if direction != 0:
-            stmt = select(Frame).where(Frame.video_id == job_id)
+            stmt = select(Frame).where(Frame.video_id == job_id, in_output)
             if direction > 0:
                 stmt = stmt.where(Frame.frame_nr >= frame_nr).order_by(Frame.frame_nr.asc())
             else:
@@ -1817,7 +1829,7 @@ async def get_frame_keypoints(
         if frame_row is None:
             frame_result = await db.execute(
                 select(Frame)
-                .where(Frame.video_id == job_id)
+                .where(Frame.video_id == job_id, in_output)
                 .order_by(func.abs(Frame.frame_nr - frame_nr), Frame.frame_nr)
                 .limit(1)
             )

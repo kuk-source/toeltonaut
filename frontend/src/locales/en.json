@@ -108,7 +108,19 @@
     "strideCount_other": "{{count}} stride cycles",
     "implausibleStrides_one": "{{count}} cycle with impossible footfall order discarded",
     "implausibleStrides_other": "{{count}} cycles with impossible footfall order discarded",
-    "resolutionMs": "{{ms}} ms resolution"
+    "resolutionMs": "{{ms}} ms resolution",
+    "quality": {
+      "label": "Recording quality",
+      "good": "good",
+      "limited": "limited",
+      "poor": "insufficient",
+      "reasons": {
+        "lowRate": "too few frames per second (60 fps recommended)",
+        "fewStrides": "few usable stride cycles",
+        "lowConfidence": "hooves often detected with low confidence",
+        "lapUncertain": "tölt subclass cannot be determined reliably"
+      }
+    }
   },
   "rennpass": {
     "title": "Flying Pace Analysis",

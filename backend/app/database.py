@@ -40,3 +40,9 @@ async def init_db() -> None:
         await conn.execute(text(
             "ALTER TABLE videos ADD COLUMN IF NOT EXISTS frame_aspect FLOAT"
         ))
+        # Sprint 2 (R2.1): Analyse-/Ausgabe-Takt pro Video
+        for col, typ in (("source_fps", "FLOAT"), ("analysis_stride", "INTEGER"),
+                         ("output_stride", "INTEGER")):
+            await conn.execute(text(
+                f"ALTER TABLE videos ADD COLUMN IF NOT EXISTS {col} {typ}"
+            ))

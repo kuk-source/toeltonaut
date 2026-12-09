@@ -111,12 +111,14 @@ docker compose down -v
 
 ```yaml
 ai:
-  model_version: "v0.1"        # v0.1 (proportional) | v0.2-mmpose (22 KP)
+  model_version: "v0.3-superanimal"  # v0.1 | v0.2-rtmpose | v0.2-mmpose | v0.3-superanimal
   model_path: "yolov8n.pt"
   device: "cpu"                # cpu | cuda | mps
   yolo_conf: 0.3
   yolo_imgsz: 640
-  vid_stride: 2                # Frames überspringen (2 = halbe Verarbeitungszeit)
+  vid_stride: auto             # auto = pro Video ≥ analysis_target_hz analysieren; Zahl = fester Stride
+  analysis_target_hz: 50       # 60 fps → jedes Bild, 120 fps → jedes 2.
+  output_target_fps: 30        # Ausgabevideo (nur zum Ansehen)
   max_output_width: 1920
 
 output:
@@ -136,6 +138,9 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 | `CORS_ORIGINS` | Erlaubte CORS-Origins (kommagetrennt) | `http://localhost:5173,http://localhost:3000` |
 | `OUTPUT_TTL_HOURS` | Auto-Delete nach N Stunden | `24` |
 | `UPLOAD_TTL_HOURS` | Upload-Datei nach Verarbeitung behalten | `0` (sofort löschen) |
+| `VID_STRIDE` | Analyse-Stride: `auto` oder feste Zahl (überschreibt `config.yaml`) | `auto` |
+| `ANALYSIS_TARGET_HZ` | Mindest-Analyse-Rate bei `auto` | `50` |
+| `OUTPUT_TARGET_FPS` | Bildrate des Ausgabevideos | `30` |
 
 > **Produktion:** `SECRET_KEY` in `.env` setzen – niemals den Default verwenden.
 

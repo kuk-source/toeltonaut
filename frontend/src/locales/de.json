@@ -108,7 +108,19 @@
     "strideCount_other": "{{count}} Schrittzyklen",
     "implausibleStrides_one": "{{count}} Zyklus mit unmöglicher Fußfolge verworfen",
     "implausibleStrides_other": "{{count}} Zyklen mit unmöglicher Fußfolge verworfen",
-    "resolutionMs": "{{ms}} ms Auflösung"
+    "resolutionMs": "{{ms}} ms Auflösung",
+    "quality": {
+      "label": "Aufnahme-Qualität",
+      "good": "gut",
+      "limited": "eingeschränkt",
+      "poor": "unzureichend",
+      "reasons": {
+        "lowRate": "zu wenige Bilder pro Sekunde (60 fps empfohlen)",
+        "fewStrides": "wenige auswertbare Schrittzyklen",
+        "lowConfidence": "Hufe oft unsicher erkannt",
+        "lapUncertain": "Tölt-Unterklasse nicht sicher bestimmbar"
+      }
+    }
   },
   "rennpass": {
     "title": "Rennpass-Analyse",

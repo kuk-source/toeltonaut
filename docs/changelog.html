@@ -95,6 +95,16 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Sprint 2 (R2.1) – Analyse-Takt pro Video (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Automatischer Analyse-Stride</strong> (<code>vid_stride: auto</code>, <code>app/strides.py</code>): mindestens 50 Hz Analyse statt fest jedes 2. Bild – 60-fps-Videos werden vollständig analysiert, das Ausgabevideo bleibt bei ~30 fps. Halbiert das Sample-Intervall (33 → 17 ms) und damit die Phasenunsicherheit von LAP und Takt-Fehlern; Verarbeitung dauert bei 60 fps etwa doppelt so lange.</li>
+          <li>Neue Spalten <code>videos.source_fps</code>, <code>analysis_stride</code>, <code>output_stride</code>; <code>GET /api/frame</code> und die Frame-Navigation nutzen sie (Altjobs: Stride 2). Navigation landet nur auf Bildern, die im Ausgabevideo stehen.</li>
+          <li>GaitDetector: Fenster und Mindestlängen auf gleiche Dauer skaliert (auf 30 Hz abgestimmt), damit das 1-s-Fenster bei 60 Hz nicht auf 0,5 s schrumpft.</li>
+          <li>Neue Konfiguration <code>analysis_target_hz</code>, <code>output_target_fps</code> bzw. <code>ANALYSIS_TARGET_HZ</code>, <code>OUTPUT_TARGET_FPS</code>.</li>
+          <li><strong>R2.2 Messung Kappi (60 fps, 24 Zyklen):</strong> 60 Hz → LAP 22,1 % ± 2,0, Note 6,0; dieselben Daten auf 30 Hz ausgedünnt → LAP 23,2 % bzw. 21,3 % ± 3,5, Note 7,0 bzw. 8,0 – je nachdem, ob gerade oder ungerade Bilder genommen werden. Die 30-Hz-Note ist also bis zu einen Punkt vom Abtastzeitpunkt abhängig. Beat-Abweichung pro Zyklus bei beiden Raten gleich (Median ≈ 8 % des Zyklus) → stammt aus Keypoint-Rauschen bzw. der Bewegung, nicht aus der Abtastung. Offen: Toleranz für „unregelmäßiger Takt“ (5 % + Phasenauflösung) wird bei 60 Hz enger und markiert 12 von 24 Zyklen.</li>
+          <li><strong>R2.3 Aufnahme-Qualitätsampel</strong> in der Tölt-Karte: grün ab ≈48 Hz Analyse, ≥ 8 Zyklen und Konfidenz ≥ 0,7; sonst gelb/rot mit Begründung (<code>frontend/src/utils/quality.ts</code>).</li>
+        </ul>
+
         <h4 class="text-green">Sprint 5 (R5.1) – Pose-Modell SuperAnimal + Scorer-Korrekturen (Dezember 2026)</h4>
         <ul>
           <li><strong>Neues Standard-Pose-Modell <code>v0.3-superanimal</code>:</strong> DeepLabCut SuperAnimal-Quadruped (HRNet-W32, 39 KP) als ONNX, abgebildet auf das Horse-10-Schema. Benchmark am Testvideo (Tölt mit Reiterin): Horse-10 traf die Hufe mit Konfidenz 0,05–0,5 oft nicht; SuperAnimal ≈0,9, daraus Fußfolge HL→VL→HR→VR, LAP 21–26 %, DF 0,31–0,55.</li>

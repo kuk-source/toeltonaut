@@ -16,7 +16,11 @@ ai:
   device: "cpu"                  # cpu only (GTX 1070 sm_61 inkompatibel mit PyTorch 2.1+)
   yolo_conf: 0.3
   yolo_imgsz: 640
-  vid_stride: 2
+  # Analyse-Takt: "auto" = pro Video so viele Bilder, dass ≥ analysis_target_hz analysiert
+  # werden (60 fps → jedes Bild, 120 fps → jedes 2.). Eine Zahl erzwingt einen festen Stride.
+  vid_stride: auto
+  analysis_target_hz: 50
+  output_target_fps: 30         # Ausgabevideo (nur zum Ansehen)
   max_output_width: 1920
   # YOLOv8n-seg Reiter-Maskierung. Aus seit v0.3-superanimal: SuperAnimal wurde ohne Maske
   # validiert, und bei Horse-10 brachte die Maske im Benchmark keinen messbaren Vorteil.

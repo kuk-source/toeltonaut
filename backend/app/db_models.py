@@ -47,6 +47,10 @@ class Video(Base):
     stockmass_cm: Mapped[int | None] = mapped_column(Integer, nullable=True)
     frame_aspect: Mapped[float | None] = mapped_column(Float, nullable=True)
     """Breite/Höhe des analysierten Bildes (Keypoints sind je Achse normiert)."""
+    source_fps: Mapped[float | None] = mapped_column(Float, nullable=True)
+    analysis_stride: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_stride: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    """Jedes output_stride-te Quellbild steht im Ausgabevideo (None = Altjob, Stride 2)."""
 
     user: Mapped["User | None"] = relationship("User", back_populates="videos")
     frames: Mapped[list["Frame"]] = relationship("Frame", back_populates="video", cascade="all, delete-orphan")

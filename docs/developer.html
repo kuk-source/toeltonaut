@@ -370,7 +370,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
         <tr><td><span class="method method-get">GET</span></td><td><code>/api/keypoints/{job_id}/{frame_nr}</code></td></tr>
       </table></div>
       <p>Optionaler Query-Parameter <code>?ms=&lt;millisekunden&gt;</code>: Zeitbasierter Frame-Lookup – gibt Keypoints des Frames zurück, dessen <code>timestamp_ms</code> dem angegebenen Wert am nächsten liegt.</p>
-      <p>Optionaler Query-Parameter <code>?direction=1|-1</code>: Nächster gespeicherter Frame <em>ab</em> bzw. <em>bis</em> <code>frame_nr</code> (für Schritt-Navigation bei <code>vid_stride &gt; 1</code>). Die Antwort enthält <code>frame_nr</code> und <code>timestamp_ms</code> des tatsächlich gefundenen Frames; das Frontend springt auf diesen Frame.</p>
+      <p>Optionaler Query-Parameter <code>?direction=1|-1</code>: Nächster gespeicherter Frame <em>ab</em> bzw. <em>bis</em> <code>frame_nr</code> (für Schritt-Navigation). Mit <code>frame_nr</code> werden nur Frames geliefert, die auch im Ausgabevideo stehen (<code>frame_nr % output_stride == 0</code>), damit Bild und Keypoints zusammenpassen. Die Antwort enthält <code>frame_nr</code> und <code>timestamp_ms</code> des tatsächlich gefundenen Frames; das Frontend springt auf diesen Frame.</p>
       <p>Antwort enthält <code>"is_analyzable": bool</code> – <code>false</code> wenn der Frame keine Seitenansicht liefert oder die Bbox zu klein ist. Das Frontend rendert in diesem Fall keine Keypoints und graut die TaktTimeline-Position aus.</p>
 
       <h3>Annotation speichern</h3>
@@ -625,7 +625,12 @@ class TrainingState          # job_id, status, epoch, total_epochs, loss, output
   model_path: "yolov8n.pt"                                        # YOLO-Pferdedetektor (liefert die Box)
   pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"
   pose_model_fallback: "/app/models/horse10_hrnet_w32.onnx"       # falls SuperAnimal fehlt
-  rider_masking: false</code></pre>
+  rider_masking: false
+  vid_stride: auto           # auto | feste Zahl
+  analysis_target_hz: 50     # Mindest-Analyse-Rate bei auto
+  output_target_fps: 30      # Ausgabevideo</code></pre>
+      <h3>Analyse- und Ausgabe-Takt (<code>app/strides.py</code>)</h3>
+      <p>Pro Video wird der Analyse-Stride so gewählt, dass mindestens <code>analysis_target_hz</code> Bilder pro Sekunde analysiert werden (60 fps → 1, 120 fps → 2, 30 fps → 1). Das Ausgabevideo bekommt jedes <code>output_stride</code>-te Quellbild (~30 fps), immer ein Vielfaches des Analyse-Strides. <code>videos.source_fps</code>, <code>analysis_stride</code> und <code>output_stride</code> werden gespeichert; <code>GET /api/frame</code> und die Frame-Navigation rechnen damit (Altjobs ohne Angabe: Stride 2). Der GaitDetector skaliert seine Fenster (auf 30 Hz abgestimmt) auf gleiche Dauer. Kosten: bei 60-fps-Videos etwa doppelte Verarbeitungszeit gegenüber dem früheren festen <code>vid_stride: 2</code>. Umgebungsvariablen: <code>VID_STRIDE</code>, <code>ANALYSIS_TARGET_HZ</code>, <code>OUTPUT_TARGET_FPS</code>.</p>
       <h3>SuperAnimal-Pipeline</h3>
       <ul>
         <li><strong>Build:</strong> Docker-Stufe <code>superanimal-export</code> installiert <code>deeplabcut==3.0.3</code>, lädt die Gewichte und exportiert mit <code>models/export_onnx_superanimal.py</code> nach ONNX (Abgleich PyTorch↔ONNX &lt; 1e-3). Ins Produktions-Image kommen nur <code>.onnx</code>, <code>.names.json</code> und <code>SUPERANIMAL_LICENSE.txt</code>.</li>

@@ -249,8 +249,9 @@ class GaitDetector:
     - Reiter-Hinweise in der note
     """
 
-    WINDOW = 30
+    WINDOW = 30          # Bilder bei REFERENCE_HZ (≈ 1 s), pro Instanz zeitlich skaliert
     MIN_FRAMES = 10
+    REFERENCE_HZ = 30.0
 
     # v0.1 PropPoseEstimator KP-Indizes (31 KP Schema)
     _DEFAULT_FETLOCK = {"l_front": 12, "r_front": 13, "l_hind": 14, "r_hind": 15, "withers": 6}
@@ -269,7 +270,17 @@ class GaitDetector:
         stockmass_cm: int | None = None,
     ) -> None:
         self.effective_fps = fps / vid_stride
-        self.smooth_window = smooth_window
+        # Fenster und Mindestlängen sind auf 30 Hz Analyse-Rate abgestimmt (60 fps, Stride 2).
+        # Bei anderer Rate auf gleiche Dauer skalieren (Sprint 2, R2.1) – sonst schrumpft
+        # das 1-s-Fenster bei 60 Hz auf 0,5 s und enthält keinen vollen Schrittzyklus mehr.
+        # Nur nach oben skalieren: unter 30 Hz bleiben die Mindestlängen (Rauschschutz).
+        k = max(1.0, self.effective_fps / self.REFERENCE_HZ)
+        self._time_scale = k
+        self.WINDOW = max(10, round(type(self).WINDOW * k))
+        self.MIN_FRAMES = max(5, round(type(self).MIN_FRAMES * k))
+        self.MIN_STANCE_FRAMES = max(2, round(type(self).MIN_STANCE_FRAMES * k))
+        sw = max(3, round(smooth_window * k))
+        self.smooth_window = sw if sw % 2 == 1 else sw + 1
         self.conf_threshold = conf_threshold
         self.stockmass_m: float | None = stockmass_cm / 100.0 if stockmass_cm is not None else None
         fi = fetlock_indices or self._DEFAULT_FETLOCK
@@ -652,7 +663,7 @@ class GaitDetector:
 
         strides = [lh_peaks[i + 1] - lh_peaks[i] for i in range(len(lh_peaks) - 1)]
         T = float(np.median(strides))
-        if T < 4 or T > self.WINDOW * 0.9:
+        if T < 4 * self._time_scale or T > self.WINDOW * 0.9:
             return None
 
         # LAP: Phasenversatz LF relativ zu LH innerhalb eines Schrittzyklus
