@@ -202,6 +202,8 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <tr><td><code>is_training_contribution</code></td><td>bool</td><td>–</td><td>Video für Training freigeben</td></tr>
           <tr><td><code>training_consent</code></td><td>bool</td><td>–</td><td>DSGVO-Zustimmung für Trainingsdaten</td></tr>
           <tr><td><code>stockmass_cm</code></td><td>int</td><td>–</td><td>Stockmaß in cm (80–200), optional für Geschwindigkeitsschätzung</td></tr>
+          <tr><td><code>discipline</code></td><td>string</td><td>–</td><td>FEIF-Kürzel: T1–T8, V1/V2/V3/V5, F1–F3, PP1/P1–P3 (Groß-/Kleinschreibung egal; R4.4). Auch per <code>PATCH …/metadata</code>; leerer String entfernt die Angabe.</td></tr>
+          <tr><td><code>competition_round</code></td><td>string</td><td>–</td><td><code>vorlauf</code> | <code>finale</code> – bestimmt die Notenobergrenze beim Herausfallen aus der Gangart (6,5 / 7,5)</td></tr>
         </tbody>
       </table></div>
       <p><strong>Response:</strong> <code>{ "job_id": "uuid", "filename": "..." }</code></p>
@@ -311,6 +313,13 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       <ul>
         <li><code>score_breakdown</code> – Transparenter Breakdown: Basis (7.0) + Takt-Bonus (0–2.0) − Abzüge (siehe oben).</li>
         <li><code>rider_hint</code> – Hinweis auf möglichen Reiter-Einfluss auf die Analyse (z. B. DF-Korrektur um −0.03 für den Reiter-Effekt).</li>
+      </ul>
+      <p><strong>Seit Sprint 4 (FEIF 2026):</strong></p>
+      <ul>
+        <li><code>out_of_gait</code> – Liste der Abschnitte „aus der Gangart gefallen“ (<code>kind</code> trab/pass, <code>frame_start/frame_end</code>, <code>duration_ms</code>, <code>strides</code>); ab 2 direkt aufeinanderfolgenden Trab-/Pass-Zyklen. Dann <code>score_cap</code> (6,5 Vorlauf bzw. Runde unbekannt, 7,5 Finale) mit Begründung in <code>score_cap_reason</code>; im Breakdown ggf. <code>obergrenze_aus_der_gangart</code>. Zusätzlich Fehler vom Typ <code>aus_der_gangart</code>.</li>
+        <li><code>lap_tempo</code> – <code>points</code> (LAP je Tölt-Zyklus mit <code>stride_ms</code>), <code>trend</code> (<code>passiger</code> | <code>trabiger</code> | <code>kein_trend</code> | <code>null</code>), <code>reason</code> (<code>too_few_strides</code> | <code>tempo_constant</code>), Steigung je Hz mit 95-%-Intervall, LAP im langsamsten/schnellsten Drittel.</li>
+        <li><code>stance</code> – Standphasenanteil <code>hind</code>/<code>front</code>, <code>diff</code> ± <code>uncertainty</code>, <code>hind_longer</code> (true/false/null = unsicher), <code>scope</code> (<code>slow_third</code> | <code>all</code>). Nicht validiert.</li>
+        <li><code>discipline</code>, <code>competition_round</code> – Wettkampf-Kontext des Videos.</li>
       </ul>
 
       <h3>Rennpass-Score</h3>

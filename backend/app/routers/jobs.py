@@ -19,11 +19,22 @@ from ..models import (
 )
 from fastapi import APIRouter
 from ..coco_export import _COCO_KEYPOINT_NAMES
+from ..disciplines import DISCIPLINES, ROUNDS, normalize_discipline, normalize_round
 from ..job_store import get_job, list_jobs
 from .. import job_store
 from ..core import ALLOWED_ANGLES, ALLOWED_EXTENSIONS, ALLOWED_GAITS, _enqueue, _normalize_angle, _normalize_gait, _output_stride, _queue, _queue_message, _require_job_id, _require_owner, logger
 
 router = APIRouter()
+
+
+def _check_competition(discipline: Optional[str], competition_round: Optional[str]):
+    """Disziplin/Runde normalisieren und prüfen (R4.4). Leere Werte → None."""
+    d, r = normalize_discipline(discipline), normalize_round(competition_round)
+    if d is not None and d not in DISCIPLINES:
+        raise HTTPException(400, f"Unbekannte Disziplin: {d}. Erlaubt: {', '.join(DISCIPLINES)}")
+    if r is not None and r not in ROUNDS:
+        raise HTTPException(400, f"Unbekannte Runde: {r}. Erlaubt: {', '.join(ROUNDS)}")
+    return d, r
 
 
 @router.post("/api/upload", response_model=UploadResponse)
@@ -36,6 +47,8 @@ async def upload_video(
     is_training_contribution: bool = Form(False),
     training_consent: bool = Form(False),
     stockmass_cm: Optional[int] = Form(None),
+    discipline: Optional[str] = Form(None),
+    competition_round: Optional[str] = Form(None),
     current_user: Optional[User] = Depends(get_optional_user),
 ) -> UploadResponse:
     suffix = Path(file.filename or "video.mp4").suffix.lower()
@@ -55,6 +68,7 @@ async def upload_video(
         is_training_contribution = True
     if stockmass_cm is not None and not (80 <= stockmass_cm <= 200):
         raise HTTPException(422, "Stockmaß muss zwischen 80 und 200 cm liegen.")
+    discipline, competition_round = _check_competition(discipline, competition_round)
 
     job_id = str(uuid.uuid4())
     input_path = str(UPLOADS_DIR / f"{job_id}{suffix}")
@@ -86,6 +100,8 @@ async def upload_video(
             is_training_contribution=is_training_contribution,
             training_consent=training_consent,
             stockmass_cm=stockmass_cm,
+            discipline=discipline,
+            competition_round=competition_round,
         )
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, job_store.create_sync, job)
@@ -116,6 +132,8 @@ async def get_status(job_id: str, db: AsyncSession = Depends(get_db)) -> JobStat
         stockmass_cm=job.stockmass_cm,
         speed_ms=job.speed_ms,
         output_fps=job.output_fps,
+        discipline=job.discipline,
+        competition_round=job.competition_round,
     )
 
 
@@ -155,6 +173,8 @@ async def list_videos(db: AsyncSession = Depends(get_db)) -> List[VideoListItem]
             stockmass_cm=j.stockmass_cm,
             speed_ms=j.speed_ms,
             output_fps=j.output_fps,
+            discipline=j.discipline,
+            competition_round=j.competition_round,
         )
         for j in snapshot
     ]
@@ -229,6 +249,13 @@ async def update_job_metadata(
 
     # Build update dict – only fields that are explicitly set (not None)
     values = {k: v for k, v in body.model_dump().items() if v is not None}
+    # Wettkampf-Kontext: leerer String = Angabe entfernen
+    if body.discipline is not None or body.competition_round is not None:
+        d, r = _check_competition(body.discipline, body.competition_round)
+        if body.discipline is not None:
+            values["discipline"] = d
+        if body.competition_round is not None:
+            values["competition_round"] = r
     if values:
         await db.execute(
             update(Video)

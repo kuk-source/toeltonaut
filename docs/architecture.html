@@ -141,7 +141,8 @@
             <tr><td><code>prop_pose_estimator.py</code></td><td>17 proportionale Keypoints aus BBox (v0.1)</td></tr>
             <tr><td><code>mmpose_estimator.py</code></td><td>22 Keypoints via hrnet_w32_horse10 (v0.2), Fallback auf v0.1</td></tr>
             <tr><td><code>gait_detector.py</code></td><td>Regelbasierte Gangart-Erkennung aus Fesselgelenk-Trajektorien</td></tr>
-            <tr><td><code>tolt_scorer.py</code></td><td>Tölt-Fehleranalyse, FEIF-Score 0–10</td></tr>
+            <tr><td><code>tolt_scorer.py</code></td><td>Tölt-Fehleranalyse, FEIF-Score 0–10, Aus-der-Gangart-Episoden, LAP über Tempo, Standphase HH/VH</td></tr>
+            <tr><td><code>disciplines.py</code></td><td>FEIF-Disziplinen (T1…P3), Runden, Notenobergrenzen beim Herausfallen aus der Gangart</td></tr>
             <tr><td><code>rennpass_scorer.py</code></td><td>Lateral-Sync, Schwebephase, Rennpass-Score</td></tr>
           </tbody>
         </table>
@@ -289,13 +290,19 @@
         <table>
           <thead><tr><th>Fehlertyp</th><th>Definition</th><th>Schwere</th><th>Abzug</th></tr></thead>
           <tbody>
-            <tr><td>Trabeinlage</td><td>VL+HR oder VR+HL simultan (≤3 Frames)</td><td>Schwer</td><td>−1.5</td></tr>
-            <tr><td>Pass-Einlage</td><td>VL+HL oder VR+HR simultan (≤3 Frames)</td><td>Mittel</td><td>−0.8</td></tr>
-            <tr><td>Takt-Unregelmäßigkeit</td><td>Beat-Interval &gt; 20 % vom Median</td><td>Leicht</td><td>−0.3</td></tr>
+            <tr><td>Trabeinlage</td><td>VL+HR oder VR+HL im selben Zyklus gleichzeitig (Phasenabstand &lt; 10 %)</td><td>Schwer</td><td>−1.5 je Zyklus (max. 5)</td></tr>
+            <tr><td>Pass-Einlage</td><td>VL+HL oder VR+HR gleichzeitig (Phasenabstand &lt; 10 %)</td><td>Mittel</td><td>−0.8 je Zyklus (max. 3)</td></tr>
+            <tr><td>Takt-Unregelmäßigkeit</td><td>Beat-Abstand weicht &gt; 10 % des Zyklus vom Viertakt ab</td><td>Leicht</td><td>−0.3 je Zyklus (max. 2)</td></tr>
+            <tr><td>Aus der Gangart gefallen (R4.1)</td><td>≥ 2 direkt aufeinanderfolgende Trab-/Pass-Zyklen</td><td>Schwer</td><td>Note höchstens 6,5 (Vorlauf / Runde unbekannt) bzw. 7,5 (Finale)</td></tr>
           </tbody>
         </table>
       </div>
-      <p>Zusatz-Punkte bis +2.0 für hohe Takt-Regularität. Endnote 0–10, FEIF-Grad auf 0.5 gerundet.</p>
+      <p>Zusatz-Punkte bis +2.0 für hohe Takt-Regularität. Endnote 0–10, FEIF-Grad auf 0.5 gerundet. Die Runde kommt aus dem Wettkampf-Kontext des Videos (<code>app/disciplines.py</code>, R4.4).</p>
+      <p><strong>Zusatz-Kennzahlen ohne Einfluss auf die Note (Sprint 4):</strong></p>
+      <ul>
+        <li><strong>LAP über das Tempo (R4.2):</strong> LAP je Tölt-Zyklus über der Schrittfrequenz (Tempo-Näherung, ohne Kalibrierung); lineare Regression mit 95-%-Intervall. Trend „passiger“/„trabiger“ nur bei ≥ 6 Zyklen, Tempo-Spreizung p90/p10 ≥ 1,08 und ≥ 2 Prozentpunkten Unterschied zwischen langsamstem und schnellstem Drittel. Trab-/Pass-Zyklen bleiben draußen.</li>
+        <li><strong>Standphase Hinterhand/Vorhand (R4.3):</strong> Kontaktanteil je Zyklus, langsamstes Drittel. <em>Nicht validiert</em> – die Kontakt-Erkennung hängt von der Hubform ab, die sich zwischen Vorder- und Hinterbeinen unterscheidet. Wird nur als Rohwert angezeigt.</li>
+      </ul>
 
       <h3>Rennpass-Scoring (<code>rennpass_scorer.py</code>)</h3>
       <div class="table-wrap">
@@ -331,6 +338,8 @@
                            │ is_training_contribution             │
                            │ training_consent                     │
                            │ stockmass_cm (optional, Sprint G)    │
+                           │ input_path, speed_ms, output_fps     │
+                           │ discipline, competition_round (R4.4) │
                            │ created_at (INDEX)                   │
                            └──────────┬───────────────────────────┘
                                       │ 1:N

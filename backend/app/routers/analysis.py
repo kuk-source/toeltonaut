@@ -240,7 +240,7 @@ async def get_toelt_score(
     data = await _load_hoof_data(job_id, db)
     exclude, scope = _gait_scope(data, "Tölt")
     result = ToltScorer().score(data.tracks, fps=data.fps, frame_times=data.frame_times,
-                                exclude_frames=exclude)
+                                exclude_frames=exclude, competition_round=job.competition_round)
     return ToltScoreResponse(
         job_id=job_id,
         score=result.score,
@@ -271,6 +271,13 @@ async def get_toelt_score(
         analysed_scope=scope,
         suspension_ratio=result.suspension_ratio,
         lap_reference=result.lap_reference,
+        discipline=job.discipline,
+        competition_round=job.competition_round,
+        out_of_gait=result.out_of_gait,
+        score_cap=result.score_cap,
+        score_cap_reason=result.score_cap_reason,
+        lap_tempo=result.lap_tempo,
+        stance=result.stance,
     )
 
 

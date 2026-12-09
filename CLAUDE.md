@@ -97,7 +97,7 @@ Viergänger: Schritt/Trab/Tölt/Galopp | Fünfgänger: zusätzlich Rennpass
 ### FEIF-Bewertungssystem
 
 Notenskala 0,0–10,0 in 0,5-Schritten. WM: 5 Richter, FEIF-lizenziert Level 1–3.  
-**Disziplinen:** Tölt T1–T5, Fünfgang F1–F3, Track-Rennen V1/V2/P1/P2
+**Disziplinen:** Tölt T1–T8, Viergang V1/V2/V3/V5, Fünfgang F1–F3, Pass PP1 (Passprüfung) / P1–P3 (Rennen) – Liste in `backend/app/disciplines.py`
 
 **FEIF-Regeländerungen 2025/2026 (Recherche 12/2026, SJG 2026 DE + FEIF-Änderungsübersicht):**
 - Startlimit pro Pferd/Tag (ab 01.04.2025): 5-jährig 1, 6-jährig 2, ab 7 Jahren 3 Starts

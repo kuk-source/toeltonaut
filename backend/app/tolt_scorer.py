@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .disciplines import OUT_OF_GAIT_CAP
 from .timeseries import (
     LEGS, HoofSeries, Stride, build_hoof_series, circular_distance, is_plausible, lap_of, strides,
 )
@@ -56,6 +57,15 @@ class ToltScore:
     sample_interval_ms: float | None = None
     suspension_ratio: float | None = None
     lap_reference: str | None = None
+    out_of_gait: list[dict] = field(default_factory=list)
+    """R4.1: Abschnitte mit ≥2 aufeinanderfolgenden Trab-/Pass-Zyklen."""
+    score_cap: float | None = None
+    """FEIF-Notenobergrenze, falls das Pferd aus der Gangart gefallen ist."""
+    score_cap_reason: str | None = None
+    lap_tempo: dict | None = None
+    """R4.2: LAP je Zyklus über der Schrittfrequenz (Tempo-Näherung) + Trend."""
+    stance: dict | None = None
+    """R4.3: Standphase Hinterhand vs. Vorhand (Qualitätsmerkmal im langsamen Tölt)."""
 
 
 _DISCLAIMER = (
@@ -85,6 +95,18 @@ _IRREGULAR_PHASE = 0.10
 
 _DIAGONAL_PAIRS = (("VL", "HR"), ("VR", "HL"))
 _LATERAL_PAIRS = (("VL", "HL"), ("VR", "HR"))
+
+# R4.1 – Aus der Gangart gefallen: ab so vielen direkt aufeinanderfolgenden Zyklen mit
+# Trab- oder Pass-Fußfolge gilt es nicht mehr als einzelne „Einlage“.
+OUT_OF_GAIT_MIN_STRIDES = 2
+
+# R4.2 – Trend LAP über Tempo erst ab so vielen Zyklen und genug Tempo-Spreizung
+# (Schrittfrequenz p90/p10).
+LAP_TEMPO_MIN_STRIDES = 6
+LAP_TEMPO_MIN_SPREAD = 1.08
+# … und nur, wenn sich die LAP zwischen langsamstem und schnellstem Drittel um mindestens
+# 2 Prozentpunkte unterscheidet (kleiner ist fachlich ohne Bedeutung, Klassenbreite 6 %).
+LAP_TEMPO_MIN_EFFECT = 0.02
 
 # Abzüge je betroffenem Zyklus, gedeckelt – sonst bestimmt die Videolänge die Note.
 _TRAB_PER_STRIDE, _TRAB_CAP = 1.5, 5.0
@@ -140,6 +162,7 @@ class ToltScorer:
         fps: float = 25.0,
         frame_times: dict[int, float | None] | None = None,
         exclude_frames: set[int] | None = None,
+        competition_round: str | None = None,
     ) -> ToltScore:
         """Bewertet Tölt aus Huf-Trajektorien.
 
@@ -147,12 +170,13 @@ class ToltScorer:
         fps            : Video-Framerate bezogen auf frame_nr (Fallback ohne frame_times)
         frame_times    : {frame_nr: timestamp_ms} aller gespeicherten Frames
         exclude_frames : nicht auswertbare Frames (keine Seitenansicht, andere Gangart)
+        competition_round : 'vorlauf' | 'finale' – bestimmt die FEIF-Notenobergrenze (R4.1)
         """
         series = build_hoof_series(tracks, frame_times=frame_times, fps=fps,
                                    exclude_frames=exclude_frames)
-        return self.score_series(series)
+        return self.score_series(series, competition_round=competition_round)
 
-    def score_series(self, series: HoofSeries) -> ToltScore:
+    def score_series(self, series: HoofSeries, competition_round: str | None = None) -> ToltScore:
         all_strides = strides(series)
         complete_all = [s for s in all_strides if s.complete]
         complete = [s for s in complete_all if is_plausible(s)]
@@ -254,6 +278,32 @@ class ToltScorer:
         }
         score = float(np.clip(7.0 + takt_bonus - trab_abzug - pass_abzug - takt_abzug, 0.0, 10.0))
 
+        # ── R4.1 Aus der Gangart gefallen → FEIF-Notenobergrenze ─────
+        out_of_gait = _out_of_gait_episodes(complete, sim)
+        score_cap = score_cap_reason = None
+        if out_of_gait:
+            rnd = competition_round if competition_round in OUT_OF_GAIT_CAP else None
+            score_cap = OUT_OF_GAIT_CAP[rnd or "vorlauf"]
+            label = {"vorlauf": "Vorlauf", "finale": "Finale"}[rnd or "vorlauf"]
+            score_cap_reason = (
+                f"Aus der Gangart gefallen ({len(out_of_gait)}×) – FEIF: Note höchstens "
+                f"{score_cap:.1f} im {label}"
+                + ("" if rnd else " (Runde unbekannt, Vorlauf-Grenze angenommen)")
+            )
+            for ep in out_of_gait:
+                errors.append(ToltError(
+                    type="aus_der_gangart", severity="schwer",
+                    frame_range=(ep["frame_start"], ep["frame_end"]),
+                    description=(
+                        f"Aus der Gangart gefallen ({'Trab' if ep['kind'] == 'trab' else 'Pass'}): "
+                        f"{ep['strides']} Zyklen, {ep['duration_ms'] / 1000:.1f} s "
+                        f"(Frame {ep['frame_start']}–{ep['frame_end']})"
+                    ),
+                ))
+            if score > score_cap:
+                breakdown["obergrenze_aus_der_gangart"] = -round(score - score_cap, 2)
+                score = score_cap
+
         confidence = (
             series.coverage()
             * min(1.0, len(complete) / 6.0)
@@ -290,6 +340,11 @@ class ToltScorer:
             sample_interval_ms=round(dt, 2) if dt else None,
             suspension_ratio=round(suspension_ratio, 4) if suspension_ratio is not None else None,
             lap_reference=LAP_REFERENCE,
+            out_of_gait=out_of_gait,
+            score_cap=score_cap,
+            score_cap_reason=score_cap_reason,
+            lap_tempo=_lap_tempo(complete, sim),
+            stance=_stance_balance(series, complete),
         )
 
 
@@ -298,3 +353,168 @@ def _beat_intervals(s: Stride) -> list[float]:
     times = sorted(t for t in s.on_times.values() if t is not None)
     times.append(s.t_end)
     return [b - a for a, b in zip(times, times[1:])]
+
+
+def _is_faulty(s: Stride, sim: float) -> str | None:
+    """'trab' / 'pass', wenn diagonale bzw. laterale Beine gleichzeitig fußen."""
+    if any(circular_distance(s.phase[a], s.phase[b]) < sim for a, b in _DIAGONAL_PAIRS):
+        return "trab"
+    if any(circular_distance(s.phase[a], s.phase[b]) < sim for a, b in _LATERAL_PAIRS):
+        return "pass"
+    return None
+
+
+def _out_of_gait_episodes(complete: list[Stride], sim: float) -> list[dict]:
+    """R4.1: Läufe von ≥ OUT_OF_GAIT_MIN_STRIDES direkt aufeinanderfolgenden Trab-/Pass-Zyklen.
+
+    „Direkt“ = der nächste Zyklus beginnt mit demselben HL-Foot-On, mit dem der vorige
+    endet (kein verworfener Zyklus dazwischen). Einzelne Zyklen bleiben Einlagen.
+    """
+    episodes: list[dict] = []
+    run: list[tuple[Stride, str]] = []
+
+    def flush() -> None:
+        if len(run) >= OUT_OF_GAIT_MIN_STRIDES:
+            kinds = [k for _, k in run]
+            episodes.append({
+                "kind": max(set(kinds), key=kinds.count),
+                "frame_start": run[0][0].frame_start,
+                "frame_end": run[-1][0].frame_end,
+                "t_start_ms": round(run[0][0].t_start, 1),
+                "duration_ms": round(run[-1][0].t_end - run[0][0].t_start, 1),
+                "strides": len(run),
+            })
+        run.clear()
+
+    for s in sorted(complete, key=lambda x: x.t_start):
+        kind = _is_faulty(s, sim)
+        if kind and run and abs(s.t_start - run[-1][0].t_end) > 1e-6:
+            flush()
+        if kind:
+            run.append((s, kind))
+        else:
+            flush()
+    flush()
+    return episodes
+
+
+def _t95(dof: int) -> float:
+    """Näherung des 97,5-%-Quantils der t-Verteilung (genau auf ~0,1 für dof ≥ 4)."""
+    return 1.96 + 2.5 / max(dof, 1)
+
+
+def _lap_tempo(complete: list[Stride], sim: float) -> dict | None:
+    """R4.2: LAP je Zyklus über der Schrittfrequenz.
+
+    Tempo-Näherung ist die Schrittfrequenz (1/Zyklusdauer) – ohne Kamerakalibrierung gibt
+    es keine verlässliche Geschwindigkeit. Im Tölt steigt die Frequenz mit dem Tempo, aber
+    nicht proportional (auch die Schrittlänge wächst).
+    Trend nur, wenn das 95-%-Intervall der Steigung die Null nicht enthält.
+    Zyklen mit Trab-/Pass-Fußfolge sind kein Tölt und bleiben draußen (sonst zieht ein
+    Trab-Abschnitt mit LAP ≈ 50 % die Regression).
+    """
+    pts = [(s, lap_of(s)) for s in complete if _is_faulty(s, sim) is None]
+    pts = [(s, v) for s, v in pts if v is not None]
+    if not pts:
+        return None
+    freq = np.array([1000.0 / s.duration_ms for s, _ in pts])
+    lap = np.array([v for _, v in pts])
+    result: dict = {
+        "points": [
+            {"frame": s.frame_start, "t_ms": round(s.t_start, 1),
+             "stride_ms": round(s.duration_ms, 1), "lap": round(float(v), 4)}
+            for s, v in pts
+        ],
+        "trend": None,
+        "reason": None,
+    }
+    if len(pts) < LAP_TEMPO_MIN_STRIDES:
+        result["reason"] = "too_few_strides"
+        return result
+    spread = float(np.percentile(freq, 90) / np.percentile(freq, 10))
+    result["tempo_spread"] = round(spread, 3)
+    if spread < LAP_TEMPO_MIN_SPREAD:
+        result["reason"] = "tempo_constant"
+        return result
+
+    slope, intercept = np.polyfit(freq, lap, 1)
+    resid = lap - (slope * freq + intercept)
+    dof = len(pts) - 2
+    sxx = float(np.sum((freq - freq.mean()) ** 2))
+    stderr = float(np.sqrt(np.sum(resid ** 2) / dof / sxx)) if dof > 0 and sxx > 0 else float("inf")
+    ci = _t95(dof) * stderr
+    order = np.argsort(freq)
+    third = max(2, len(pts) // 3)
+    result.update({
+        "slope_per_hz": round(float(slope), 4),
+        "slope_ci": round(ci, 4),
+        "lap_slow": round(float(np.median(lap[order[:third]])), 4),
+        "lap_fast": round(float(np.median(lap[order[-third:]])), 4),
+        "freq_slow_hz": round(float(np.median(freq[order[:third]])), 3),
+        "freq_fast_hz": round(float(np.median(freq[order[-third:]])), 3),
+    })
+    effect = abs(result["lap_fast"] - result["lap_slow"]) >= LAP_TEMPO_MIN_EFFECT
+    if effect and slope + ci < 0:
+        result["trend"] = "passiger"      # höheres Tempo → kleinere LAP
+    elif effect and slope - ci > 0:
+        result["trend"] = "trabiger"
+    else:
+        result["trend"] = "kein_trend"
+    return result
+
+
+def _stance_balance(series: HoofSeries, complete: list[Stride]) -> dict | None:
+    """R4.3: Standphasenanteil Hinterhand vs. Vorhand je Zyklus.
+
+    SJG 2026: Im langsamen Tölt ist eine längere Standphase der Hinterhand ein
+    Qualitätsmerkmal. Ausgewertet wird das langsamste Drittel der Zyklen (längste
+    Zyklusdauer), bei weniger als 6 Zyklen alle.
+
+    NICHT VALIDIERT: Die Kontakt-Erkennung zählt das untere Viertel der Hubhöhe als Stand.
+    Dieser Aufschlag hängt von der Hubform des Beins ab – Vorder- und Hinterbeine heben im
+    Tölt unterschiedlich (Aktion vorn) –, hebt sich in der Differenz also nicht sicher auf.
+    Am Kappi-Video (mittleres Tempo) ergibt sich Hinterhand 0,28 vs. Vorhand 0,46; ob das
+    echt ist, ist ungeklärt. Bis zu einer Validierung (Video mit bekanntem Bodenkontakt)
+    nur als Rohwert anzeigen, nicht bewerten.
+    """
+    if not complete:
+        return None
+    rows = []
+    for s in complete:
+        mask = (series.t_ms >= s.t_start) & (series.t_ms < s.t_end)
+        if not mask.any():
+            continue
+        frac = {leg: float(np.nanmean(series.contact[leg][mask])) for leg in LEGS}
+        rows.append((s.duration_ms, (frac["HL"] + frac["HR"]) / 2, (frac["VL"] + frac["VR"]) / 2))
+    if not rows:
+        return None
+    rows.sort(key=lambda r: r[0])
+    scope = "all"
+    if len(rows) >= 6:
+        rows = rows[-max(2, len(rows) // 3):]
+        scope = "slow_third"
+    dur = np.array([r[0] for r in rows])
+    hind = np.array([r[1] for r in rows])
+    front = np.array([r[2] for r in rows])
+    diff = hind - front
+    dt = series.sample_interval_ms or 0.0
+    # Quantisierung: Stand-Beginn und -Ende je ±½ Sample → ~1 Sample pro Bein und Zyklus
+    quant = dt / float(np.median(dur)) if dt else 0.0
+    spread = _t95(len(diff) - 1) * float(np.std(diff, ddof=1)) / np.sqrt(len(diff)) if len(diff) > 1 else quant
+    unc = max(quant, spread)
+    d = float(np.median(diff))
+    if d - unc > 0:
+        marker = True
+    elif d + unc < 0:
+        marker = False
+    else:
+        marker = None
+    return {
+        "hind": round(float(np.median(hind)), 4),
+        "front": round(float(np.median(front)), 4),
+        "diff": round(d, 4),
+        "uncertainty": round(unc, 4),
+        "scope": scope,
+        "strides": len(rows),
+        "hind_longer": marker,
+    }

@@ -12,6 +12,8 @@ export interface JobState {
   horse_name?: string | null
   speed_ms?: number | null
   output_fps?: number | null
+  discipline?: string | null
+  competition_round?: string | null
 }
 
 export interface UploadResponse {
@@ -61,6 +63,8 @@ export interface VideoEntry {
   stockmass_cm?: number | null
   speed_ms?: number | null
   output_fps?: number | null
+  discipline?: string | null
+  competition_round?: string | null
 }
 
 export interface ToltError {
@@ -102,6 +106,48 @@ export interface ToltScoreData {
   lap_reference?: string | null
   /** Datenabdeckung × Zyklenzahl × Zeitauflösung (0–1) */
   confidence?: number
+  discipline?: string | null
+  competition_round?: string | null
+  /** R4.1: ≥2 direkt aufeinanderfolgende Trab-/Pass-Zyklen */
+  out_of_gait?: OutOfGaitEpisode[]
+  score_cap?: number | null
+  score_cap_reason?: string | null
+  /** R4.2: LAP je Zyklus über Schrittfrequenz */
+  lap_tempo?: LapTempoData | null
+  /** R4.3: Standphase Hinterhand vs. Vorhand (nicht validiert) */
+  stance?: StanceBalance | null
+}
+
+export interface OutOfGaitEpisode {
+  kind: 'trab' | 'pass'
+  frame_start: number
+  frame_end: number
+  t_start_ms: number
+  duration_ms: number
+  strides: number
+}
+
+export interface LapTempoData {
+  points: { frame: number; t_ms: number; stride_ms: number; lap: number }[]
+  trend: 'passiger' | 'trabiger' | 'kein_trend' | null
+  reason: 'too_few_strides' | 'tempo_constant' | null
+  tempo_spread?: number | null
+  slope_per_hz?: number | null
+  slope_ci?: number | null
+  lap_slow?: number | null
+  lap_fast?: number | null
+  freq_slow_hz?: number | null
+  freq_fast_hz?: number | null
+}
+
+export interface StanceBalance {
+  hind: number
+  front: number
+  diff: number
+  uncertainty: number
+  scope: 'slow_third' | 'all'
+  strides: number
+  hind_longer: boolean | null
 }
 
 export interface RennpassError {

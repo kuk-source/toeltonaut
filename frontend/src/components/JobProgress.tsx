@@ -129,6 +129,15 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
                 <span className="font-medium text-gletscherblau/80">{job.camera_angle.replace('_', ' ')}</span>
               </div>
             )}
+            {job.discipline && (
+              <div className="flex items-center gap-2">
+                <span className="text-geysirweiss/50">{t('competition.discipline')}</span>
+                <span className="font-medium text-gletscherblau/80">
+                  {job.discipline}
+                  {job.competition_round && ` · ${t(`competition.rounds.${job.competition_round}`)}`}
+                </span>
+              </div>
+            )}
           </div>
         )}
 

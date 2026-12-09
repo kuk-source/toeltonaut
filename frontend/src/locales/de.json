@@ -120,6 +120,42 @@
         "lowConfidence": "Hufe oft unsicher erkannt",
         "lapUncertain": "Tölt-Unterklasse nicht sicher bestimmbar"
       }
+    },
+    "lapTempo": {
+      "title": "LAP über das Tempo",
+      "xAxis": "Schrittfrequenz (Hz) – Tempo-Näherung",
+      "band": "Grünes Band: korrekter Tölt 22–28 % (Literaturwert). Punkt antippen für Details.",
+      "tooltip": "LAP {{lap}} % · {{hz}} Hz ({{ms}} ms/Zyklus) · ab Frame {{frame}}",
+      "table": "Werte als Tabelle",
+      "strideMs": "Zyklus (ms)",
+      "ariaSummary": "Streudiagramm: LAP von {{n}} Schrittzyklen über der Schrittfrequenz {{hzMin}}–{{hzMax}} Hz",
+      "trend": {
+        "passiger": "Bei höherem Tempo passiger: LAP {{slow}} % → {{fast}} %",
+        "trabiger": "Bei höherem Tempo trabiger: LAP {{slow}} % → {{fast}} %",
+        "kein_trend": "Kein messbarer Zusammenhang zwischen Tempo und LAP ({{slow}} % → {{fast}} %)"
+      },
+      "reason": {
+        "too_few_strides": "Zu wenige Zyklen für eine Trendaussage (mind. 6).",
+        "tempo_constant": "Tempo im Video nahezu gleich – für einen Trend Tempowechsel aufnehmen."
+      },
+      "proxyHint": "Tempo ist hier die Schrittfrequenz (ohne Kamerakalibrierung keine km/h); schnellerer Tölt verlängert auch den Schritt."
+    },
+    "stance": {
+      "title": "Standphase Hinterhand / Vorhand",
+      "hind": "Hinterhand",
+      "front": "Vorhand",
+      "scope": {
+        "slow_third": "langsamstes Drittel der Zyklen ({{n}})",
+        "all": "alle Zyklen ({{n}})"
+      },
+      "longer": "Hinterhand steht länger",
+      "shorter": "Hinterhand steht kürzer",
+      "unclear": "Kein sicherer Unterschied",
+      "explain": "Im langsamen Tölt ist eine längere Standphase der Hinterhand ein Qualitätsmerkmal (SJG 2026).",
+      "unvalidated": "Nicht validiert: Die Bodenkontakt-Erkennung kann Vorder- und Hinterbeine unterschiedlich stark überschätzen. Nur als Rohwert lesen."
+    },
+    "outOfGait": {
+      "title": "Aus der Gangart gefallen"
     }
   },
   "rennpass": {
@@ -474,5 +510,21 @@
     "yes": "Ja",
     "no": "Nein",
     "feifDisclaimer": "Trainingswerkzeug – keine offizielle FEIF-Bewertung. Die Note ist eine automatische Schätzung aus Keypoints und deckt nur einen Teil der Richtkriterien ab."
+  },
+  "competition": {
+    "discipline": "Disziplin",
+    "round": "Runde",
+    "none": "Keine Angabe / Training",
+    "groups": {
+      "toelt": "Tölt",
+      "viergang": "Viergang",
+      "fuenfgang": "Fünfgang",
+      "pass": "Pass"
+    },
+    "rounds": {
+      "vorlauf": "Vorlauf",
+      "finale": "Finale (A/B)"
+    },
+    "hint": "Optional – nur Kontext für die Auswertung (z. B. Notenobergrenze im Vorlauf/Finale)."
   }
 }

@@ -120,6 +120,42 @@
         "lowConfidence": "hooves often detected with low confidence",
         "lapUncertain": "tölt subclass cannot be determined reliably"
       }
+    },
+    "lapTempo": {
+      "title": "LAP across tempo",
+      "xAxis": "Stride frequency (Hz) – tempo proxy",
+      "band": "Green band: correct tölt 22–28 % (literature value). Tap a dot for details.",
+      "tooltip": "LAP {{lap}} % · {{hz}} Hz ({{ms}} ms/stride) · from frame {{frame}}",
+      "table": "Show values as table",
+      "strideMs": "Stride (ms)",
+      "ariaSummary": "Scatter plot: LAP of {{n}} strides over stride frequency {{hzMin}}–{{hzMax}} Hz",
+      "trend": {
+        "passiger": "More pacey at higher tempo: LAP {{slow}} % → {{fast}} %",
+        "trabiger": "More trotty at higher tempo: LAP {{slow}} % → {{fast}} %",
+        "kein_trend": "No measurable relation between tempo and LAP ({{slow}} % → {{fast}} %)"
+      },
+      "reason": {
+        "too_few_strides": "Too few strides for a trend (min. 6).",
+        "tempo_constant": "Tempo hardly changes in this video – record tempo changes to see a trend."
+      },
+      "proxyHint": "Tempo here is stride frequency (no km/h without camera calibration); faster tölt also lengthens the stride."
+    },
+    "stance": {
+      "title": "Stance phase hind / front",
+      "hind": "Hind",
+      "front": "Front",
+      "scope": {
+        "slow_third": "slowest third of strides ({{n}})",
+        "all": "all strides ({{n}})"
+      },
+      "longer": "Hind legs stand longer",
+      "shorter": "Hind legs stand shorter",
+      "unclear": "No reliable difference",
+      "explain": "In slow tölt a longer hind stance phase is a quality feature (FEIF 2026).",
+      "unvalidated": "Not validated: ground-contact detection may overestimate front and hind legs differently. Read as raw value only."
+    },
+    "outOfGait": {
+      "title": "Fell out of gait"
     }
   },
   "rennpass": {
@@ -474,5 +510,21 @@
     "yes": "Yes",
     "no": "No",
     "feifDisclaimer": "Training tool – not an official FEIF judgement. The mark is an automatic estimate from keypoints and covers only part of the judging criteria."
+  },
+  "competition": {
+    "discipline": "Discipline",
+    "round": "Round",
+    "none": "Not specified / training",
+    "groups": {
+      "toelt": "Tölt",
+      "viergang": "Four-gait",
+      "fuenfgang": "Five-gait",
+      "pass": "Pace"
+    },
+    "rounds": {
+      "vorlauf": "Preliminary",
+      "finale": "Final (A/B)"
+    },
+    "hint": "Optional – context for the analysis only (e.g. mark cap in preliminaries/finals)."
   }
 }

@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, type DragEvent, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import CompetitionFields from './CompetitionFields'
 import { uploadVideo } from '../api/client'
 import type { UploadResponse } from '../types'
 
@@ -28,6 +29,8 @@ export default function UploadZone({ onJobStarted }: Props) {
   const [gaitLabels, setGaitLabels] = useState<string[]>([])
   const [trainingConsent, setTrainingConsent] = useState(false)
   const [stockmassCm, setStockmassCm] = useState('')
+  const [discipline, setDiscipline] = useState('')
+  const [competitionRound, setCompetitionRound] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const validateFile = (file: File): string | null => {
@@ -70,6 +73,8 @@ export default function UploadZone({ onJobStarted }: Props) {
         gait_label: gaitLabels.length > 0 ? gaitLabels.join(',') : undefined,
         training_consent: trainingConsent || undefined,
         stockmass_cm: parsedStockmass && !isNaN(parsedStockmass) ? parsedStockmass : undefined,
+        discipline: discipline || undefined,
+        competition_round: competitionRound || undefined,
       })
       onJobStarted(response)
     } catch (e) {
@@ -77,7 +82,7 @@ export default function UploadZone({ onJobStarted }: Props) {
     } finally {
       setUploading(false)
     }
-  }, [pending, horseName, gaitLabels, trainingConsent, stockmassCm, onJobStarted, t])
+  }, [pending, horseName, gaitLabels, trainingConsent, stockmassCm, discipline, competitionRound, onJobStarted, t])
 
   const handleCancel = () => {
     setPending(null)
@@ -196,6 +201,17 @@ export default function UploadZone({ onJobStarted }: Props) {
               value={stockmassCm}
               onChange={(e) => setStockmassCm(e.target.value)}
             />
+          </div>
+
+          <div>
+            <CompetitionFields
+              discipline={discipline}
+              round={competitionRound}
+              onDiscipline={setDiscipline}
+              onRound={setCompetitionRound}
+              inputClass={inputClass}
+            />
+            <p className="text-geysirweiss/30 text-xs mt-1">{t('competition.hint')}</p>
           </div>
 
           <div className="flex items-center gap-3">

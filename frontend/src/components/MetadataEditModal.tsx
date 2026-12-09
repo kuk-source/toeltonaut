@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { updateVideoMetadata } from '../api/client'
 import type { VideoEntry } from '../types'
+import CompetitionFields from './CompetitionFields'
 
 interface Props {
   entry: VideoEntry
@@ -19,6 +20,8 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
   const [horseName, setHorseName] = useState(entry.horse_name ?? '')
   const [gaitLabel, setGaitLabel] = useState(entry.gait_label ?? '')
   const [trainingConsent, setTrainingConsent] = useState(entry.training_consent ?? false)
+  const [discipline, setDiscipline] = useState(entry.discipline ?? '')
+  const [competitionRound, setCompetitionRound] = useState(entry.competition_round ?? '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const firstInputRef = useRef<HTMLInputElement>(null)
@@ -46,6 +49,9 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
       if (horseName !== (entry.horse_name ?? ''))       data.horse_name      = horseName
       if (gaitLabel !== (entry.gait_label ?? ''))       data.gait_label      = gaitLabel
       if (trainingConsent !== (entry.training_consent ?? false)) data.training_consent = trainingConsent
+      // leerer String entfernt die Angabe im Backend
+      if (discipline !== (entry.discipline ?? ''))             data.discipline        = discipline
+      if (competitionRound !== (entry.competition_round ?? '')) data.competition_round = competitionRound
 
       if (Object.keys(data).length > 0) {
         await updateVideoMetadata(entry.job_id, data)
@@ -55,6 +61,8 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
         horse_name:       horseName || undefined,
         gait_label:       gaitLabel || undefined,
         training_consent: trainingConsent,
+        discipline:       discipline || null,
+        competition_round: competitionRound || null,
         is_training_contribution: trainingConsent ? true : entry.is_training_contribution,
       }
       onSave(updated)
@@ -114,6 +122,15 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
                 ))}
               </select>
             </div>
+
+            <CompetitionFields
+              discipline={discipline}
+              round={competitionRound}
+              onDiscipline={setDiscipline}
+              onRound={setCompetitionRound}
+              inputClass={inputClass}
+              labelClass="block text-geysirweiss/50 text-xs mb-1"
+            />
 
             <label className="flex items-start gap-3 cursor-pointer group">
               <input

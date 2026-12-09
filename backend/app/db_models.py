@@ -40,6 +40,9 @@ class Video(Base):
     input_path: Mapped[str] = mapped_column(String, nullable=False, default="", server_default="")
     speed_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     output_fps: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Wettkampf-Kontext (R4.4): FEIF-Disziplin (T1…) und Runde (vorlauf/finale)
+    discipline: Mapped[str | None] = mapped_column(String, nullable=True)
+    competition_round: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )

@@ -4,10 +4,12 @@ import { getToltScore } from '../api/client'
 import type { ToltError, ToltScoreData } from '../types'
 import { recordingQuality } from '../utils/quality'
 import FeifDisclaimer from './FeifDisclaimer'
+import LapTempoChart from './LapTempoChart'
 
 interface Props {
   jobId: string
   speedMs?: number | null
+  initiallyExpanded?: boolean
 }
 
 function gradeColor(feifGrade: string, score: number): string {
@@ -25,7 +27,7 @@ function speedColor(speedMs: number): string {
 
 function severityClass(severity: ToltError['severity']): string {
   switch (severity) {
-    case 'schwer': return 'bg-flaggenrot/20 text-flaggenrot border border-flaggenrot/30'
+    case 'schwer': return 'bg-flaggenrot/20 text-flaggenrot-text border border-flaggenrot/30'
     case 'mittel': return 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30'
     case 'leicht': return 'bg-geysirweiss/10 text-geysirweiss/60 border border-geysirweiss/20'
   }
@@ -47,12 +49,12 @@ function Skeleton() {
   )
 }
 
-export default function ToltScoreCard({ jobId, speedMs }: Props) {
+export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = false }: Props) {
   const { t } = useTranslation()
   const [data, setData] = useState<ToltScoreData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [collapsed, setCollapsed] = useState(true)
+  const [collapsed, setCollapsed] = useState(!initiallyExpanded)
   const subtypeHintId = useId()
 
   useEffect(() => {
@@ -126,6 +128,19 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
         </div>
       </div>
       <FeifDisclaimer />
+
+      {data.discipline && (
+        <p className="text-geysirweiss/50 text-xs -mt-2">
+          {t('competition.discipline')}: <span className="text-gletscherblau/80">{data.discipline}</span>
+          {data.competition_round && <> · {t(`competition.rounds.${data.competition_round}`)}</>}
+        </p>
+      )}
+
+      {data.score_cap_reason && (
+        <div role="alert" className="text-xs border rounded-lg px-3 py-2 bg-flaggenrot/10 border-flaggenrot/30 text-flaggenrot-text">
+          ⚠ {data.score_cap_reason}
+        </div>
+      )}
 
       {!collapsed && (<>
       <div className="space-y-2">
@@ -255,6 +270,50 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
         </div>
       )}
 
+      {data.lap_tempo && data.lap_tempo.points.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-geysirweiss/70 text-sm font-medium">{t('tolt.lapTempo.title')}</h4>
+          <LapTempoChart data={data.lap_tempo} />
+          <p className="text-geysirweiss/70 text-xs">
+            {data.lap_tempo.trend && data.lap_tempo.lap_slow != null && data.lap_tempo.lap_fast != null
+              ? t(`tolt.lapTempo.trend.${data.lap_tempo.trend}`, {
+                  slow: (data.lap_tempo.lap_slow * 100).toFixed(1),
+                  fast: (data.lap_tempo.lap_fast * 100).toFixed(1),
+                })
+              : data.lap_tempo.reason
+              ? t(`tolt.lapTempo.reason.${data.lap_tempo.reason}`)
+              : null}
+          </p>
+          <p className="text-geysirweiss/40 text-xs">{t('tolt.lapTempo.proxyHint')}</p>
+        </div>
+      )}
+
+      {data.stance && (
+        <div className="space-y-2">
+          <h4 className="text-geysirweiss/70 text-sm font-medium">{t('tolt.stance.title')}</h4>
+          {([['hind', data.stance.hind], ['front', data.stance.front]] as const).map(([key, v]) => (
+            <div key={key} className="flex items-center gap-3 text-xs">
+              <span className="w-20 text-geysirweiss/60">{t(`tolt.stance.${key}`)}</span>
+              <div className="flex-1 bg-vulkan rounded-full h-2 overflow-hidden">
+                <div className="bg-gletscherblau/70 h-2 rounded-full" style={{ width: `${Math.round(v * 100)}%` }} />
+              </div>
+              <span className="w-10 text-right tabular-nums text-geysirweiss/80">{Math.round(v * 100)} %</span>
+            </div>
+          ))}
+          <p className="text-geysirweiss/70 text-xs tabular-nums">
+            {data.stance.hind_longer === true
+              ? t('tolt.stance.longer')
+              : data.stance.hind_longer === false
+              ? t('tolt.stance.shorter')
+              : t('tolt.stance.unclear')}
+            {` (${data.stance.diff >= 0 ? '+' : ''}${Math.round(data.stance.diff * 100)} ± ${Math.round(data.stance.uncertainty * 100)} Pp., `}
+            {t(`tolt.stance.scope.${data.stance.scope}`, { n: data.stance.strides })})
+          </p>
+          <p className="text-geysirweiss/40 text-xs">{t('tolt.stance.explain')}</p>
+          <p className="text-yellow-300/80 text-xs">ℹ {t('tolt.stance.unvalidated')}</p>
+        </div>
+      )}
+
       {speedMs != null && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-sm">
@@ -283,7 +342,7 @@ export default function ToltScoreCard({ jobId, speedMs }: Props) {
           <ul className="space-y-2">
             {data.errors.map((err, i) => (
               <li key={i} className={`flex items-start gap-3 rounded-lg px-3 py-2 text-sm ${severityClass(err.severity)}`}>
-                <span className="shrink-0 font-semibold capitalize">{err.type}</span>
+                <span className="shrink-0 font-semibold">{err.type.charAt(0).toUpperCase() + err.type.slice(1).replace(/_/g, ' ')}</span>
                 <span className="text-xs opacity-80 mt-px">{err.description}</span>
                 <span className="ml-auto shrink-0 font-mono text-xs opacity-60">
                   Fr.{err.frame_range[0]}–{err.frame_range[1]}

@@ -24,7 +24,7 @@ function speedColor(speedMs: number): string {
 
 function severityClass(severity: RennpassError['severity']): string {
   switch (severity) {
-    case 'schwer': return 'bg-flaggenrot/20 text-flaggenrot border border-flaggenrot/30'
+    case 'schwer': return 'bg-flaggenrot/20 text-flaggenrot-text border border-flaggenrot/30'
     case 'mittel': return 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30'
     case 'leicht': return 'bg-geysirweiss/10 text-geysirweiss/60 border border-geysirweiss/20'
   }

@@ -9,6 +9,8 @@ export interface UploadMeta {
   is_training_contribution?: boolean
   training_consent?: boolean
   stockmass_cm?: number
+  discipline?: string
+  competition_round?: string
 }
 
 export async function uploadVideo(
@@ -25,6 +27,8 @@ export async function uploadVideo(
     if (meta?.is_training_contribution) form.append('is_training_contribution', 'true')
     if (meta?.training_consent) form.append('training_consent', 'true')
     if (meta?.stockmass_cm != null) form.append('stockmass_cm', String(meta.stockmass_cm))
+    if (meta?.discipline) form.append('discipline', meta.discipline)
+    if (meta?.competition_round) form.append('competition_round', meta.competition_round)
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${BASE}/upload`)
     const auth = authHeader() as Record<string, string>
@@ -256,6 +260,8 @@ export async function updateVideoMetadata(jobId: string, data: {
   gait_label?: string
   camera_angle?: string
   training_consent?: boolean
+  discipline?: string
+  competition_round?: string
 }): Promise<void> {
   const res = await fetch(`${BASE}/job/${jobId}/metadata`, {
     method: 'PATCH',

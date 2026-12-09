@@ -30,6 +30,7 @@ _FIELDS = (
     "job_id", "filename", "horse_name", "gait_label", "camera_angle", "status", "progress",
     "message", "gait_detected", "output_path", "input_path", "created_at", "user_id",
     "is_training_contribution", "training_consent", "stockmass_cm", "speed_ms", "output_fps",
+    "discipline", "competition_round",
 )
 # Felder, die update_sync ändern darf
 _UPDATABLE = frozenset(_FIELDS) - {"job_id", "created_at"}

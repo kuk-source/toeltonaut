@@ -47,3 +47,35 @@ def make_tracks(
                 y += rng.normal(0.0, noise)
             tracks[leg].append({"frame": f, "y_norm": float(y)})
     return tracks, frame_times
+
+
+def make_tracks_var(
+    phase_fn,
+    *,
+    stride_fn=lambda t: 500.0,
+    duty: float | dict[str, float] = 0.42,
+    duration_ms: float = 8000.0,
+    fps: float = 60.0,
+) -> tuple[dict[str, list[dict]], dict[int, float]]:
+    """Wie make_tracks, aber Fußfolge und Schrittdauer dürfen sich über die Zeit ändern.
+
+    phase_fn(t_ms)  → {leg: phase}  (z. B. erst TOELT, dann TRAB)
+    stride_fn(t_ms) → Schrittdauer in ms (Tempo-Verlauf)
+    duty            → einheitlich oder je Bein (Standphase Hinterhand vs. Vorhand)
+    Die Zyklus-Phase wird über 1/stride integriert, damit Tempowechsel stetig bleiben.
+    """
+    n_frames = int(duration_ms / 1000.0 * fps)
+    dt = 1000.0 / fps
+    frame_times = {f: f * dt for f in range(n_frames)}
+    tracks: dict[str, list[dict]] = {}
+    cycle = 0.0
+    for f in range(n_frames):
+        t = frame_times[f]
+        phases = phase_fn(t)
+        for leg, ph in phases.items():
+            d = duty[leg] if isinstance(duty, dict) else duty
+            u = (cycle - ph) % 1.0
+            y = GROUND if u < d else GROUND - LIFT * np.sin(np.pi * (u - d) / (1.0 - d))
+            tracks.setdefault(leg, []).append({"frame": f, "y_norm": float(y)})
+        cycle += dt / stride_fn(t)
+    return tracks, frame_times

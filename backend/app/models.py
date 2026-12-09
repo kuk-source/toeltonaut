@@ -22,6 +22,8 @@ class JobState(BaseModel):
     stockmass_cm: Optional[int] = None
     speed_ms: Optional[float] = None
     output_fps: Optional[float] = None
+    discipline: Optional[str] = None
+    competition_round: Optional[str] = None
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -43,6 +45,8 @@ class JobStatus(BaseModel):
     stockmass_cm: Optional[int] = None
     speed_ms: Optional[float] = None
     output_fps: Optional[float] = None
+    discipline: Optional[str] = None
+    competition_round: Optional[str] = None
 
 
 class VideoListItem(BaseModel):
@@ -62,6 +66,8 @@ class VideoListItem(BaseModel):
     stockmass_cm: Optional[int] = None
     speed_ms: Optional[float] = None
     output_fps: Optional[float] = None
+    discipline: Optional[str] = None
+    competition_round: Optional[str] = None
 
 
 class TaktTrackPoint(BaseModel):
@@ -86,6 +92,50 @@ class ToltErrorModel(BaseModel):
     severity: str
     frame_range: List[int]
     description: str
+
+
+class OutOfGaitEpisode(BaseModel):
+    """R4.1: ≥2 direkt aufeinanderfolgende Zyklen mit Trab- oder Pass-Fußfolge."""
+    kind: str
+    frame_start: int
+    frame_end: int
+    t_start_ms: float
+    duration_ms: float
+    strides: int
+
+
+class LapTempoPoint(BaseModel):
+    frame: int
+    t_ms: float
+    stride_ms: float
+    lap: float
+
+
+class LapTempo(BaseModel):
+    """R4.2: LAP je Zyklus über der Schrittfrequenz (Tempo-Näherung)."""
+    points: List[LapTempoPoint]
+    trend: Optional[str] = None
+    """'passiger' | 'trabiger' | 'kein_trend' | None (nicht auswertbar, siehe reason)"""
+    reason: Optional[str] = None
+    """'too_few_strides' | 'tempo_constant'"""
+    tempo_spread: Optional[float] = None
+    slope_per_hz: Optional[float] = None
+    slope_ci: Optional[float] = None
+    lap_slow: Optional[float] = None
+    lap_fast: Optional[float] = None
+    freq_slow_hz: Optional[float] = None
+    freq_fast_hz: Optional[float] = None
+
+
+class StanceBalance(BaseModel):
+    """R4.3: Standphasenanteil Hinterhand vs. Vorhand (langsamstes Drittel der Zyklen)."""
+    hind: float
+    front: float
+    diff: float
+    uncertainty: float
+    scope: str
+    strides: int
+    hind_longer: Optional[bool] = None
 
 
 class ToltScoreResponse(BaseModel):
@@ -116,6 +166,13 @@ class ToltScoreResponse(BaseModel):
     """'user_label' = Upload-Gangart, 'toelt_segments' = erkannte Tölt-Abschnitte, 'whole_video' = ganzes Video."""
     suspension_ratio: Optional[float] = None
     lap_reference: Optional[str] = None
+    discipline: Optional[str] = None
+    competition_round: Optional[str] = None
+    out_of_gait: List[OutOfGaitEpisode] = []
+    score_cap: Optional[float] = None
+    score_cap_reason: Optional[str] = None
+    lap_tempo: Optional[LapTempo] = None
+    stance: Optional[StanceBalance] = None
 
 
 class RennpassErrorModel(BaseModel):
@@ -242,6 +299,10 @@ class VideoMetadataUpdate(BaseModel):
     gait_label: Optional[str] = None
     camera_angle: Optional[str] = None
     training_consent: Optional[bool] = None
+    discipline: Optional[str] = None
+    """FEIF-Kürzel (T1 …); leerer String entfernt die Angabe."""
+    competition_round: Optional[str] = None
+    """'vorlauf' | 'finale'; leerer String entfernt die Angabe."""
 
 
 class DatasetImportRequest(BaseModel):
