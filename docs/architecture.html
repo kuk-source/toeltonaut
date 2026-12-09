@@ -150,9 +150,11 @@
 
       <div class="arch-diagram">1. POST /api/upload  ──►  Datei → /data/uploads/{job_id}.ext
                               Video-Eintrag in DB (status=queued)
+                              JobQueue.submit() (app/job_queue.py)
                               Job-ID zurück ans Frontend
 
-2. Background Thread  ──►  VideoProcessor.process()
+2. Ein Worker-Thread  ──►  VideoProcessor.process()  (ein Video nach dem anderen, FIFO;
+   │                       nach Neustart: queued/processing aus DB neu einreihen)
    │
    ├─ Takt-Wahl             app/strides.py: Analyse ≥ 50 Hz (60 fps → jedes Bild),
    │                        Ausgabevideo ~30 fps; fps + Strides in videos gespeichert

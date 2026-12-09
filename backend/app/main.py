@@ -37,6 +37,7 @@ from .models import (
     TrainingJobItem, TrainingStatusResponse, UploadResponse, UserMe, VideoListItem, VideoMetadataUpdate,
 )
 from .rennpass_scorer import RennpassScorer
+from .job_queue import JobQueue
 from .side_view import oblique_frames
 from .timeseries import build_hoof_series
 from .tolt_scorer import ToltScorer
@@ -157,6 +158,7 @@ async def startup() -> None:
     _migrate_add_side_view_column()
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, _recover_completed_jobs)
+    await loop.run_in_executor(None, _recover_unfinished_jobs)
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 ALLOWED_GAITS = {"Tölt", "Trab", "Schritt", "Galopp", "Rennpass", "Gemischt"}
@@ -260,6 +262,10 @@ def _recover_completed_jobs() -> None:
         job_id = mp4.name.split('.')[0]
         if not _UUID_RE.match(job_id):
             continue
+        # Exakt {job_id}.mp4 – sonst wurde die Zwischendatei {job_id}.mp4.tmp.mp4 eines
+        # abgebrochenen Jobs als „done“ wiederhergestellt (kaputte Ausgabe, ohne Metadaten).
+        if mp4.name != f"{job_id}.mp4":
+            continue
         if job_id in jobs or job_id in db_job_ids:
             continue
         mtime = datetime.fromtimestamp(mp4.stat().st_mtime, tz=timezone.utc).replace(tzinfo=None)
@@ -331,6 +337,9 @@ def _upsert_video_sync(
 
 def _run_processing(job_id: str) -> None:
     with _lock:
+        if job_id not in jobs:  # gelöscht, während er in der Warteschlange stand
+            logger.info("Job %s vor der Verarbeitung gelöscht – übersprungen", job_id)
+            return
         jobs[job_id].status = "processing"
         input_path = jobs[job_id].input_path
         output_path = jobs[job_id].output_path
@@ -384,6 +393,79 @@ def _run_processing(job_id: str) -> None:
                 _upsert_video_sync(err_snapshot, "error")
             except Exception:
                 logger.exception("Video-DB-Update (error) fehlgeschlagen für job %s", job_id)
+
+
+# Eine Warteschlange, ein Worker: immer nur ein Video gleichzeitig (Sprint 3, R3.3)
+_queue = JobQueue(_run_processing)
+
+
+def _queue_message(ahead: int) -> str:
+    if ahead <= 0:
+        return "Warte auf Verarbeitung..."
+    return f"In der Warteschlange – {ahead} Video{'s' if ahead != 1 else ''} davor"
+
+
+def _enqueue(job_id: str) -> None:
+    """Job in die DB schreiben (überlebt Neustarts) und in die Warteschlange stellen."""
+    with _lock:
+        job = jobs[job_id]
+        job.status = "queued"
+        job.progress = 0
+        snapshot = job.model_copy()
+    try:
+        _upsert_video_sync(snapshot, "queued")
+    except Exception:
+        logger.exception("Video-DB-Insert (queued) fehlgeschlagen für job %s", job_id)
+    ahead = _queue.submit(job_id)
+    with _lock:
+        jobs[job_id].message = _queue_message(ahead)
+
+
+def _recover_unfinished_jobs() -> None:
+    """Beim Start: Jobs, die beim Herunterfahren warteten oder liefen, neu einreihen –
+    sofern die Upload-Datei noch existiert. Sonst als Fehler markieren (vorher
+    verschwanden sie stillschweigend)."""
+    try:
+        import psycopg  # type: ignore
+        with psycopg.connect(_DB_URL_SYNC) as conn, conn.cursor() as cur:
+            cur.execute("""
+                SELECT job_id, filename, horse_name, gait_label, camera_angle, output_path,
+                       created_at, user_id, COALESCE(is_training_contribution, FALSE),
+                       COALESCE(training_consent, FALSE), stockmass_cm
+                FROM videos WHERE status IN ('queued', 'processing') ORDER BY created_at
+            """)
+            rows = cur.fetchall()
+            for (job_id, filename, horse, gait, angle, out, created, uid, is_tc, tc, stock) in rows:
+                uploads = sorted(p for p in UPLOADS_DIR.glob(f"{job_id}*") if ".tmp." not in p.name)
+                if not uploads:
+                    cur.execute(
+                        "UPDATE videos SET status = 'error', message = %s WHERE job_id = %s",
+                        ("Verarbeitung durch Neustart abgebrochen – bitte erneut hochladen.", job_id),
+                    )
+                    logger.warning("Job %s: Upload fehlt nach Neustart – als Fehler markiert", job_id)
+                    continue
+                for tmp in OUTPUTS_DIR.glob(f"{job_id}*.tmp.*"):
+                    tmp.unlink(missing_ok=True)
+                # Teilweise geschriebene Frames verwerfen, der Lauf beginnt von vorn
+                cur.execute("DELETE FROM keypoints WHERE frame_id IN "
+                            "(SELECT id FROM frames WHERE video_id = %s)", (job_id,))
+                cur.execute("DELETE FROM frames WHERE video_id = %s", (job_id,))
+                with _lock:
+                    jobs[job_id] = JobState(
+                        job_id=job_id, input_path=str(uploads[0]),
+                        output_path=out or str(OUTPUTS_DIR / f"{job_id}.mp4"),
+                        filename=filename or "", horse_name=horse, gait_label=gait,
+                        camera_angle=angle, user_id=uid, is_training_contribution=bool(is_tc),
+                        training_consent=bool(tc), stockmass_cm=stock,
+                        created_at=created or datetime.now(timezone.utc).replace(tzinfo=None),
+                    )
+                logger.info("Job %s nach Neustart neu eingereiht", job_id)
+            conn.commit()
+        for row in rows:
+            if row[0] in jobs and jobs[row[0]].status == "queued":
+                _enqueue(row[0])
+    except Exception:
+        logger.exception("Wiederaufnahme unterbrochener Jobs fehlgeschlagen")
 
 
 def _cleanup_expired_outputs() -> None:
@@ -489,11 +571,7 @@ async def upload_video(
             stockmass_cm=stockmass_cm,
         )
 
-    background_tasks.add_task(
-        lambda: threading.Thread(
-            target=_run_processing, args=(job_id,), daemon=True
-        ).start()
-    )
+    await asyncio.get_running_loop().run_in_executor(None, _enqueue, job_id)
     return UploadResponse(job_id=job_id, filename=file.filename or "video")
 
 
@@ -504,11 +582,16 @@ async def get_status(job_id: str) -> JobStatus:
         job = jobs.get(job_id)
     if not job:
         raise HTTPException(404, "Job nicht gefunden.")
+    message = job.message
+    if job.status == "queued":
+        ahead = _queue.position(job_id)
+        if ahead is not None:
+            message = _queue_message(ahead)
     return JobStatus(
         job_id=job.job_id,
         status=job.status,
         progress=job.progress,
-        message=job.message,
+        message=message,
         gait_detected=job.gait_detected,
         horse_name=job.horse_name,
         gait_label=job.gait_label,
@@ -986,19 +1069,13 @@ async def delete_job(
     with _lock:
         job = jobs.pop(job_id, None)
 
-    # Dateien löschen (nur wenn In-Memory-Job bekannt)
+    # Alle Dateien des Jobs löschen: Upload, Ausgabe, Zwischendateien (*.tmp.*) und
+    # Neuanalyse-Kopie ({job_id}_reanalyse.mp4). job_id ist als UUID geprüft → glob sicher.
+    paths = [*UPLOADS_DIR.glob(f"{job_id}*"), *OUTPUTS_DIR.glob(f"{job_id}*")]
     if job:
-        p_in = Path(job.input_path) if job.input_path else None
-        if p_in and p_in.is_file():
-            p_in.unlink(missing_ok=True)
-        p_out = Path(job.output_path) if job.output_path else None
-        if p_out and p_out.is_file():
-            p_out.unlink(missing_ok=True)
-    else:
-        # Fallback: Output-Datei anhand bekannter Pfade suchen und löschen
-        for p in OUTPUTS_DIR.glob(f"{job_id}.*"):
-            p.unlink(missing_ok=True)
-        for p in UPLOADS_DIR.glob(f"{job_id}.*"):
+        paths += [Path(p) for p in (job.input_path, job.output_path) if p]
+    for p in paths:
+        if p.is_file():
             p.unlink(missing_ok=True)
 
     # DB-Eintrag prüfen und löschen – CASCADE entfernt frames/keypoints/annotations
@@ -1622,14 +1699,8 @@ async def reanalyse_job(
             await db.commit()
 
         with _lock:
-            jobs[job_id].status = "queued"
-            jobs[job_id].progress = 0
-            jobs[job_id].message = "Vollständige Neuanalyse läuft…"
             jobs[job_id].input_path = tmp_input
-
-        background_tasks.add_task(
-            lambda: threading.Thread(target=_run_processing, args=(job_id,), daemon=True).start()
-        )
+        await asyncio.get_running_loop().run_in_executor(None, _enqueue, job_id)
         return {"job_id": job_id, "mode": "full", "status": "queued"}
 
     # ── Schnelle Neuanalyse (nur Gangart auf gespeicherten Keypoints) ───────

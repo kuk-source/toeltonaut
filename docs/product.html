@@ -685,7 +685,7 @@
           <tr><td>3 – Betriebssicher</td><td>
             <strong>R3.1</strong> ✓ Admin-/Owner-Guards, Secret ohne Default, Upload-Limit im Stream, Ports auf 127.0.0.1.
             <strong>R3.2</strong> ✓ python-jose → PyJWT, passlib entfernt (bcrypt direkt), <code>npm audit fix</code>, Versionen per <code>backend/constraints.txt</code> gepinnt. <em>Offen: Vite 5 → 8 (esbuild-Meldung, nur Dev-Server).</em>
-            <strong>R3.3</strong> Ein Worker mit Queue statt Thread pro Upload; DB als einzige Job-Quelle.
+            <strong>R3.3</strong> ✓ Ein Worker mit Queue statt Thread pro Upload; Jobs ab Upload in der DB, Wiederaufnahme nach Neustart. <em>Offen (mit R3.4): In-Memory-Job-Cache durch DB-Lesezugriffe ersetzen.</em>
             <strong>R3.4</strong> main.py in Router aufteilen, Alembic statt <code>ALTER TABLE</code>.</td><td><span class="status-pill status-planned">Geplant</span></td></tr>
           <tr><td>4 – FEIF 2026</td><td>
             <strong>R4.1</strong> Fehlerklasse „Aus der Gangart gefallen“ (Dauer, Hinweis auf die Notenobergrenze 6,5/7,5). <em>Rennpass: Abzug je Nicht-Pass-Zyklus und Gangart-Prüfung umgesetzt; Tölt offen.</em>
