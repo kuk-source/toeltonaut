@@ -853,6 +853,10 @@ async def get_rennpass_score(
         suspension_ratio=result.suspension_ratio,
         sample_interval_ms=result.sample_interval_ms,
         analysed_scope=scope,
+        pass_detected=result.pass_detected,
+        pass_share=result.pass_share,
+        lap=result.lap,
+        implausible_strides=result.implausible_strides,
     )
 
 

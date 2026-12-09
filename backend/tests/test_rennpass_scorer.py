@@ -1,7 +1,7 @@
 import pytest
 
 from app.rennpass_scorer import RennpassScorer
-from tests.gait_synth import PASS, TRAB, make_tracks
+from tests.gait_synth import PASS, TOELT, TRAB, make_tracks
 
 
 def _score(phases, **kw):
@@ -49,8 +49,39 @@ def test_no_false_suspension_with_gaps():
     assert r.suspension_detected is False
 
 
-def test_trot_is_sequence_error():
+def test_trot_is_not_scored_as_pace():
+    """Sprint 2: Trab (diagonal) ist kein Rennpass → keine Note statt Sequenzfehler-Abzügen."""
     r = _score(TRAB, fps=60.0, duty=0.30)
-    seq = [e for e in r.errors if e.type == "sequenz_fehler"]
-    assert len(seq) == r.stride_count
-    assert r.lateral_sync == pytest.approx(0.0)
+    assert r.pass_detected is False
+    assert r.feif_grade == "–" and r.score == 0.0
+    assert [e.type for e in r.errors] == ["kein_rennpass"]
+    assert r.lap == pytest.approx(0.5, abs=0.05)
+
+
+def test_toelt_is_not_scored_as_pace():
+    """Regression: Kappi-Tölt (LAP 23 %) bekam 7,5 Rennpass-Punkte, weil jede Bewertung bei 7,0 startete."""
+    r = _score(TOELT, fps=60.0, duty=0.36)
+    assert r.pass_detected is False
+    assert r.feif_grade == "–"
+    assert "Kein Rennpass" in r.errors[0].description
+    assert r.lap == pytest.approx(0.25, abs=0.05)
+
+
+def test_clean_pass_is_detected():
+    r = _score(PASS, fps=120.0, duty=0.25, stride_ms=400.0)
+    assert r.pass_detected is True
+    assert r.pass_share == pytest.approx(1.0)
+    assert r.lap == pytest.approx(0.0, abs=0.03)
+
+
+def test_pass_with_toelt_strides_falls_out_of_gait():
+    """Überwiegend Pass, einzelne Tölt-Zyklen → Note mit Abzug „aus der Gangart“ (FEIF 1–3 Punkte)."""
+    t_pass, times = make_tracks(PASS, fps=60.0, duty=0.30, stride_ms=400.0, duration_ms=8000.0)
+    t_toelt, _ = make_tracks(TOELT, fps=60.0, duty=0.30, stride_ms=400.0, duration_ms=8000.0)
+    # 6,4–8 s Tölt (≈ 4 Zyklen), davor Pass
+    mixed = {leg: [p if p["frame"] < 384 else q for p, q in zip(t_pass[leg], t_toelt[leg])] for leg in t_pass}
+    r = RennpassScorer().score(mixed, fps=60.0, frame_times=times)
+    assert r.pass_detected is True
+    aus = [e for e in r.errors if e.type == "aus_der_gangart"]
+    assert 1 <= len(aus) <= 5
+    assert r.score_breakdown["aus_der_gangart_abzug"] == pytest.approx(-min(len(aus) * 1.0, 3.0))

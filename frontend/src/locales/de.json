@@ -113,6 +113,7 @@
   "rennpass": {
     "title": "Rennpass-Analyse",
     "noData": "Zu wenig Daten",
+    "noPace": "Kein Rennpass erkannt",
     "noErrors": "Keine Fehler erkannt ✓",
     "lateralSync": "Laterale Synchronizität",
     "stepsDetected": "({{count}} Schritte erkannt)",

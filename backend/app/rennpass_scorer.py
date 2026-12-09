@@ -9,12 +9,21 @@ Sprint 1 „Ehrliche Zahlen“ (12/2026):
 - Schwebephase wird direkt gemessen: Zeitpunkte, an denen kein Huf Bodenkontakt hat.
 - Lateraler Versatz in ms wird nur bewertet, wenn die Zeitauflösung feiner als die
   Versatz-Schwelle ist – sonst Hinweis statt Scheingenauigkeit.
+
+Sprint 2 (12/2026):
+- Gangart-Prüfung: Laufen in weniger als MIN_PASS_SHARE der Zyklen beide lateralen Paare
+  gemeinsam, wird KEINE Note vergeben („kein Rennpass erkannt“). Vorher startete jede
+  Bewertung bei 7,0 – ein Tölt-Video (LAP 23 %) bekam so 7,5.
+- Einzelne Zyklen ohne Pass im Pass-Abschnitt = „aus der Gangart gefallen“ (FEIF: 1–3 Punkte).
+- Zyklen mit unmöglicher Fußfolge werden wie beim Tölt verworfen (timeseries.is_plausible).
 """
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from .timeseries import HoofSeries, build_hoof_series, circular_distance, strides
+from .timeseries import (
+    HoofSeries, build_hoof_series, circular_distance, is_plausible, lap_of, strides,
+)
 
 
 @dataclass
@@ -44,6 +53,13 @@ class RennpassScore:
     lateral_offset_ms_median: float | None = None
     suspension_ratio: float | None = None
     sample_interval_ms: float | None = None
+    pass_detected: bool | None = None
+    """False = Fußfolge ist kein Rennpass (z. B. Tölt/Trab) → keine Note."""
+    pass_share: float | None = None
+    """Anteil der Zyklen, in denen beide lateralen Paare gemeinsam fußen."""
+    lap: float | None = None
+    """Median-LAP (Rennpass ≈ 0, Tölt ≈ 0,25, Trab ≈ 0,5)."""
+    implausible_strides: int = 0
 
 
 _DISCLAIMER = (
@@ -63,7 +79,12 @@ VERSATZ_SEVERE_MS = 40.0
 _LATERAL_PAIRS = (("VL", "HL"), ("VR", "HR"))
 _DIAGONAL_PAIRS = (("VL", "HR"), ("VR", "HL"))
 
+# Mindestens dieser Anteil der Zyklen muss lateral sein, sonst wird kein Rennpass bewertet.
+MIN_PASS_SHARE = 0.5
+
 _VERSATZ_PER_STRIDE, _VERSATZ_CAP = 0.8, 3.0
+# FEIF: Aus der Gangart fallen kostet 1–3 Punkte.
+_AUS_GANGART_PER_STRIDE, _AUS_GANGART_CAP = 1.0, 3.0
 _SEQUENZ_PER_STRIDE, _SEQUENZ_CAP = 1.5, 5.0
 
 
@@ -89,7 +110,9 @@ class RennpassScorer:
     def score_series(self, series: HoofSeries) -> RennpassScore:
         dt = series.sample_interval_ms
         offset_measurable = dt is not None and dt <= VERSATZ_THRESHOLD_MS
-        complete = [s for s in strides(series) if s.complete]
+        complete_all = [s for s in strides(series) if s.complete]
+        complete = [s for s in complete_all if is_plausible(s)]
+        implausible = len(complete_all) - len(complete)
 
         if len(complete) < _MIN_STRIDES:
             return RennpassScore(
@@ -106,14 +129,53 @@ class RennpassScorer:
                 confidence=0.0,
                 offset_measurable=offset_measurable,
                 sample_interval_ms=round(dt, 2) if dt else None,
+                implausible_strides=implausible,
+            )
+
+        def is_pass(s) -> bool:
+            return all(circular_distance(s.phase[a], s.phase[b]) < _LATERAL_PHASE
+                       for a, b in _LATERAL_PAIRS)
+
+        pass_flags = [is_pass(s) for s in complete]
+        pass_share = sum(pass_flags) / len(complete)
+        laps = [v for v in (lap_of(s) for s in complete) if v is not None]
+        lap = float(np.median(laps)) if laps else None
+
+        if pass_share < MIN_PASS_SHARE:
+            lap_txt = f"Median-LAP {lap * 100:.0f} %" if lap is not None else "LAP unbekannt"
+            return RennpassScore(
+                score=0.0,
+                feif_grade="–",
+                errors=[RennpassError(
+                    type="kein_rennpass",
+                    severity="schwer",
+                    frame_range=(complete[0].frame_start, complete[-1].frame_end),
+                    description=(
+                        f"Kein Rennpass erkannt: nur {sum(pass_flags)} von {len(complete)} "
+                        f"Zyklen mit gemeinsam fußenden lateralen Beinpaaren ({lap_txt}; "
+                        f"Rennpass ≈ 0 %, Tölt ≈ 25 %, Trab ≈ 50 %)."
+                    ),
+                )],
+                lateral_sync=round(pass_share, 4),
+                suspension_detected=False,
+                stride_count=len(complete),
+                disclaimer="Keine Rennpass-Bewertung – die Fußfolge entspricht nicht dem Rennpass. "
+                           + _DISCLAIMER,
+                confidence=0.0,
+                offset_measurable=offset_measurable,
+                sample_interval_ms=round(dt, 2) if dt else None,
+                pass_detected=False,
+                pass_share=round(pass_share, 4),
+                lap=round(lap, 4) if lap is not None else None,
+                implausible_strides=implausible,
             )
 
         errors: list[RennpassError] = []
         pairs_total = pairs_matched = 0
-        versatz_strides = sequenz_strides = 0
+        versatz_strides = sequenz_strides = aus_gangart_strides = 0
         offsets_ms: list[float] = []
 
-        for s in complete:
+        for s, passing in zip(complete, pass_flags):
             fr = (s.frame_start, s.frame_end)
             stride_offsets: list[tuple[str, str, float]] = []
             for a, b in _LATERAL_PAIRS:
@@ -150,8 +212,18 @@ class RennpassScorer:
                         f"(Frame {fr[0]}–{fr[1]})"
                     ),
                 ))
+            elif not passing:
+                aus_gangart_strides += 1
+                errors.append(RennpassError(
+                    type="aus_der_gangart", severity="mittel", frame_range=fr,
+                    description=(
+                        f"Aus der Gangart: laterale Beinpaare fußen nicht gemeinsam "
+                        f"(LAP {lap_of(s) * 100:.0f} %, Frame {fr[0]}–{fr[1]})"
+                    ),
+                ))
 
         lateral_sync = pairs_matched / pairs_total if pairs_total else 0.0
+        aus_gangart_abzug = min(aus_gangart_strides * _AUS_GANGART_PER_STRIDE, _AUS_GANGART_CAP)
         suspension_ratio = series.suspension_ratio()
         suspension_detected = bool(suspension_ratio and suspension_ratio > 0.0)
 
@@ -175,13 +247,18 @@ class RennpassScorer:
             "suspension_bonus": suspension_bonus,
             "versatz_abzug": -round(versatz_abzug, 2),
             "sequenz_abzug": -round(sequenz_abzug, 2),
+            "aus_der_gangart_abzug": -round(aus_gangart_abzug, 2),
         }
         score = float(np.clip(
-            7.0 + sync_bonus + suspension_bonus - versatz_abzug - sequenz_abzug, 0.0, 10.0
+            7.0 + sync_bonus + suspension_bonus - versatz_abzug - sequenz_abzug - aus_gangart_abzug,
+            0.0, 10.0,
         ))
 
         res = float(np.clip(VERSATZ_THRESHOLD_MS / dt, 0.0, 1.0)) if dt else 0.0
-        confidence = series.coverage() * min(1.0, len(complete) / 6.0) * (0.4 + 0.6 * res)
+        confidence = (
+            series.coverage() * min(1.0, len(complete) / 6.0) * (0.4 + 0.6 * res)
+            * (len(complete) / len(complete_all))
+        )
 
         rider_hint = None
         if not suspension_detected:
@@ -211,4 +288,8 @@ class RennpassScorer:
             lateral_offset_ms_median=round(float(np.median(offsets_ms)), 1) if offsets_ms else None,
             suspension_ratio=round(suspension_ratio, 4) if suspension_ratio is not None else None,
             sample_interval_ms=round(dt, 2) if dt else None,
+            pass_detected=True,
+            pass_share=round(pass_share, 4),
+            lap=round(lap, 4) if lap is not None else None,
+            implausible_strides=implausible,
         )

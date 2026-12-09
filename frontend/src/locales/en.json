@@ -113,6 +113,7 @@
   "rennpass": {
     "title": "Flying Pace Analysis",
     "noData": "Insufficient data",
+    "noPace": "No flying pace detected",
     "noErrors": "No errors detected ✓",
     "lateralSync": "Lateral synchronicity",
     "stepsDetected": "({{count}} strides detected)",

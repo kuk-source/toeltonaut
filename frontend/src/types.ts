@@ -126,6 +126,14 @@ export interface RennpassScoreData {
   suspension_ratio?: number | null
   /** Zeitlicher Abstand der analysierten Samples in ms */
   sample_interval_ms?: number | null
+  /** false = Fußfolge ist kein Rennpass (z. B. Tölt/Trab) → keine Note */
+  pass_detected?: boolean | null
+  /** Anteil der Zyklen mit gemeinsam fußenden lateralen Paaren (0–1) */
+  pass_share?: number | null
+  /** Median-LAP (Rennpass ≈ 0, Tölt ≈ 0,25, Trab ≈ 0,5) */
+  lap?: number | null
+  /** Verworfene Zyklen mit unmöglicher Fußfolge */
+  implausible_strides?: number
 }
 
 export interface AuthTokens {

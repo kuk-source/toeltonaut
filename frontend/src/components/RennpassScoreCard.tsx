@@ -93,7 +93,9 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-geysirweiss font-semibold text-base">{t('rennpass.title')}</h3>
         <div className={`text-right shrink-0 ${scoreColor}`}>
-          {noData ? (
+          {data.pass_detected === false ? (
+            <span className="text-sm">{t('rennpass.noPace')}</span>
+          ) : noData ? (
             <span className="text-sm">{t('rennpass.noData')}</span>
           ) : (
             <span className="text-3xl font-bold tabular-nums">{data.feif_grade}</span>

@@ -146,6 +146,12 @@ class RennpassScoreResponse(BaseModel):
     suspension_ratio: Optional[float] = None
     sample_interval_ms: Optional[float] = None
     analysed_scope: Optional[str] = None
+    pass_detected: Optional[bool] = None
+    """False = Fußfolge ist kein Rennpass (z. B. Tölt/Trab) → keine Note."""
+    pass_share: Optional[float] = None
+    """Anteil der Zyklen mit gemeinsam fußenden lateralen Paaren."""
+    lap: Optional[float] = None
+    implausible_strides: int = 0
 
 
 class RegisterRequest(BaseModel):

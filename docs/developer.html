@@ -327,7 +327,8 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
     "sync_bonus": 2.3,
     "suspension_bonus": 0.5,
     "versatz_abzug": -0.8,
-    "sequenz_abzug": 0.0
+    "sequenz_abzug": 0.0,
+    "aus_der_gangart_abzug": -1.0
   },
   "confidence": 0.9,
   "rider_hint": "Keine Schwebephase erkannt – kann am Reitergewicht liegen.",
@@ -335,8 +336,13 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
   "lateral_offset_ms_median": 8.5,
   "suspension_ratio": 0.21,
   "sample_interval_ms": 8.3,
-  "analysed_scope": "gait_segments"
+  "analysed_scope": "gait_segments",
+  "pass_detected": true,
+  "pass_share": 0.94,
+  "lap": 0.02,
+  "implausible_strides": 0
 }</code></pre>
+      <p><strong>Seit Sprint 2 – Gangart-Prüfung:</strong> Fußen in weniger als 50 % der plausiblen Zyklen beide lateralen Paare gemeinsam (Phasenabstand &lt; 15 %), wird <em>keine</em> Note vergeben: <code>pass_detected = false</code>, <code>feif_grade = "–"</code>, ein Fehler <code>kein_rennpass</code> mit Median-LAP und Anteil (<code>rennpass_scorer.MIN_PASS_SHARE</code>). Vorher startete jede Bewertung bei 7,0 – ein Tölt-Video bekam so 7,5 Rennpass-Punkte. Einzelne Nicht-Pass-Zyklen in einem Pass-Abschnitt kosten als <code>aus_der_gangart</code> je 1,0 (max. 3, angelehnt an FEIF „aus der Gangart fallen“: 1–3 Punkte). Zyklen mit unmöglicher Fußfolge werden wie beim Tölt verworfen (<code>implausible_strides</code>).</p>
       <p><strong>Seit Sprint 1:</strong> Schwebephase direkt gemessen (<code>suspension_ratio</code> = Zeitanteil ohne Bodenkontakt aller 4 Hufe). Lateraler Versatz wird nur bewertet, wenn <code>sample_interval_ms ≤ 20</code> (<code>offset_measurable</code>); die 20-ms-Schwelle ist nicht literaturbelegt und in <code>rennpass_scorer.VERSATZ_THRESHOLD_MS</code> konfigurierbar. <code>stride_count</code> = ausgewertete Schrittzyklen (früher: Anzahl Foot-On-Events).</p>
       <p><strong>Neue Felder (seit Sprint Analyse):</strong></p>
       <ul>

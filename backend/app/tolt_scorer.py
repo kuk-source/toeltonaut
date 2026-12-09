@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .timeseries import (
-    LEGS, HoofSeries, Stride, build_hoof_series, circular_distance, lap_of, strides,
+    LEGS, HoofSeries, Stride, build_hoof_series, circular_distance, is_plausible, lap_of, strides,
 )
 
 
@@ -80,12 +80,6 @@ _SIMULTANEOUS_PHASE = 0.10
 # jedes Beat-Intervall die Differenz zweier quantisierter Zeitpunkte ist. Vorher galt
 # max(5 %, Auflösung) → bei 30 Hz wurde Messrauschen als Taktfehler gezählt.
 _IRREGULAR_PHASE = 0.05
-# Links/rechts arbeiten bei symmetrischen Gangarten (Tölt, Trab, Pass, Schritt) im Gegentakt:
-# HR fußt ~½ Zyklus nach HL, VR ~½ Zyklus nach VL. Weicht ein Zyklus um mehr als diese
-# Toleranz ab, ist die Fußfolge physikalisch unmöglich (z. B. HL→VL→VR→HR) – typisch für
-# ein falsch zugeordnetes verdecktes Bein. Solche Zyklen werden verworfen, nicht als
-# Pass-/Trabeinlage gewertet.
-_ANTIPHASE_TOL = 0.20
 
 _DIAGONAL_PAIRS = (("VL", "HR"), ("VR", "HL"))
 _LATERAL_PAIRS = (("VL", "HL"), ("VR", "HR"))
@@ -295,15 +289,6 @@ class ToltScorer:
             suspension_ratio=round(suspension_ratio, 4) if suspension_ratio is not None else None,
             lap_reference=LAP_REFERENCE,
         )
-
-
-def is_plausible(s: Stride) -> bool:
-    """Links/rechts im Gegentakt (siehe _ANTIPHASE_TOL)? Nur für vollständige Zyklen."""
-    hr, vl, vr = s.phase["HR"], s.phase["VL"], s.phase["VR"]
-    return (
-        circular_distance(hr, 0.5) <= _ANTIPHASE_TOL
-        and circular_distance(vr - vl, 0.5) <= _ANTIPHASE_TOL
-    )
 
 
 def _beat_intervals(s: Stride) -> list[float]:
