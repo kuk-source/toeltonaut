@@ -112,13 +112,28 @@ LAP_TEMPO_MIN_SPREAD = 1.08
 # 2 Prozentpunkte unterscheidet (kleiner ist fachlich ohne Bedeutung, Klassenbreite 6 %).
 LAP_TEMPO_MIN_EFFECT = 0.02
 
-# Abzüge je betroffenem Zyklus, gedeckelt – sonst bestimmt die Videolänge die Note.
-_TRAB_PER_STRIDE, _TRAB_CAP = 1.5, 5.0
+# Abzüge je EINZELNEM betroffenem Zyklus (Einlage außerhalb einer Aus-der-Gangart-
+# Episode), gedeckelt – sonst bestimmt die Videolänge die Note. Höchstens 3 Punkte,
+# damit eine Einlage nie schwerer wiegt als das Herausfallen aus der Gangart.
+_TRAB_PER_STRIDE, _TRAB_CAP = 1.0, 3.0
 _PASS_PER_STRIDE, _PASS_CAP = 0.8, 3.0
 _IRREGULAR_PER_STRIDE, _IRREGULAR_CAP = 0.3, 2.0
-# Galopp im Tölt wiegt wie Trab (beides Verlassen der Gangart); gezählt werden nur Zyklen
-# aus Galopp-Episoden – ein einzelner „Galopp-Zyklus“ ist eher ein Messartefakt.
-_GALOPP_PER_STRIDE, _GALOPP_CAP = 1.5, 5.0
+
+# Aus der Gangart gefallen (FEIF SJG 2026: 1–3 Punkte Abzug, Note max. 6,5/7,5):
+# je Episode 1 Punkt bei der Mindestlänge, +0,5 je weiterem Zyklus, höchstens 3 Punkte;
+# alle Episoden zusammen ebenfalls höchstens 3 Punkte. Die Zyklen einer Episode zählen
+# nicht zusätzlich als Einzel-Einlagen (keine Doppelbestrafung).
+OUT_OF_GAIT_BASE, OUT_OF_GAIT_PER_EXTRA_STRIDE, OUT_OF_GAIT_MAX = 1.0, 0.5, 3.0
+
+
+def out_of_gait_deduction(episodes: list[dict]) -> float:
+    """FEIF 1–3 Punkte: nach Länge der Episoden, insgesamt höchstens OUT_OF_GAIT_MAX."""
+    total = sum(
+        min(OUT_OF_GAIT_MAX, OUT_OF_GAIT_BASE
+            + OUT_OF_GAIT_PER_EXTRA_STRIDE * max(0, ep["strides"] - OUT_OF_GAIT_MIN_STRIDES))
+        for ep in episodes
+    )
+    return min(OUT_OF_GAIT_MAX, total)
 
 # REITER-EFFEKT: Ein Reiter auf dem Pferd erhöht den Druck auf den Rücken,
 # verkürzt die Trittlänge (→ höherer DF) und verringert die Schwungamplitude.
@@ -235,6 +250,11 @@ class ToltScorer:
         errors: list[ToltError] = []
         trab_strides = pass_strides = irregular_strides = 0
         beat_intervals_ms: list[float] = []
+        tp_episodes = _out_of_gait_episodes(complete, sim)
+
+        def in_episode(st: Stride) -> bool:
+            return any(ep["frame_start"] <= st.frame_start and st.frame_end <= ep["frame_end"]
+                       for ep in tp_episodes)
 
         for s in complete:
             fr = (s.frame_start, s.frame_end)
@@ -242,15 +262,16 @@ class ToltScorer:
                     if circular_distance(s.phase[p[0]], s.phase[p[1]]) < sim]
             lat = [p for p in _LATERAL_PAIRS
                    if circular_distance(s.phase[p[0]], s.phase[p[1]]) < sim]
+            single = not in_episode(s)
             if diag:
-                trab_strides += 1
+                trab_strides += single
                 a, b = diag[0]
                 errors.append(ToltError(
                     type="trabeinlage", severity="schwer", frame_range=fr,
                     description=f"Trabeinlage: {a}+{b} fußen gleichzeitig (Frame {fr[0]}–{fr[1]})",
                 ))
             if lat:
-                pass_strides += 1
+                pass_strides += single
                 a, b = lat[0]
                 errors.append(ToltError(
                     type="pass_einlage", severity="mittel", frame_range=fr,
@@ -283,7 +304,8 @@ class ToltScorer:
         trab_abzug = min(trab_strides * _TRAB_PER_STRIDE, _TRAB_CAP)
         pass_abzug = min(pass_strides * _PASS_PER_STRIDE, _PASS_CAP)
         takt_abzug = min(irregular_strides * _IRREGULAR_PER_STRIDE, _IRREGULAR_CAP)
-        galopp_abzug = min(len(galopp_in_eps) * _GALOPP_PER_STRIDE, _GALOPP_CAP)
+        out_of_gait = sorted(tp_episodes + galopp_eps, key=lambda e: e["t_start_ms"])
+        ooG_abzug = out_of_gait_deduction(out_of_gait)
         breakdown: dict[str, float] = {
             "basis": 7.0,
             "takt_bonus": round(takt_bonus, 2),
@@ -291,10 +313,10 @@ class ToltScorer:
             "passeinlagen_abzug": -round(pass_abzug, 2),
             "taktfehler_abzug": -round(takt_abzug, 2),
         }
-        if galopp_in_eps:  # nur bei Befund – bestehende Antworten bleiben unverändert
-            breakdown["galoppeinlagen_abzug"] = -round(galopp_abzug, 2)
+        if out_of_gait:  # nur bei Befund – bestehende Antworten bleiben unverändert
+            breakdown["aus_der_gangart_abzug"] = -round(ooG_abzug, 2)
         score = float(np.clip(
-            7.0 + takt_bonus - trab_abzug - pass_abzug - takt_abzug - galopp_abzug, 0.0, 10.0))
+            7.0 + takt_bonus - trab_abzug - pass_abzug - takt_abzug - ooG_abzug, 0.0, 10.0))
 
         for s, lead in galopp_in_eps:
             fr = (s.frame_start, s.frame_end)
@@ -307,8 +329,6 @@ class ToltScorer:
             ))
 
         # ── R4.1 Aus der Gangart gefallen → FEIF-Notenobergrenze ─────
-        out_of_gait = sorted(_out_of_gait_episodes(complete, sim) + galopp_eps,
-                             key=lambda e: e["t_start_ms"])
         score_cap = score_cap_reason = None
         if out_of_gait:
             rnd = competition_round if competition_round in OUT_OF_GAIT_CAP else None

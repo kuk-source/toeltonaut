@@ -53,7 +53,7 @@ def test_galopp_section_is_out_of_gait_with_cap():
     assert r.score_cap == 6.5 and r.score <= 6.5
     assert any(e.type == "galopp_einlage" for e in r.errors)
     assert any(e.type == "aus_der_gangart" and "Rechtsgalopp" in e.description for e in r.errors)
-    assert r.score_breakdown["galoppeinlagen_abzug"] < 0
+    assert r.score_breakdown["aus_der_gangart_abzug"] < 0
     assert r.stride_count >= 10                 # Tölt davor/danach wird weiter bewertet
 
 
@@ -70,7 +70,7 @@ def test_single_galopp_stride_is_not_an_episode():
     assert not any(e["kind"] == "galopp" for e in r.out_of_gait), r.out_of_gait
     assert r.score_cap is None
     assert r.galopp_strides == 0
-    assert "galoppeinlagen_abzug" not in r.score_breakdown
+    assert "aus_der_gangart_abzug" not in r.score_breakdown
 
 
 def test_alternating_lead_is_not_an_episode():
@@ -110,7 +110,7 @@ def test_pure_toelt_unchanged():
     r = _score(*make_tracks(TOELT, duration_ms=8000))
     assert r.out_of_gait == []
     assert r.galopp_strides == 0
-    assert "galoppeinlagen_abzug" not in r.score_breakdown
+    assert "aus_der_gangart_abzug" not in r.score_breakdown
     assert set(r.score_breakdown) == {
         "basis", "takt_bonus", "trabeinlagen_abzug", "passeinlagen_abzug", "taktfehler_abzug"}
     assert not any(e.type == "galopp_einlage" for e in r.errors)

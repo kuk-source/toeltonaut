@@ -101,6 +101,7 @@
           <li><strong>Training und Videoverarbeitung nacheinander:</strong> Gemeinsamer CPU-Slot (<code>app/cpu_slot.py</code>); Training zeigt „Wartet auf Videoverarbeitung …“, Videos warten auf ein laufendes Fine-Tuning.</li>
           <li><strong>Ausgabe-TTL</strong> zählt ab der letzten Verarbeitung (<code>videos.processed_at</code>, Alembic <code>0005</code>) – eine Neuanalyse alter Videos wird nicht mehr sofort weggeräumt.</li>
           <li><strong>Galopp-Sprünge im Tölt:</strong> ≥ 2 Zyklen mit Galopp-Fußfolge und gleicher Führung → „aus der Gangart gefallen“ (Notenobergrenze 6,5/7,5), Fehlertyp <code>galopp_einlage</code>, Führung in der Score-Karte. Nur an synthetischen Daten geprüft; Kappi unverändert (6,02).</li>
+          <li><strong>Abzug nach FEIF-Regel:</strong> Aus der Gangart gefallen kostet 1–3 Punkte je nach Länge (insgesamt max. 3), statt 1,5 je Zyklus bis 5 Punkte; danach Obergrenze 6,5/7,5. Keine Doppelbestrafung der Episoden-Zyklen als Einlagen; einzelne Trab-Einlage 1,0 statt 1,5 (max. 3). Kappi unverändert.</li>
           <li><strong>Huf-Validierung</strong> liefert <code>verdict_items</code> – Bewertung jetzt auch auf Englisch.</li>
           <li><strong>Vite 8</strong> + plugin-react 6, Node 22 im Build; <code>npm audit</code> 0 Meldungen.</li>
         </ul>

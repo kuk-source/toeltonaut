@@ -90,3 +90,34 @@ def test_lap_tempo_ignores_trab_strides():
     assert r.out_of_gait
     assert all(p["lap"] < 0.35 for p in r.lap_tempo["points"])
     assert r.lap_tempo["trend"] == "passiger", r.lap_tempo
+
+
+# ── FEIF-Abzug „aus der Gangart“: 1–3 Punkte statt Abzug je Zyklus ───────────
+
+def test_out_of_gait_deduction_scales_1_to_3():
+    from app.tolt_scorer import out_of_gait_deduction
+    assert out_of_gait_deduction([]) == 0.0
+    assert out_of_gait_deduction([{"strides": 2}]) == 1.0
+    assert out_of_gait_deduction([{"strides": 4}]) == 2.0
+    assert out_of_gait_deduction([{"strides": 20}]) == 3.0
+    # mehrere Episoden zusammen höchstens 3 Punkte
+    assert out_of_gait_deduction([{"strides": 4}, {"strides": 4}]) == 3.0
+
+
+def test_trab_episode_strides_are_not_counted_twice():
+    r = _score(*make_tracks_var(_toelt_trab_toelt, duration_ms=10000), competition_round="finale")
+    b = r.score_breakdown
+    assert b["trabeinlagen_abzug"] == 0  # Zyklen der Episode zählen nicht als Einzel-Einlagen
+    assert -3.0 <= b["aus_der_gangart_abzug"] <= -1.0
+    # Abzug insgesamt (ohne Takt) im FEIF-Rahmen 1–3 Punkte
+    total = -(b["trabeinlagen_abzug"] + b["passeinlagen_abzug"] + b["aus_der_gangart_abzug"])
+    assert 1.0 <= total <= 3.0 + 1e-9
+
+
+def test_single_trab_stride_stays_einlage():
+    def one_trab(t):
+        return TRAB if 4000 <= t < 4700 else TOELT
+    r = _score(*make_tracks_var(one_trab, duration_ms=10000))
+    assert r.out_of_gait == []
+    assert "aus_der_gangart_abzug" not in r.score_breakdown
+    assert -3.0 <= r.score_breakdown["trabeinlagen_abzug"] < 0
