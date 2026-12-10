@@ -13,7 +13,7 @@ import urllib.error
 import os
 from pathlib import Path
 
-OUTPUT_DIR = Path("./training_data/images")
+OUTPUT_DIR = Path(__file__).resolve().parent / "images"
 METADATA_FILE = OUTPUT_DIR / "metadata.jsonl"
 MAX_IMAGES = 50
 PAUSE_SECONDS = 0.5
@@ -34,8 +34,12 @@ CATEGORIES = [
 
 API_BASE = "https://commons.wikimedia.org/w/api.php"
 
+# Wikimedia verlangt einen User-Agent mit Kontaktmöglichkeit
+# (https://meta.wikimedia.org/wiki/User-Agent_policy). Kontakt kommt aus der
+# Umgebungsvariable WIKIMEDIA_CONTACT, damit keine persönliche Adresse im Repo steht.
+_CONTACT = os.getenv("WIKIMEDIA_CONTACT", "https://github.com/kuk-source/toeltonaut")
 HEADERS = {
-    "User-Agent": "TöltonautDataCollector/1.0 (https://github.com/kuk-source/toeltonaut; ML training dataset for Icelandic horse gait analysis)"
+    "User-Agent": f"TöltonautDataCollector/1.0 ({_CONTACT}; ML training dataset for Icelandic horse gait analysis)"
 }
 
 def api_get(params: dict) -> dict:

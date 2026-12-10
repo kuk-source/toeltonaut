@@ -309,14 +309,34 @@ Vollständige interaktive Dokumentation: `http://localhost:8000/api/docs`
 
 ---
 
-## Lizenz
+## Lizenz & Nutzungsbedingungen
 
-Dieses Projekt ist ein **nicht-kommerzielles Hobby-Projekt**.
+> **Kurz:** Töltonaut darf in der ausgelieferten Form **nur nicht-kommerziell** genutzt werden
+> (privat, Ausbildung, Forschung). Grund sind die Lizenzen der eingesetzten KI-Modellgewichte,
+> nicht der Quellcode.
 
-- **YOLOv8:** AGPL-3.0 (Ultralytics)
-- **DeepLabCut SuperAnimal-Gewichte:** „Modified MIT“ (nur akademisch/nicht-kommerziell)
-- **Horse-10 Dataset (Keypoint-Schema):** CC BY 4.0
-- **AP-10K Dataset:** CC BY-NC 4.0
+| Bestandteil | Lizenz | Kommerziell? |
+|---|---|---|
+| **Quellcode von Töltonaut** (dieses Repo) | [AGPL-3.0](LICENSE) | erlaubt nach AGPL-Bedingungen – wer die App verändert und als Webdienst anbietet, muss den Quellcode offenlegen |
+| **DeepLabCut SuperAnimal-Quadruped-Gewichte** (Gelenkpunkte, im Docker-Image konvertiert enthalten) | „Modified MIT“, [`backend/models/SUPERANIMAL_LICENSE.txt`](backend/models/SUPERANIMAL_LICENSE.txt) | **nein** – nur akademisch/nicht-kommerziell |
+| **Ultralytics YOLOv8** (Pferde-Erkennung, Code + Gewichte) | AGPL-3.0 | nur unter AGPL oder mit Ultralytics-Enterprise-Lizenz |
+| **Pferde-Logo** `frontend/public/horse.svg` – nach „[Cheval islandais tölt silouette](https://commons.wikimedia.org/wiki/File:Cheval_islandais_tolt_silouette-0_Tete-Droite_1080x780_V1-00.svg)“ von **Rzugva**, Wikimedia Commons, eingefärbt | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | erlaubt mit Namensnennung, Weitergabe unter gleicher Lizenz |
+| **Wikimedia-Trainingsbilder** (`training_data/`, nicht im Repo; Urheber und Lizenz je Bild in `metadata.jsonl`) | CC BY / CC BY-SA | erlaubt mit Namensnennung |
+| **Horse-10** (nur Keypoint-Schema übernommen) | CC BY 4.0 | erlaubt mit Namensnennung |
+| **AP-10K** (nur Referenz, keine Daten im Repo) | CC BY-NC 4.0 | **nein** |
+
+**Was heißt das praktisch?**
+
+- Privat, im Verein ohne Entgelt, für Ausbildung und Forschung: ✔
+- Als bezahlter Dienst, in einem kommerziellen Produkt oder für bezahlte Auswertungen: ✘ – solange
+  die SuperAnimal-Gewichte enthalten sind. Dafür müsste das Pose-Modell durch eines mit
+  kommerziell nutzbarer Lizenz (bzw. eigenes Training auf eigenen Daten) ersetzt und für YOLO
+  eine passende Lizenz geklärt werden.
+- Wer Töltonaut öffentlich betreibt (auch kostenlos), muss wegen AGPL den Quellcode der
+  laufenden Version zugänglich machen, z. B. per Link auf dieses Repo.
+
+Töltonaut ist ein **Trainings- und Ausbildungswerkzeug** und keine offizielle FEIF-Bewertung.
+Die Notenausgabe ist ein nicht kalibrierter Richtwert. Keine Gewähr, keine tiermedizinische Diagnose.
 
 ---
 
