@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Töltonaut",
-    "subtitle": "KI-Gangartanalyse für Islandpferde",
+    "subtitle": "KI-gestützte Gangartanalyse für Islandpferde",
     "tabs": {
       "analyse": "Analyse",
       "beitragen": "Beitragen",
@@ -10,7 +10,7 @@
   },
   "upload": {
     "title": "Tölt analysieren",
-    "description": "Video hochladen – die KI erkennt Skelett, Gelenke und Gangart. Fokus: Tölt-Qualität und Fußungssequenz nach FEIF-Standard.",
+    "description": "Video hochladen – ein KI-Modell erkennt die Gelenkpunkte, daraus berechnet Töltonaut Gangart, Takt und Fußfolge. Fokus: Tölt-Qualität in Anlehnung an die FEIF-Kriterien.",
     "dropzone": "Video hierher ziehen",
     "dropzoneOr": "oder klicken zum Auswählen",
     "dropzoneActive": "Loslassen zum Hochladen",
@@ -70,8 +70,8 @@
     "deletingYes": "Ja, löschen",
     "newVideo": "← Neues Video",
     "detectedGait": "Erkannte Gangart:",
-    "aiMismatch": "KI erkannte: {{gait}}",
-    "aiMismatchTooltip": "Die KI kam zu einem anderen Ergebnis als deine Angabe – das ist wertvolles Trainings-Signal.",
+    "aiMismatch": "Erkannt: {{gait}}",
+    "aiMismatchTooltip": "Die automatische Gangart-Erkennung kam zu einem anderen Ergebnis als deine Angabe – ein Hinweis auf eine Fehlerkennung oder einen Gangartwechsel im Video.",
     "cameraAngle": "Kamerawinkel:",
     "loadingStatus": "Lade Status…",
     "newVideoAfterError": "Neues Video analysieren",
@@ -333,7 +333,7 @@
     "gaitRequired": "*",
     "gaitHint": "Muss korrekt sein – unrichtige Labels verschlechtern das Modell.",
     "gaitSelect": "Gangart auswählen…",
-    "consentLabel": "Ich erteile Lernfreigabe und stimme der Nutzung dieses Videos für das KI-Training von Töltonaut zu.",
+    "consentLabel": "Ich erteile Lernfreigabe: Dieses Video und seine Gelenkpunkte dürfen zur Prüfung und künftigen Verbesserung des Pose-Modells von Töltonaut genutzt werden.",
     "consentRequired": "Pflichtfeld",
     "submit": "Beitrag hochladen",
     "cancel": "Abbrechen",
@@ -389,7 +389,7 @@
   },
   "annotation": {
     "title": "Keypoints korrigieren",
-    "introDescription": "Die KI platziert automatisch Gelenkpunkte auf dem Pferd. Du kannst sie korrigieren, wenn sie falsch sitzen — das verbessert zukünftige Analysen.",
+    "introDescription": "Die KI platziert automatisch Gelenkpunkte auf dem Pferd. Du kannst sie korrigieren, wenn sie falsch sitzen — so lässt sich prüfen, wie genau das Modell ist, und die Korrekturen können später zum Nachtrainieren dienen.",
     "introExampleCaption": "Beispiel: Keypoints auf einem töltenden Islandpferd",
     "introStart": "Loslegen →",
     "showHelp": "Anleitung anzeigen",
@@ -602,7 +602,7 @@
   },
   "app_screen": {
     "videoAnalyse": "Video analysieren",
-    "videoAnalyseDesc": "Lade ein Video hoch – die KI erkennt Skelett, Gangarten und Bewegungsmuster.",
+    "videoAnalyseDesc": "Lade ein Video hoch – ein KI-Modell erkennt die Gelenkpunkte, daraus berechnet Töltonaut Gangart, Takt und Fußfolge.",
     "backToLibrary": "← Zurück zur Bibliothek",
     "backToHome": "← Zurück",
     "footer": "Töltonaut · Lokal · Islandpferdesport",

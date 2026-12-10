@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Töltonaut",
-    "subtitle": "AI Gait Analysis for Icelandic Horses",
+    "subtitle": "AI-assisted Gait Analysis for Icelandic Horses",
     "tabs": {
       "analyse": "Analysis",
       "beitragen": "Contribute",
@@ -10,7 +10,7 @@
   },
   "upload": {
     "title": "Analyse Tölt",
-    "description": "Upload a video – the AI detects skeleton, joints and gait. Focus: Tölt quality and footfall sequence per FEIF standard.",
+    "description": "Upload a video – an AI model detects the joint points, from which Töltonaut computes gait, beat and footfall sequence. Focus: Tölt quality, guided by the FEIF criteria.",
     "dropzone": "Drag video here",
     "dropzoneOr": "or click to select",
     "dropzoneActive": "Release to upload",
@@ -70,8 +70,8 @@
     "deletingYes": "Yes, delete",
     "newVideo": "← New video",
     "detectedGait": "Detected gait:",
-    "aiMismatch": "AI detected: {{gait}}",
-    "aiMismatchTooltip": "The AI reached a different conclusion than your label – this is valuable training signal.",
+    "aiMismatch": "Detected: {{gait}}",
+    "aiMismatchTooltip": "The automatic gait detection reached a different result than your label – a hint at a misdetection or a gait change in the video.",
     "cameraAngle": "Camera angle:",
     "loadingStatus": "Loading status…",
     "newVideoAfterError": "Analyse new video",
@@ -333,7 +333,7 @@
     "gaitRequired": "*",
     "gaitHint": "Must be correct – wrong labels degrade the model.",
     "gaitSelect": "Select gait…",
-    "consentLabel": "I grant training consent for the use of this video for AI training of Töltonaut.",
+    "consentLabel": "I grant learning consent: this video and its joint points may be used to check and, in future, improve Töltonaut's pose model.",
     "consentRequired": "Required",
     "submit": "Upload contribution",
     "cancel": "Cancel",
@@ -389,7 +389,7 @@
   },
   "annotation": {
     "title": "Correct keypoints",
-    "introDescription": "The AI automatically places joint points on the horse. You can correct them if they are misplaced — this improves future analyses.",
+    "introDescription": "The AI automatically places joint points on the horse. You can correct them if they are misplaced — this shows how accurate the model is, and the corrections can later be used for re-training.",
     "introExampleCaption": "Example: keypoints on a tölting Icelandic horse",
     "introStart": "Get started →",
     "showHelp": "Show instructions",
@@ -602,7 +602,7 @@
   },
   "app_screen": {
     "videoAnalyse": "Analyse video",
-    "videoAnalyseDesc": "Upload a video – the AI detects skeleton, gaits and movement patterns.",
+    "videoAnalyseDesc": "Upload a video – an AI model detects the joint points, from which Töltonaut computes gait, beat and footfall sequence.",
     "backToLibrary": "← Back to library",
     "backToHome": "← Back",
     "footer": "Töltonaut · Local · Icelandic Horse Sport",

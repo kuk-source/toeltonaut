@@ -171,7 +171,7 @@
         <li>Klicke <strong>Analysieren</strong></li>
       </ol>
       <div class="callout callout-info">
-        <strong>Tipp:</strong> Die Gangart-Angabe hilft der KI, sich auf die richtigen Metriken zu konzentrieren. Die KI erkennt die Gangart zwar automatisch, aber deine Angabe verbessert die Erkennung.
+        <strong>Tipp:</strong> Die Gangart wird automatisch erkannt – deine Angabe beeinflusst die Analyse nicht. Weicht die Erkennung davon ab, zeigt die Bibliothek einen Hinweis; das hilft, Fehlerkennungen zu finden.
       </div>
     </section>
 
@@ -193,7 +193,7 @@
     <!-- GAIT -->
     <section id="gait" class="section-anchor">
       <h2>Erkannte Gangart</h2>
-      <p>Die KI erkennt die aktuelle Gangart automatisch und blendet sie im verarbeiteten Video ein. Im Analyse-Ergebnis siehst du:</p>
+      <p>Ein KI-Modell erkennt die Gelenkpunkte des Pferdes; aus dem Bewegungsverlauf der Hufe bestimmt Töltonaut regelbasiert die aktuelle Gangart und blendet sie im Video ein. Im Analyse-Ergebnis siehst du:</p>
       <ul>
         <li><strong>Erkannte Gangart</strong> mit Konfidenz-Prozent</li>
         <li><strong>Gangart-Timeline</strong> (wenn das Video Gangartenwechsel enthält)</li>
@@ -333,7 +333,7 @@
     <!-- ANNOTATION -->
     <section id="annotation" class="section-anchor">
       <h2>Annotationstool</h2>
-      <p>Das Annotationstool ermöglicht dir, die KI-erkannten Keypoints manuell zu korrigieren. Das verbessert zukünftige Modelle.</p>
+      <p>Das Annotationstool ermöglicht dir, die KI-erkannten Keypoints manuell zu korrigieren. So lässt sich messen, wie genau das Modell ist; die Korrekturen können später zum Nachtrainieren dienen (derzeit gibt es kein Training).</p>
       <ol>
         <li>Klicke in der <a href="#library">Video-Bibliothek</a> beim gewünschten Video auf <strong>„Annotieren"</strong></li>
         <li>Navigiere zu einem Frame, bei dem Keypoints falsch liegen</li>

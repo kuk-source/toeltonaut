@@ -2,7 +2,7 @@
 
 **KI-gestützte Bewegungsanalyse für den professionellen Islandpferdesport**
 
-Töltonaut analysiert Videos von Islandpferden und macht Tölt-Qualität messbar. Die KI erkennt Skelett und Gelenke, identifiziert die aktuelle Gangart und misst Takt, Fußungssequenz und Fehlertypen in Anlehnung an die FEIF-Kriterien. Trainings- und Ausbildungswerkzeug – keine offizielle Bewertung.
+Töltonaut analysiert Videos von Islandpferden und macht Tölt-Qualität messbar. Ein vortrainiertes KI-Modell (SuperAnimal-Quadruped) erkennt die Gelenkpunkte; daraus berechnet Töltonaut regelbasiert Gangart, Takt, Fußungssequenz und Fehlertypen in Anlehnung an die FEIF-Kriterien. Trainings- und Ausbildungswerkzeug – keine offizielle Bewertung.
 
 > Hobby-Projekt · Nicht-kommerziell · Python + React
 
