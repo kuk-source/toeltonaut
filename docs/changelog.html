@@ -95,6 +95,15 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Anmeldung mit Rollen Admin/Standard (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Login-Pflicht:</strong> <code>AUTH_REQUIRED=true</code> (Standard in docker-compose) – alle <code>/api</code>-Endpunkte außer Status/Login/Setup antworten ohne Anmeldung mit 401. Sitzung als httpOnly-Cookie <code>toeltonaut_session</code> (24&nbsp;h), Bearer-Token weiterhin möglich.</li>
+          <li><strong>Ersteinrichtung:</strong> Gibt es noch keine Benutzer, zeigt die App „Ersten Admin anlegen“ (nur direkt am Rechner, <code>POST /api/auth/setup</code>). Bisherige Videos ohne Besitzer gehen an diesen Admin.</li>
+          <li><strong>Rollen:</strong> Spalte <code>users.is_admin</code> (Migration 0007). Admins sehen und verwalten alles inkl. Benutzerverwaltung (<code>/api/admin/users</code>: anlegen, Rolle, sperren, Passwort setzen, löschen; Schutz für eigenes Konto und letzten Admin). Standardbenutzer sehen nur eigene Videos (fremde → 403). <code>ADMIN_EMAILS</code> nur noch zum Hochstufen beim Start.</li>
+          <li><strong>Frontend:</strong> Anmelde-/Einrichtungsbildschirm, Benutzermenü (Passwort ändern, Abmelden), Benutzerverwaltung im Admin-Bereich.</li>
+          <li><strong>Geändert:</strong> <code>LOCAL_ADMIN</code> ist jetzt standardmäßig <code>false</code> und nur noch Notfall-Zugang (z.&nbsp;B. vergessenes Passwort). Selbstregistrierung aus (<code>ALLOW_REGISTRATION=false</code>).</li>
+        </ul>
+
         <h4 class="text-green">Offene Punkte nach der Review (Dezember 2026)</h4>
         <ul>
           <li><strong>Admin ohne Login:</strong> <code>LOCAL_ADMIN=true</code> (Standard in docker-compose) – Anfragen ohne Token von diesem Rechner bzw. aus dem Docker-Netz gelten als lokaler Admin; der letzte <code>X-Forwarded-For</code>-Eintrag von nginx muss ebenfalls lokal sein, Heimnetz-Zugriffe bleiben gesperrt. Neuer Endpunkt <code>GET /api/admin/access</code>; Admin-Panel zeigt verständliche Fehlermeldungen. Vite-Dev-Proxy setzt <code>X-Forwarded-For</code>.</li>

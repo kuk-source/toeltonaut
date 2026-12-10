@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import LocalAdmin, get_optional_user_or_local, is_admin, require_admin
@@ -18,8 +18,10 @@ from ..config import OUTPUTS_DIR, UPLOADS_DIR
 from ..database import get_db
 from ..db_models import Annotation, Frame, Keypoint, User, Video
 from ..models import (
-    DatasetImportRequest, DatasetImportResponse,
+    AdminUserCreate, AdminUserItem, AdminUserUpdate, DatasetImportRequest, DatasetImportResponse,
 )
+from ..auth import hash_password
+from .auth import check_password, find_user_by_email, normalize_email, other_active_admins
 from fastapi import APIRouter
 from ..core import _DB_URL_SYNC, logger
 
@@ -39,6 +41,113 @@ async def admin_access(
     admin = await is_admin(user, db)
     mode = "local" if isinstance(user, LocalAdmin) else ("account" if admin else "none")
     return {"is_admin": admin, "mode": mode, "local_admin_enabled": config.LOCAL_ADMIN}
+
+
+# ── Benutzerverwaltung (Admin) ───────────────────────────────────────────────
+
+async def _user_item(db: AsyncSession, user: User) -> AdminUserItem:
+    count = (await db.execute(
+        select(func.count()).select_from(Video).where(Video.user_id == user.id)
+    )).scalar_one()
+    return AdminUserItem(id=user.id, email=user.email, created_at=user.created_at,
+                         is_admin=bool(user.is_admin), is_active=bool(user.is_active),
+                         video_count=int(count or 0))
+
+
+async def _get_user_or_404(db: AsyncSession, user_id: int) -> User:
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if user is None:
+        raise HTTPException(404, "Benutzer nicht gefunden.")
+    return user
+
+
+def _is_self(admin, user: User) -> bool:
+    return getattr(admin, "id", None) is not None and admin.id == user.id
+
+
+@router.get("/api/admin/users", response_model=list[AdminUserItem])
+async def admin_list_users(
+    db: AsyncSession = Depends(get_db),
+    _admin=Depends(require_admin),
+) -> list[AdminUserItem]:
+    counts = dict((await db.execute(
+        select(Video.user_id, func.count()).where(Video.user_id.isnot(None))
+        .group_by(Video.user_id)
+    )).all())
+    users = (await db.execute(select(User).order_by(User.created_at, User.id))).scalars().all()
+    return [AdminUserItem(id=u.id, email=u.email, created_at=u.created_at,
+                          is_admin=bool(u.is_admin), is_active=bool(u.is_active),
+                          video_count=int(counts.get(u.id, 0)))
+            for u in users]
+
+
+@router.post("/api/admin/users", response_model=AdminUserItem, status_code=201)
+async def admin_create_user(
+    body: AdminUserCreate,
+    db: AsyncSession = Depends(get_db),
+    _admin=Depends(require_admin),
+) -> AdminUserItem:
+    email = normalize_email(body.email)
+    check_password(body.password)
+    if await find_user_by_email(db, email) is not None:
+        raise HTTPException(409, "E-Mail-Adresse bereits vergeben.")
+    user = User(email=email, hashed_password=hash_password(body.password),
+                is_admin=bool(body.is_admin), is_active=True)
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return await _user_item(db, user)
+
+
+@router.patch("/api/admin/users/{user_id}", response_model=AdminUserItem)
+async def admin_update_user(
+    user_id: int,
+    body: AdminUserUpdate,
+    db: AsyncSession = Depends(get_db),
+    admin=Depends(require_admin),
+) -> AdminUserItem:
+    user = await _get_user_or_404(db, user_id)
+    demote = body.is_admin is False or body.is_active is False
+    if demote and _is_self(admin, user):
+        raise HTTPException(409, "Den eigenen Account nicht deaktivieren oder degradieren.")
+    if demote and user.is_admin and user.is_active and await other_active_admins(db, user.id) == 0:
+        raise HTTPException(409, "Letzter aktiver Admin – erst einen anderen Admin ernennen.")
+    if body.password is not None:
+        user.hashed_password = hash_password(check_password(body.password))
+    if body.is_admin is not None:
+        user.is_admin = body.is_admin
+    if body.is_active is not None:
+        user.is_active = body.is_active
+    await db.commit()
+    await db.refresh(user)
+    return await _user_item(db, user)
+
+
+@router.delete("/api/admin/users/{user_id}", status_code=204)
+async def admin_delete_user(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    admin=Depends(require_admin),
+) -> Response:
+    """Löscht das Konto; seine Videos gehen an den löschenden Admin über. Der lokale
+    Admin (LOCAL_ADMIN, ohne Konto) übergibt sie an den ältesten anderen aktiven Admin
+    (gibt es keinen: Videos ohne Besitzer = nur für Admins sichtbar)."""
+    user = await _get_user_or_404(db, user_id)
+    if _is_self(admin, user):
+        raise HTTPException(409, "Den eigenen Account nicht hier löschen.")
+    if user.is_admin and user.is_active and await other_active_admins(db, user.id) == 0:
+        raise HTTPException(409, "Letzter aktiver Admin – erst einen anderen Admin ernennen.")
+    heir = getattr(admin, "id", None)
+    if heir is None:
+        heir = (await db.execute(
+            select(User.id).where(User.is_admin == True, User.is_active == True,  # noqa: E712
+                                  User.id != user.id)
+            .order_by(User.created_at, User.id).limit(1)
+        )).scalar_one_or_none()
+    await db.execute(update(Video).where(Video.user_id == user.id).values(user_id=heir))
+    await db.delete(user)
+    await db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/api/admin/import-dataset", response_model=DatasetImportResponse)

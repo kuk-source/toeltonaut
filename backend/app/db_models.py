@@ -19,6 +19,9 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Rolle (0007): Admin sieht/verwaltet alles, Standardbenutzer nur eigene Videos
+    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                           server_default="false")
 
     videos: Mapped[list["Video"]] = relationship("Video", back_populates="user")
 

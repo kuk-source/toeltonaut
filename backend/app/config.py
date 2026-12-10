@@ -49,14 +49,27 @@ if not SECRET_KEY or SECRET_KEY == _DEFAULT_SECRET:
             "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
         )
 
-# Admin = angemeldete Nutzer mit diesen E-Mails; leer = das zuerst registrierte Konto.
+def _env_flag(name: str, default: str = "false") -> bool:
+    return os.getenv(name, default).strip().lower() in ("1", "true", "yes")
+
+
+# Rollen stehen in users.is_admin (Alembic 0007). ADMIN_EMAILS dient nur noch als
+# Bootstrap: Konten mit diesen E-Mails werden bei Migration 0007 und bei jedem Start
+# zum Admin befördert (nie degradiert).
 ADMIN_EMAILS: set[str] = {
     e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()
 }
 
-# Kein Login im Frontend: LOCAL_ADMIN=true macht Anfragen ohne Token von dieser
-# Maschine (Loopback / Docker-Bridge, siehe auth.LOCAL_NETWORKS) zum Admin.
-LOCAL_ADMIN: bool = os.getenv("LOCAL_ADMIN", "false").strip().lower() in ("1", "true", "yes")
+# Notfall-Zugang: LOCAL_ADMIN=true macht Anfragen ohne Anmeldung von dieser Maschine
+# (Loopback / Docker-Bridge, siehe auth.LOCAL_NETWORKS) zum Admin – auch bei AUTH_REQUIRED.
+LOCAL_ADMIN: bool = _env_flag("LOCAL_ADMIN")
+
+# Login-Pflicht für alle /api/*-Routen außer Status/Setup/Login/Logout/Health/Docs.
+# Code-Default false (Tests, Entwicklung); docker-compose setzt true.
+AUTH_REQUIRED: bool = _env_flag("AUTH_REQUIRED")
+
+# Selbstregistrierung (POST /api/auth/register); sonst legt ein Admin Benutzer an.
+ALLOW_REGISTRATION: bool = _env_flag("ALLOW_REGISTRATION")
 
 CORS_ORIGINS: list[str] = [
     o.strip()

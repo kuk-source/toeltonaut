@@ -26,7 +26,7 @@
     <div class="sidebar-section">
       <div class="sidebar-label">Erste Schritte</div>
       <a href="#getting-started">Erste Schritte</a>
-      <a href="#account">Lokaler Betrieb</a>
+      <a href="#account">Anmeldung &amp; Benutzer</a>
       <a href="#recording-tips">Video-Aufnahme</a>
     </div>
     <div class="sidebar-section">
@@ -90,9 +90,38 @@
 
     <!-- ACCOUNT -->
     <section id="account" class="section-anchor">
-      <h2>Lokaler Betrieb (ohne Anmeldung)</h2>
-      <p>Töltonaut läuft lokal auf deinem Rechner und braucht keine Anmeldung. Die Oberfläche bietet kein Login; alle Videos, Analysen und Annotationen bleiben in der lokalen Datenbank.</p>
-      <p>Der <strong>Admin-Bereich</strong> (Backup, Lern-Datensatz als COCO, Import, Leeren) ist ohne Login nutzbar, solange <code>LOCAL_ADMIN=true</code> gesetzt ist (Standard in <code>docker-compose.yml</code>) und du die App auf diesem Rechner öffnest. Zugriffe aus dem Heimnetz werden abgelehnt.</p>
+      <h2>Anmeldung &amp; Benutzer</h2>
+      <p>Töltonaut ist für mehrere Benutzer ausgelegt. Es gibt zwei Rollen: <strong>Admin</strong> und <strong>Standard</strong>. Die Anmeldung erfolgt mit E-Mail-Adresse und Passwort; die Sitzung bleibt im Browser erhalten, bis du dich abmeldest.</p>
+
+      <h3>Erster Start: Admin anlegen</h3>
+      <p>Beim allerersten Start gibt es noch keine Benutzer. Töltonaut zeigt dann den Bildschirm <em>„Ersten Admin anlegen“</em>: E-Mail, Passwort (mindestens 8 Zeichen) und Passwort-Wiederholung eingeben. Diese Einrichtung ist nur direkt auf dem Rechner möglich, auf dem Töltonaut läuft.</p>
+
+      <h3>Benutzer verwalten (Admin)</h3>
+      <p>Im <strong>Admin</strong>-Bereich findest du den Abschnitt <em>„Benutzer“</em>. Dort kannst du:</p>
+      <ul>
+        <li>neue Benutzer mit E-Mail und Initialpasswort anlegen (optional mit Admin-Rechten) – das Passwort gibst du dem Benutzer selbst weiter,</li>
+        <li>die Rolle umschalten (Admin ↔ Standard),</li>
+        <li>Benutzer deaktivieren (keine Anmeldung mehr möglich) und wieder aktivieren,</li>
+        <li>ein neues Passwort setzen, falls jemand seines vergessen hat,</li>
+        <li>Benutzer löschen – deren Videos gehen an dich als löschenden Admin über.</li>
+      </ul>
+      <p>Dein eigenes Konto kannst du weder löschen noch deaktivieren noch zum Standardbenutzer machen. Der letzte Admin bleibt immer erhalten.</p>
+
+      <h3>Was Standardbenutzer sehen</h3>
+      <p>Standardbenutzer sehen und bearbeiten nur ihre <strong>eigenen Videos</strong>. Der Admin-Bereich (Benutzer, Backup, Lern-Datensatz, Import, Leeren) ist nur für Admins sichtbar.</p>
+
+      <h3>Passwort ändern &amp; abmelden</h3>
+      <p>Oben rechts in der Kopfzeile steht deine E-Mail-Adresse. Darüber öffnest du das Benutzermenü mit <em>„Passwort ändern“</em> (aktuelles und neues Passwort) und <em>„Abmelden“</em>.</p>
+
+      <div class="callout callout-warn">
+        <strong>Notfall: Admin-Passwort vergessen</strong>
+        <ol style="margin: 0.5rem 0 0 1rem;">
+          <li>In <code>docker-compose.yml</code> (oder <code>.env</code>) <code>LOCAL_ADMIN=true</code> setzen und den Backend-Container neu starten.</li>
+          <li>Töltonaut auf <em>diesem</em> Rechner öffnen – du bist ohne Anmeldung Admin (aus dem Heimnetz geht das nicht).</li>
+          <li>Im Admin-Bereich unter <em>„Benutzer“</em> ein neues Passwort setzen.</li>
+          <li><code>LOCAL_ADMIN</code> wieder auf <code>false</code> setzen und das Backend erneut neu starten.</li>
+        </ol>
+      </div>
     </section>
 
     <!-- RECORDING TIPS -->

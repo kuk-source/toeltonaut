@@ -257,8 +257,23 @@ export interface CurrentUser {
   id: number
   email: string
   created_at: string
-  /** Darf Admin-Funktionen nutzen (Backup, Reset, Lern-Export) */
-  is_admin?: boolean
+  /** Darf Admin-Funktionen nutzen (Benutzer, Backup, Reset, Lern-Export) */
+  is_admin: boolean
+}
+
+/** GET /api/auth/status */
+export interface AuthStatus {
+  /** Noch kein Benutzer → „Ersten Admin anlegen“ */
+  needs_setup: boolean
+  /** false = lokaler Betrieb ohne Login (abwärtskompatibel) */
+  auth_required: boolean
+  user: CurrentUser | null
+}
+
+/** GET /api/admin/users */
+export interface AdminUser extends CurrentUser {
+  is_active: boolean
+  video_count: number
 }
 
 export interface AppStats {

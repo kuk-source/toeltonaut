@@ -145,8 +145,10 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 | `UPLOADS_DIR` | Pfad für hochgeladene Videos | `/data/uploads` |
 | `OUTPUTS_DIR` | Pfad für verarbeitete Videos | `/data/outputs` |
 | `SECRET_KEY` | JWT-Signing-Key | — ⚠️ **Pflicht** (Backend startet sonst nicht) |
-| `ADMIN_EMAILS` | Admin-Konten (kommagetrennt) für Backup, Leeren, Import, Bulk-COCO-Export | leer = zuerst registriertes Konto |
-| `LOCAL_ADMIN` | Kein Login im Frontend: Anfragen ohne Token von diesem Rechner (Loopback/Docker-Bridge, nicht aus dem LAN) gelten als Admin | `true` (im Code: `false`) |
+| `AUTH_REQUIRED` | Login-Pflicht für die API (Rollen Admin/Standard; erster Admin über die Setup-Seite, nur von diesem Rechner) | `true` (im Code: `false`) |
+| `ALLOW_REGISTRATION` | Selbstregistrierung erlauben (sonst legt ein Admin Benutzer an) | `false` |
+| `ADMIN_EMAILS` | Bootstrap: diese Konten (kommagetrennt) werden beim Start zum Admin befördert; Rollen sonst in der Benutzerverwaltung | leer |
+| `LOCAL_ADMIN` | Notfall-Zugang (Passwort vergessen): Anfragen ohne Anmeldung von diesem Rechner (Loopback/Docker-Bridge, nicht aus dem LAN) gelten als Admin | `false` |
 | `BIND_ADDR` | Adresse, auf der Ports 5173/8000 lauschen | `127.0.0.1` (nur lokal; `0.0.0.0` fürs Heimnetz) |
 | `CORS_ORIGINS` | Erlaubte CORS-Origins (kommagetrennt) | `http://localhost:5173,http://localhost:3000` |
 | `OUTPUT_TTL_HOURS` | Auto-Delete nach N Stunden | `24` |

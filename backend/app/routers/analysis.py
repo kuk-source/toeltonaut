@@ -21,7 +21,7 @@ from ..timeseries import build_hoof_series
 from ..tolt_scorer import ToltScorer
 from fastapi import APIRouter
 from ..job_store import get_job
-from ..core import _require_job_id
+from ..core import _require_job_id, require_job_access
 
 router = APIRouter()
 
@@ -142,7 +142,7 @@ def _gait_scope(data: _HoofData, gait: str) -> tuple[set[int], str]:
     return others | data.non_side_view, "toelt_segments" if gait == "Tölt" else "gait_segments"
 
 
-@router.get("/api/takt-timeline/{job_id}", response_model=TaktTimelineResponse)
+@router.get("/api/takt-timeline/{job_id}", response_model=TaktTimelineResponse, dependencies=[Depends(require_job_access)])
 async def get_takt_timeline(
     job_id: str,
     db: AsyncSession = Depends(get_db),
@@ -181,7 +181,7 @@ async def get_takt_timeline(
     )
 
 
-@router.get("/api/gait-segments/{job_id}", response_model=List[GaitSegment])
+@router.get("/api/gait-segments/{job_id}", response_model=List[GaitSegment], dependencies=[Depends(require_job_access)])
 async def get_gait_segments(
     job_id: str,
     db: AsyncSession = Depends(get_db),
@@ -232,7 +232,7 @@ async def get_gait_segments(
     return segments
 
 
-@router.get("/api/toelt-score/{job_id}", response_model=ToltScoreResponse)
+@router.get("/api/toelt-score/{job_id}", response_model=ToltScoreResponse, dependencies=[Depends(require_job_access)])
 async def get_toelt_score(
     job_id: str,
     db: AsyncSession = Depends(get_db),
@@ -299,7 +299,7 @@ async def get_toelt_score(
     )
 
 
-@router.get("/api/rennpass-score/{job_id}", response_model=RennpassScoreResponse)
+@router.get("/api/rennpass-score/{job_id}", response_model=RennpassScoreResponse, dependencies=[Depends(require_job_access)])
 async def get_rennpass_score(
     job_id: str,
     db: AsyncSession = Depends(get_db),
@@ -346,7 +346,7 @@ async def get_rennpass_score(
     )
 
 
-@router.get("/api/metrics/{job_id}")
+@router.get("/api/metrics/{job_id}", dependencies=[Depends(require_job_access)])
 async def export_metrics_csv(
     job_id: str,
     db: AsyncSession = Depends(get_db),

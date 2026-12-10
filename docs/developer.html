@@ -171,8 +171,10 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
           <tbody>
             <tr><td><code>DATABASE_URL</code></td><td>—</td><td>psycopg3-DSN, z.B. <code>postgresql+psycopg://user:pw@host/db</code></td></tr>
             <tr><td><code>SECRET_KEY</code></td><td>— (Pflicht)</td><td>JWT-Signing-Secret. Fehlt er oder ist er der alte Entwicklungswert, bricht der Start ab (außer <code>ALLOW_DEV_SECRET=1</code>).</td></tr>
-            <tr><td><code>ADMIN_EMAILS</code></td><td>leer</td><td>Kommagetrennte Admin-E-Mails; leer = zuerst registriertes Konto ist Admin</td></tr>
-            <tr><td><code>LOCAL_ADMIN</code></td><td><code>false</code> (docker-compose: <code>true</code>)</td><td>Ohne Login nutzbar: Anfragen <em>ohne</em> (gültigen) Token gelten als Admin, wenn sie von dieser Maschine kommen (Peer und letzter <code>X-Forwarded-For</code>-Eintrag in 127.0.0.0/8, ::1 oder 172.16.0.0/12). Aus dem LAN (<code>BIND_ADDR=0.0.0.0</code>) weiterhin gesperrt.</td></tr>
+            <tr><td><code>AUTH_REQUIRED</code></td><td><code>false</code> (docker-compose: <code>true</code>)</td><td>Login-Pflicht: alle <code>/api/*</code>-Anfragen ohne gültige Anmeldung → <code>401 {"detail":"Anmeldung erforderlich"}</code>, außer <code>/api/auth/status|setup|login|logout</code>, <code>/api/health</code>, <code>/api/docs</code>, <code>/api/redoc</code> (und alles außerhalb von <code>/api</code>, z. B. <code>/health</code>, <code>/openapi.json</code>). Mit <code>false</code> (Code-Default, Tests) bleibt die API anonym nutzbar; Anonyme sehen dann nur Videos ohne Besitzer.</td></tr>
+            <tr><td><code>ALLOW_REGISTRATION</code></td><td><code>false</code></td><td>Selbstregistrierung über <code>POST /api/auth/register</code> (immer als Standardbenutzer). Sonst <code>403</code> – Benutzer legt ein Admin an.</td></tr>
+            <tr><td><code>ADMIN_EMAILS</code></td><td>leer</td><td>Nur noch Bootstrap: diese Konten werden bei Migration 0007 und bei jedem Start zum Admin befördert (nie degradiert). Die Rolle steht in <code>users.is_admin</code>.</td></tr>
+            <tr><td><code>LOCAL_ADMIN</code></td><td><code>false</code> (docker-compose: <code>false</code>)</td><td>Notfall-Zugang (Passwort vergessen): Anfragen <em>ohne</em> (gültige) Anmeldung gelten als Admin – auch bei <code>AUTH_REQUIRED=true</code> –, wenn sie von dieser Maschine kommen (Peer und letzter <code>X-Forwarded-For</code>-Eintrag in 127.0.0.0/8, ::1 oder 172.16.0.0/12). Aus dem LAN gesperrt. Dauerhaft an hebelt das Rollenmodell lokal aus.</td></tr>
             <tr><td><code>GIT_SHA</code></td><td><code>dev</code></td><td>Build-Arg (docker-compose) → Umgebungsvariable; erscheint als <code>scorer_version</code> in <code>/health</code>, Status, Video-Liste und Score-Antworten. Lokal ohne Docker: <code>export GIT_SHA=$(git rev-parse --short HEAD)</code></td></tr>
             <tr><td><code>SUPERANIMAL_ONNX_SHA256</code></td><td>im Dockerfile festgelegt</td><td>Build-Arg: erwartete SHA-256 der exportierten SuperAnimal-ONNX; Abweichung bricht den Build ab (bewusst aktualisieren, <code>videos.pose_model_sha256</code> ändert sich mit)</td></tr>
             <tr><td><code>BIND_ADDR</code></td><td><code>127.0.0.1</code></td><td>docker-compose: Adresse für die Ports 5173/8000</td></tr>
@@ -475,36 +477,80 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
 
     <!-- API: AUTH -->
     <section id="api-auth" class="section-anchor">
-      <h2>API-Referenz: Authentifizierung</h2>
+      <h2>API-Referenz: Authentifizierung &amp; Benutzer</h2>
+
+      <p><strong>Rollenmodell (seit 12/2026, minimal):</strong> <em>Admin</em> (<code>users.is_admin</code>) sieht und bearbeitet alle Videos und verwaltet Benutzer; <em>Standardbenutzer</em> sieht und bearbeitet nur eigene Videos (Liste, Stats, Lern-Status-Zahlen und alle <code>{job_id}</code>-Endpunkte inkl. Frame, Keypoints, Download, Scores, Export, Annotationen, Validierung). Fremde Videos → <code>403</code>, Videos ohne Besitzer → <code>404</code> (nur Admin). Uploads bekommen die <code>user_id</code> des angemeldeten Benutzers. Kein E-Mail-Versand, kein Passwort-Reset per Mail, kein OAuth.</p>
 
       <div class="table-wrap"><table>
         <thead><tr><th>Methode</th><th>Pfad</th><th>Beschreibung</th></tr></thead>
         <tbody>
           <tr>
+            <td><span class="method method-get">GET</span></td>
+            <td><code>/api/auth/status</code></td>
+            <td>Ohne Login: <code>{ needs_setup, auth_required, user: null | {id, email, is_admin, created_at} }</code>. <code>needs_setup</code> = noch kein Benutzer.</td>
+          </tr>
+          <tr>
             <td><span class="method method-post">POST</span></td>
-            <td><code>/api/auth/register</code></td>
-            <td>Registrierung mit E-Mail + Passwort (min. 8 Zeichen)</td>
+            <td><code>/api/auth/setup</code></td>
+            <td><code>{email, password}</code> – ersten Benutzer als Admin anlegen. Nur ohne Benutzer (sonst <code>409</code>) und nur von diesem Rechner (<code>is_local_request</code>, sonst <code>403</code>). Übernimmt alle Videos ohne Besitzer, setzt das Cookie, Antwort = user-Objekt.</td>
           </tr>
           <tr>
             <td><span class="method method-post">POST</span></td>
             <td><code>/api/auth/login</code></td>
-            <td>Login (OAuth2 Password Flow) → JWT-Token</td>
+            <td><code>{email, password}</code> als JSON (das alte Formular <code>username/password</code> geht weiter) → setzt Cookie <code>toeltonaut_session</code>, Antwort = user-Objekt + <code>access_token</code>. <code>401</code> bei falschen Daten (0,5 s Verzögerung) oder deaktiviertem Konto.</td>
+          </tr>
+          <tr>
+            <td><span class="method method-post">POST</span></td>
+            <td><code>/api/auth/logout</code></td>
+            <td>Cookie löschen → <code>204</code></td>
           </tr>
           <tr>
             <td><span class="method method-get">GET</span></td>
             <td><code>/api/auth/me</code></td>
-            <td>Aktuellen User abrufen (Bearer-Token erforderlich)</td>
+            <td>user-Objekt (<code>401</code> ohne Login)</td>
+          </tr>
+          <tr>
+            <td><span class="method method-post">POST</span></td>
+            <td><code>/api/auth/password</code></td>
+            <td><code>{old_password, new_password}</code> → <code>204</code>; <code>400</code> bei falschem altem Passwort, <code>422</code> bei &lt; 8 Zeichen</td>
+          </tr>
+          <tr>
+            <td><span class="method method-post">POST</span></td>
+            <td><code>/api/auth/register</code></td>
+            <td>Nur mit <code>ALLOW_REGISTRATION=true</code> (Standardbenutzer), sonst <code>403</code> „Registrierung deaktiviert – Benutzer legt ein Admin an“</td>
           </tr>
           <tr>
             <td><span class="method method-delete">DELETE</span></td>
             <td><code>/api/auth/account</code></td>
-            <td>Account DSGVO-konform löschen (alle Daten, CASCADE)</td>
+            <td>Eigenen Account DSGVO-konform löschen (inkl. eigener Videos, CASCADE). Letzter aktiver Admin → <code>409</code></td>
+          </tr>
+          <tr>
+            <td><span class="method method-get">GET</span></td>
+            <td><code>/api/admin/users</code></td>
+            <td>Admin: <code>[{id, email, is_admin, is_active, created_at, video_count}]</code></td>
+          </tr>
+          <tr>
+            <td><span class="method method-post">POST</span></td>
+            <td><code>/api/admin/users</code></td>
+            <td>Admin: <code>{email, password, is_admin}</code> → <code>201</code> (<code>409</code> E-Mail existiert)</td>
+          </tr>
+          <tr>
+            <td><span class="method method-patch">PATCH</span></td>
+            <td><code>/api/admin/users/{id}</code></td>
+            <td>Admin: <code>{is_admin?, is_active?, password?}</code> → Benutzer</td>
+          </tr>
+          <tr>
+            <td><span class="method method-delete">DELETE</span></td>
+            <td><code>/api/admin/users/{id}</code></td>
+            <td>Admin: <code>204</code>; Videos gehen an den löschenden Admin über (lokaler Admin ohne Konto: an den ältesten anderen aktiven Admin)</td>
           </tr>
         </tbody>
       </table></div>
 
-      <p><strong>Auth-Header:</strong> <code>Authorization: Bearer &lt;token&gt;</code></p>
-      <p>Token-Gültigkeit: 24 Stunden. Das Frontend speichert den Token in <code>localStorage</code> (<code>frontend/src/auth.ts</code>).</p>
+      <p><strong>Sitzung:</strong> httpOnly-Cookie <code>toeltonaut_session</code> (JWT, <code>SameSite=Lax</code>, <code>Path=/</code>, <code>Secure</code> nur bei HTTPS bzw. <code>X-Forwarded-Proto: https</code>), gültig 24 Stunden. Skripte/Tests können weiter <code>Authorization: Bearer &lt;token&gt;</code> senden (hat Vorrang vor dem Cookie).</p>
+      <p><strong>Schutzregeln Benutzerverwaltung (<code>409</code>):</strong> eigenen Account nicht löschen, deaktivieren oder degradieren; der letzte aktive Admin kann nicht entfernt, deaktiviert oder degradiert werden. Deaktivierte Konten verlieren sofort den Zugriff (jede Anfrage prüft <code>is_active</code>); eine Passwortänderung beendet bestehende Sitzungen nicht.</p>
+      <p><strong>Login-Pflicht</strong> (<code>AUTH_REQUIRED</code>) ist eine globale FastAPI-Dependency (<code>auth.enforce_login</code>, in <code>main.py</code>), keine Middleware: sie nutzt dieselbe DB-Session wie die Routen. Besitzprüfung: <code>core.require_job_access</code> (Route-Dependency) bzw. <code>core._require_owner</code>.</p>
+      <p><strong>Erster Admin:</strong> Setup-Seite im Browser direkt auf dem Rechner öffnen (<code>http://localhost:5173</code>) oder <code>curl -X POST localhost:8000/api/auth/setup -H 'Content-Type: application/json' -d '{"email":"…","password":"…"}'</code>. Migration 0007 macht bestehende Konten mit E-Mail in <code>ADMIN_EMAILS</code> zum Admin, sonst das älteste Konto. <strong>Passwort vergessen:</strong> <code>LOCAL_ADMIN=true</code> setzen, Backend neu starten, lokal in der Benutzerverwaltung das Passwort setzen, wieder auf <code>false</code>.</p>
     </section>
 
     <!-- API: TRAINING -->
@@ -597,7 +643,7 @@ npm run preview    # Produktions-Build lokal vorschauen</code></pre>
       </table></div>
 
       <h3>Admin-Endpunkte</h3>
-      <p><strong>Seit Sprint 3 (R3.1)</strong> verlangen alle Admin-Endpunkte Admin-Rechte (<code>auth.require_admin</code>); gleiches gilt für <code>GET /api/training/export-bulk</code>. Admin ist entweder ein Konto mit Bearer-Token (<code>ADMIN_EMAILS</code>, sonst das zuerst registrierte Konto) oder – <strong>seit 12/2026, da das Frontend kein Login hat</strong> – der <em>lokale Admin</em>: mit <code>LOCAL_ADMIN=true</code> (in <code>docker-compose.yml</code> Standard) gilt eine Anfrage ohne bzw. mit ungültigem Token als Admin, wenn <code>request.client.host</code> in 127.0.0.0/8, ::1 oder 172.16.0.0/12 liegt <em>und</em> der letzte <code>X-Forwarded-For</code>-Eintrag (von nginx angehängte Browser-Adresse) ebenfalls. Im Container kommen Anfragen über das Frontend vom nginx-Container (z. B. 172.18.0.4), direkte Aufrufe auf <code>127.0.0.1:8000</code> vom Bridge-Gateway (z. B. 172.18.0.1); ein Browser aus dem Heimnetz bleibt über die XFF-Prüfung ausgesperrt. Ein gültiger Token behält das bisherige Verhalten (Nicht-Admin → <code>403</code>). Sonst: <code>401</code>. <code>GET /api/admin/access</code> liefert <code>{ is_admin, mode: "local"|"account"|"none", local_admin_enabled }</code> für das AdminPanel. Ändernde Job-Endpunkte (<code>DELETE /api/job</code>, <code>PATCH …/metadata</code>, <code>POST …/reanalyse</code>, Annotationen, Huf-Validierung) prüfen den Besitzer: Videos mit <code>user_id</code> darf nur der Besitzer oder ein Admin (auch der lokale Admin) ändern; anonyme Uploads bleiben offen. Uploads über <code>MAX_UPLOAD_MB</code> werden per <code>Content-Length</code> vorab und beim Kopieren abgewiesen (<code>413</code>).</p>
+      <p><strong>Seit Sprint 3 (R3.1)</strong> verlangen alle Admin-Endpunkte Admin-Rechte (<code>auth.require_admin</code>); gleiches gilt für <code>GET /api/training/export-bulk</code>. Admin ist entweder ein angemeldetes Konto mit <code>users.is_admin</code> (siehe <a href="#api-auth">Authentifizierung</a>) oder der <em>lokale Admin</em> (Notfall-Zugang): mit <code>LOCAL_ADMIN=true</code> (Standard aus) gilt eine Anfrage ohne bzw. mit ungültigem Token als Admin, wenn <code>request.client.host</code> in 127.0.0.0/8, ::1 oder 172.16.0.0/12 liegt <em>und</em> der letzte <code>X-Forwarded-For</code>-Eintrag (von nginx angehängte Browser-Adresse) ebenfalls. Im Container kommen Anfragen über das Frontend vom nginx-Container (z. B. 172.18.0.4), direkte Aufrufe auf <code>127.0.0.1:8000</code> vom Bridge-Gateway (z. B. 172.18.0.1); ein Browser aus dem Heimnetz bleibt über die XFF-Prüfung ausgesperrt. Ein gültiger Token behält das bisherige Verhalten (Nicht-Admin → <code>403</code>). Sonst: <code>401</code>. <code>GET /api/admin/access</code> liefert <code>{ is_admin, mode: "local"|"account"|"none", local_admin_enabled }</code> für das AdminPanel. Alle Job-Endpunkte (lesend und ändernd) prüfen den Besitzer: nur Besitzer oder Admin (auch der lokale Admin); Videos ohne Besitzer sehen nur Admins (und im offenen Betrieb ohne <code>AUTH_REQUIRED</code> anonyme Anfragen). Uploads über <code>MAX_UPLOAD_MB</code> werden per <code>Content-Length</code> vorab und beim Kopieren abgewiesen (<code>413</code>).</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Methode</th><th>Pfad</th><th>Body / Beschreibung</th></tr></thead>
         <tbody>

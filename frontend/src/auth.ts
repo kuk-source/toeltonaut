@@ -1,18 +1,17 @@
-const TOKEN_KEY = 'jwt'
+/**
+ * Minimale Anmeldung: Die Sitzung steckt im httpOnly-Cookie `toeltonaut_session`
+ * (same-origin → fetch/<img>/<video> schicken es automatisch). Hier liegt nur das
+ * Signal „Sitzung ungültig“, damit App.tsx bei einem 401 den Login zeigt.
+ */
+const UNAUTHORIZED_EVENT = 'toeltonaut:unauthorized'
 
-export function saveToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token)
+/** Von api/client.ts aufgerufen, wenn eine /api-Anfrage (außer /api/auth/*) 401 liefert. */
+export function notifyUnauthorized(): void {
+  window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
 }
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
-}
-
-export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY)
-}
-
-export function authHeader(): HeadersInit {
-  const token = getToken()
-  return token ? { Authorization: `Bearer ${token}` } : {}
+/** Abonniert das 401-Signal; gibt die Abmelde-Funktion zurück. */
+export function onUnauthorized(handler: () => void): () => void {
+  window.addEventListener(UNAUTHORIZED_EVENT, handler)
+  return () => window.removeEventListener(UNAUTHORIZED_EVENT, handler)
 }

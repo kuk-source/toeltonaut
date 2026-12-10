@@ -3,11 +3,12 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .auth import enforce_login
 from .config import CORS_ORIGINS, MAX_UPLOAD_MB, SECRET_KEY, _DEFAULT_SECRET
 from .core import _recover_completed_jobs, _recover_unfinished_jobs, logger
 from .migrations import run_migrations
@@ -26,8 +27,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+# enforce_login: Login-Pflicht bei AUTH_REQUIRED=true (Whitelist siehe auth.PUBLIC_API_PATHS)
 app = FastAPI(title="Töltonaut API", version="0.1.0", docs_url="/api/docs", redoc_url="/api/redoc",
-              lifespan=lifespan)
+              lifespan=lifespan, dependencies=[Depends(enforce_login)])
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,

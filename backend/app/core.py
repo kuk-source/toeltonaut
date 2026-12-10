@@ -5,11 +5,12 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .auth import is_admin
+from .auth import get_optional_user_or_local, is_admin
+from .database import get_db
 from .config import OUTPUT_TTL_HOURS, UPLOAD_TTL_HOURS, OUTPUTS_DIR, UPLOADS_DIR, LEGACY_VID_STRIDE
 from .db_models import User, Video
 from .models import (
@@ -277,20 +278,55 @@ def _cleanup_loop() -> None:
 threading.Thread(target=_cleanup_loop, daemon=True, name="ttl-cleanup").start()
 
 
+def can_see(user, admin: bool, owner_id: Optional[int]) -> bool:
+    """Sichtbarkeit eines Videos (Rollenmodell):
+    Admin (Konto oder LOCAL_ADMIN) → alles; angemeldeter Standardbenutzer → nur eigene;
+    anonym (nur möglich bei AUTH_REQUIRED=false) → nur Videos ohne Besitzer."""
+    if admin:
+        return True
+    if user is None:
+        return owner_id is None
+    return owner_id is not None and owner_id == user.id
+
+
+def video_scope(user, admin: bool):
+    """SQL-Bedingung auf Video für can_see (None = keine Einschränkung)."""
+    if admin:
+        return None
+    if user is None:
+        return Video.user_id.is_(None)
+    return Video.user_id == user.id
+
+
 async def _require_owner(job_id: str, user: Optional[User], db: AsyncSession) -> None:
-    """Videos mit Besitzer dürfen nur Besitzer oder Admin ändern (Sprint 3, R3.1).
-    Ohne Besitzer (anonymer Upload) bleibt das Video für alle änderbar – die App ist
-    ohne Login nutzbar. Der lokale Admin (LOCAL_ADMIN, auth.get_optional_user_or_local)
-    gilt als Admin und darf alles."""
+    """Zugriff auf ein Video (lesen und ändern) nur für Besitzer oder Admin.
+    Videos ohne Besitzer: nur Admin – und anonyme Anfragen im offenen Betrieb
+    (AUTH_REQUIRED=false, wie vor dem Rollenmodell). Der lokale Admin (LOCAL_ADMIN)
+    gilt als Admin. Nicht vorhandene Videos lässt die Prüfung durch (Route → 404)."""
+    if await is_admin(user, db):
+        return
     owner = (await db.execute(
         select(Video.user_id).where(Video.job_id == job_id)
     )).scalar_one_or_none()
     if owner is None:
-        return
+        if user is None:
+            return
+        # ohne Besitzer oder nicht vorhanden – für Standardbenutzer gleich behandelt
+        raise HTTPException(404, "Video nicht gefunden.")
     if user is None:
         raise HTTPException(401, "Anmeldung erforderlich – das Video gehört einem Konto.")
-    if user.id != owner and not await is_admin(user, db):
-        raise HTTPException(403, "Nur der Besitzer darf dieses Video ändern.")
+    if user.id != owner:
+        raise HTTPException(403, "Kein Zugriff – das Video gehört einem anderen Benutzer.")
+
+
+async def require_job_access(
+    job_id: str,
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_optional_user_or_local),
+) -> None:
+    """Route-Dependency für alle {job_id}-Endpunkte: gültige ID + Besitzer/Admin."""
+    _require_job_id(job_id)
+    await _require_owner(job_id, user, db)
 
 
 async def _output_stride(db: AsyncSession, job_id: str) -> int:

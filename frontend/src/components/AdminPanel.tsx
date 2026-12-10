@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { adminResetAll, downloadAdminBackupFull, downloadAdminBackupLearned, downloadBulkCocoExport, getAdminAccess, HttpError, startDatasetImport } from '../api/client'
 import type { AdminAccess } from '../api/client'
 import LernStatus from './LernStatus'
+import UserAdmin from './UserAdmin'
 
 const WIKIMEDIA_CATEGORIES = [
   'Tolting Icelandic horses',
@@ -12,16 +13,18 @@ const WIKIMEDIA_CATEGORIES = [
 
 interface Props {
   onReset: () => void
+  /** ID des angemeldeten Benutzers (null = lokaler Admin ohne Konto) */
+  currentUserId?: number | null
 }
 
-export default function AdminPanel({ onReset }: Props) {
+export default function AdminPanel({ onReset, currentUserId = null }: Props) {
   const { t } = useTranslation()
   const [showConfirm, setShowConfirm] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  // null = unbekannt/lädt. Kein Login-UI: Admin ist i. d. R. der lokale Admin (LOCAL_ADMIN).
+  // null = unbekannt/lädt. Admin = angemeldetes Admin-Konto oder lokaler Notfall-Admin (LOCAL_ADMIN).
   const [access, setAccess] = useState<AdminAccess | null>(null)
   const [accessError, setAccessError] = useState(false)
   useEffect(() => {
@@ -94,6 +97,12 @@ export default function AdminPanel({ onReset }: Props) {
             ? t('admin.errorNetwork')
             : access?.local_admin_enabled ? t('admin.errorNotLocal') : t('admin.loginRequired')}
         </div>
+      )}
+      {access?.is_admin && (
+        <>
+          <UserAdmin currentUserId={currentUserId} />
+          <hr className="border-lava/40 my-2" />
+        </>
       )}
       <LernStatus />
 

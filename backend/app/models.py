@@ -300,6 +300,40 @@ class UserMe(BaseModel):
     is_admin: bool = False
 
 
+class LoginResponse(UserMe):
+    """Benutzer + Token (Token zusätzlich für Skripte; der Browser nutzt das Cookie)."""
+    access_token: str
+    token_type: str = "bearer"
+
+
+class AuthStatus(BaseModel):
+    needs_setup: bool
+    auth_required: bool
+    user: Optional[UserMe] = None
+
+
+class PasswordChangeRequest(BaseModel):
+    old_password: str
+    new_password: str
+
+
+class AdminUserCreate(BaseModel):
+    email: str
+    password: str
+    is_admin: bool = False
+
+
+class AdminUserUpdate(BaseModel):
+    is_admin: Optional[bool] = None
+    is_active: Optional[bool] = None
+    password: Optional[str] = None
+
+
+class AdminUserItem(UserMe):
+    is_active: bool
+    video_count: int = 0
+
+
 class AppStats(BaseModel):
     total_videos: int
     done_videos: int

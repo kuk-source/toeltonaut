@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth import get_optional_user_or_local
 from ..config import UPLOADS_DIR
-from ..core import _output_stride, _probe_video, _require_job_id, _require_owner, logger
+from ..core import _output_stride, _probe_video, _require_job_id, _require_owner, logger, require_job_access
 from ..database import get_db
 from ..db_models import Annotation, Frame, User, Video
 from ..hoof_validation import (
@@ -135,7 +135,7 @@ def _human_y(frames: list, ann_by_frame: dict, use_box: bool) -> dict[str, dict[
     return human_y
 
 
-@router.get("/api/validation/hooves/{job_id}")
+@router.get("/api/validation/hooves/{job_id}", dependencies=[Depends(require_job_access)])
 async def get_hoof_validation(job_id: str, db: AsyncSession = Depends(get_db)) -> dict:
     """Prüfabschnitte, Fortschritt je Abschnitt und – ab 80 % je Abschnitt – der Vergleich
     (je Abschnitt; gesamt, sobald alle Abschnitte so weit sind)."""

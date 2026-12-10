@@ -1,4 +1,4 @@
-import { useState, useCallback, Component } from 'react'
+import { useState, useCallback, useEffect, Component } from 'react'
 import type { ReactNode, ErrorInfo } from 'react'
 import { useTranslation } from 'react-i18next'
 import UploadZone from './components/UploadZone'
@@ -13,7 +13,11 @@ import GaitSegmentBar from './components/GaitSegmentBar'
 import RecordingGuide from './components/RecordingGuide'
 import AdminPanel from './components/AdminPanel'
 import VideoActions from './components/VideoActions'
-import type { UploadResponse, VideoEntry } from './types'
+import AuthScreen from './components/AuthScreen'
+import UserMenu from './components/UserMenu'
+import { getAdminAccess, getAuthStatus } from './api/client'
+import { onUnauthorized } from './auth'
+import type { AuthStatus, CurrentUser, UploadResponse, VideoEntry } from './types'
 
 class DetailErrorBoundary extends Component<
   { children: ReactNode },
@@ -62,6 +66,56 @@ export default function App() {
   const [seekTarget, setSeekTarget]       = useState<{ ms: number; seq: number } | undefined>()
   const [detailFps, setDetailFps]         = useState<number | undefined>()
 
+  // Anmeldung: null = Status lädt noch
+  const [auth, setAuth]                   = useState<AuthStatus | null>(null)
+  const [authError, setAuthError]         = useState(false)
+
+  const loadAuth = useCallback(() => {
+    setAuthError(false)
+    getAuthStatus()
+      .then(async (s) => {
+        // Notfall-Zugang (LOCAL_ADMIN=true, Anfrage von diesem Rechner): ohne Login
+        // wie im lokalen Betrieb weiterarbeiten, damit ein Admin Passwörter zurücksetzen kann.
+        if (s.auth_required && !s.user && !s.needs_setup) {
+          const access = await getAdminAccess(true).catch(() => null)
+          if (access?.is_admin && access.mode === 'local') return { ...s, auth_required: false }
+        }
+        return s
+      })
+      .then(setAuth)
+      .catch(() => setAuthError(true))
+  }, [])
+
+  useEffect(() => { loadAuth() }, [loadAuth])
+
+  const resetView = useCallback(() => {
+    setScreen('home'); setSelectedVideo(null); setActiveJob(null)
+  }, [])
+
+  // Zentrale 401-Behandlung: Sitzung abgelaufen o. ä. → Status neu laden (zeigt ggf. den Login)
+  useEffect(() => onUnauthorized(loadAuth), [loadAuth])
+
+  const handleSignedIn = (user: CurrentUser) => {
+    resetView()
+    setAuth(a => ({ needs_setup: false, auth_required: a?.auth_required ?? true, user }))
+  }
+
+  const handleLoggedOut = () => {
+    resetView()
+    loadAuth()
+  }
+
+  const user = auth?.user ?? null
+  // Ohne Anmeldepflicht (lokaler Betrieb) bleibt der Admin-Bereich wie bisher erreichbar;
+  // das AdminPanel prüft die Berechtigung selbst.
+  const showAdminNav = !!user?.is_admin || (auth !== null && !auth.auth_required && !user)
+  const gate: 'loading' | 'error' | 'setup' | 'login' | 'app' =
+    authError ? 'error'
+      : auth === null ? 'loading'
+      : auth.needs_setup ? 'setup'
+      : auth.auth_required && !user ? 'login'
+      : 'app'
+
   const doSeek = useCallback((ms: number) => {
     setSeekTarget(prev => ({ ms, seq: (prev?.seq ?? 0) + 1 }))
   }, [])
@@ -105,7 +159,7 @@ export default function App() {
               <p className="text-gletscherblau text-xs">{t('app_screen.logoSubtitle')}</p>
             </div>
           </button>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-3 flex-wrap justify-end">
             <a
               href="/docs/"
               target="_blank"
@@ -115,7 +169,7 @@ export default function App() {
             >
               Docs
             </a>
-            <button
+            {gate === 'app' && showAdminNav && <button
               onClick={() => setScreen(s => s === 'admin' ? 'home' : 'admin')}
               className={[
                 'text-xs px-3 py-1.5 rounded-lg transition-colors',
@@ -125,7 +179,8 @@ export default function App() {
               ].join(' ')}
             >
               {t('app_screen.navAdmin')}
-            </button>
+            </button>}
+            {gate === 'app' && user && <UserMenu user={user} onLoggedOut={handleLoggedOut} />}
             <LanguageSwitcher />
             <span className="text-geysirweiss/55 text-xs font-mono">v1.1</span>
           </div>
@@ -135,8 +190,26 @@ export default function App() {
       {/* ── Hauptinhalt ── */}
       <main id="main-content" className="flex-1 flex flex-col items-center px-6 pt-8 pb-16 gap-8">
 
+        {/* Anmeldung: Status lädt / Fehler / Ersteinrichtung / Login */}
+        {gate === 'loading' && (
+          <p role="status" className="text-geysirweiss/60 text-sm mt-16">{t('common.loading')}</p>
+        )}
+        {gate === 'error' && (
+          <div role="alert" className="mt-16 text-center space-y-3">
+            <p className="text-flaggenrot-text text-sm">{t('admin.errorNetwork')}</p>
+            <button onClick={loadAuth} className="text-xs px-3 py-1.5 rounded-lg border border-gletscherblau/40 text-gletscherblau hover:bg-gletscherblau/10 transition-colors">
+              {t('auth.retry')}
+            </button>
+          </div>
+        )}
+        {(gate === 'setup' || gate === 'login') && (
+          <div className="w-full mt-8">
+            <AuthScreen mode={gate} onDone={handleSignedIn} />
+          </div>
+        )}
+
         {/* Video-Detail-Screen */}
-        {screen === 'video-detail' && selectedVideo && (
+        {gate === 'app' && screen === 'video-detail' && selectedVideo && (
           <DetailErrorBoundary>
           <div className="w-full max-w-4xl mx-auto">
             {/* Breadcrumb + Meta: kompakt über dem Player */}
@@ -236,7 +309,7 @@ export default function App() {
         )}
 
         {/* Hauptseite: Upload + aktiver Job + Bibliothek */}
-        {screen === 'home' && (
+        {gate === 'app' && screen === 'home' && (
           <>
             {!activeJob && (
               <>
@@ -282,8 +355,8 @@ export default function App() {
         )}
 
         {/* Admin-Screen */}
-        {screen === 'admin' && (
-          <div className="w-full max-w-xl mx-auto space-y-4">
+        {gate === 'app' && screen === 'admin' && showAdminNav && (
+          <div className="w-full max-w-2xl mx-auto space-y-4">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => { setScreen('home'); window.scrollTo({ top: 0, behavior: 'instant' }) }}
@@ -295,7 +368,7 @@ export default function App() {
                 {t('app_screen.navAdmin')}
               </h2>
             </div>
-            <AdminPanel onReset={() => { setActiveJob(null); setSelectedVideo(null); setScreen('home') }} />
+            <AdminPanel currentUserId={user?.id ?? null} onReset={resetView} />
           </div>
         )}
 

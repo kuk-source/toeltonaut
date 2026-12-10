@@ -454,7 +454,8 @@ output:
     <section id="security" class="section-anchor">
       <h2>Sicherheit</h2>
       <ul>
-        <li><strong>Auth:</strong> JWT HS256, 24h Gültigkeit, Bcrypt-Passwort-Hashing</li>
+        <li><strong>Auth:</strong> JWT HS256 im httpOnly-Cookie <code>toeltonaut_session</code> (SameSite=Lax; Bearer-Header für Skripte), 24h Gültigkeit, Bcrypt-Passwort-Hashing. Login-Pflicht über <code>AUTH_REQUIRED</code> (docker-compose: an) als globale FastAPI-Dependency.</li>
+        <li><strong>Rollenmodell:</strong> zwei Rollen in <code>users.is_admin</code> (Alembic 0007). <em>Admin</em>: alle Videos, Benutzerverwaltung (<code>/api/admin/users</code>), Backup/Import/Leeren. <em>Standardbenutzer</em>: nur eigene Videos (<code>videos.user_id</code>), geprüft per <code>core.require_job_access</code> auf allen <code>{job_id}</code>-Routen und gefiltert in Liste/Stats/Lern-Status. Erster Admin über <code>POST /api/auth/setup</code> (nur ohne Benutzer, nur lokal), weitere Benutzer legt der Admin an; Selbstregistrierung nur mit <code>ALLOW_REGISTRATION</code>. <code>LOCAL_ADMIN</code> = Notfall-Zugang von diesem Rechner (Standard aus).</li>
         <li><strong>Dateiuploads:</strong> Nur bekannte Video-Endungen (<code>.mp4 .mov .avi .mkv .webm</code>), max. 4 GB</li>
         <li><strong>DSGVO:</strong> Account-Löschung löscht alle Videos, Frames, Keypoints und Annotationen per CASCADE; Export für Trainingsdaten nur mit expliziter Zustimmung (<code>training_consent</code>)</li>
         <li><strong>CORS:</strong> Konfigurierbar via <code>CORS_ORIGINS</code> Umgebungsvariable (Standard: <code>http://localhost:5173,http://localhost:3000</code>) – in Produktion auf die eigene Domain setzen</li>

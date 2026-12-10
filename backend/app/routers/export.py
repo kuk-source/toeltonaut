@@ -10,14 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..coco_export import _COCO_KEYPOINT_NAMES, _build_coco_zip
 from ..job_store import get_job
-from ..core import _require_job_id
+from ..core import _require_job_id, require_job_access
 from ..database import get_db
 from ..db_models import Annotation, Frame, Keypoint
 
 router = APIRouter()
 
 
-@router.get("/api/training/export/{job_id}")
+@router.get("/api/training/export/{job_id}", dependencies=[Depends(require_job_access)])
 async def export_coco(
     job_id: str,
     db: AsyncSession = Depends(get_db),
@@ -135,7 +135,7 @@ async def export_coco(
     )
 
 
-@router.get("/api/export/{job_id}")
+@router.get("/api/export/{job_id}", dependencies=[Depends(require_job_access)])
 async def export_job_keypoints(
     job_id: str,
     db: AsyncSession = Depends(get_db),
@@ -242,7 +242,7 @@ async def export_job_keypoints(
     )
 
 
-@router.get("/api/export-coco/{job_id}")
+@router.get("/api/export-coco/{job_id}", dependencies=[Depends(require_job_access)])
 async def export_coco_zip(
     job_id: str,
     db: AsyncSession = Depends(get_db),

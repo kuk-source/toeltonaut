@@ -12,6 +12,8 @@ export interface ActionMenuItem {
   title?: string
   /** Destruktive Aktion: wird unten, abgesetzt und in Flaggenrot dargestellt */
   destructive?: boolean
+  /** Nicht verfügbar: bleibt fokussierbar (aria-disabled), löst aber nichts aus */
+  disabled?: boolean
 }
 
 interface Props {
@@ -98,9 +100,11 @@ export default function ActionMenu({ label, ariaLabel, items, buttonId }: Props)
     }
   }
 
-  const itemClass = (destructiveItem: boolean) => [
+  const itemClass = (destructiveItem: boolean, disabledItem: boolean) => [
     'block w-full text-left text-sm px-3 py-2 rounded-md transition-colors focus:outline-none focus-visible:ring-1',
-    destructiveItem
+    disabledItem
+      ? 'text-geysirweiss/50 cursor-not-allowed focus:bg-geysirweiss/5 focus-visible:ring-geysirweiss/30'
+      : destructiveItem
       ? 'text-flaggenrot-text hover:bg-flaggenrot/15 focus:bg-flaggenrot/15 focus-visible:ring-flaggenrot-text/60'
       : 'text-geysirweiss/80 hover:bg-geysirweiss/10 hover:text-geysirweiss focus:bg-geysirweiss/10 focus:text-geysirweiss focus-visible:ring-gletscherblau/60',
   ].join(' ')
@@ -111,7 +115,8 @@ export default function ActionMenu({ label, ariaLabel, items, buttonId }: Props)
       role: 'menuitem' as const,
       tabIndex: -1,
       title: item.title,
-      className: itemClass(!!item.destructive),
+      className: itemClass(!!item.destructive, !!item.disabled),
+      'aria-disabled': item.disabled || undefined,
     }
     const setRef = (el: HTMLElement | null) => { itemRefs.current[idx] = el }
     if (item.href) {
@@ -133,7 +138,7 @@ export default function ActionMenu({ label, ariaLabel, items, buttonId }: Props)
         key={item.key}
         ref={setRef}
         type="button"
-        onClick={() => { close(true); item.onSelect?.() }}
+        onClick={() => { if (item.disabled) return; close(true); item.onSelect?.() }}
         {...common}
       >
         {item.label}

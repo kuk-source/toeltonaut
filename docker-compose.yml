@@ -35,10 +35,15 @@ services:
       - MODELS_DIR=/data/models
       - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER:-toeltonaut}:${POSTGRES_PASSWORD:-toeltonaut-dev}@db:5432/${POSTGRES_DB:-toeltonaut}
       - SECRET_KEY=${SECRET_KEY:?SECRET_KEY fehlt – in .env setzen (siehe .env.example)}
+      # Bootstrap: diese Konten werden beim Start Admin (Rollen sonst in der Benutzerverwaltung)
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
-      # Kein Login im Frontend: Anfragen von diesem Rechner (Loopback/Docker-Bridge)
-      # gelten ohne Token als Admin. Bei BIND_ADDR=0.0.0.0 bleibt das LAN ausgesperrt.
-      - LOCAL_ADMIN=${LOCAL_ADMIN:-true}
+      # Login-Pflicht für die API (erster Admin: Setup-Seite, nur von diesem Rechner)
+      - AUTH_REQUIRED=${AUTH_REQUIRED:-true}
+      # Selbstregistrierung erlauben (Standard aus – Benutzer legt ein Admin an)
+      - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-false}
+      # Notfall-Zugang (Passwort vergessen): true = Anfragen von diesem Rechner
+      # (Loopback/Docker-Bridge, nicht LAN) gelten ohne Anmeldung als Admin.
+      - LOCAL_ADMIN=${LOCAL_ADMIN:-false}
     depends_on:
       db:
         condition: service_healthy

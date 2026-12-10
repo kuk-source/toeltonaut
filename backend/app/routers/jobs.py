@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth import get_optional_user, get_optional_user_or_local
+from ..auth import get_optional_user, get_optional_user_or_local, is_admin
 from ..config import MAX_UPLOAD_MB, OUTPUTS_DIR, UPLOADS_DIR
 from ..database import get_db
 from ..db_models import Annotation, Frame, Keypoint, User, Video
@@ -24,7 +24,7 @@ from ..disciplines import DISCIPLINES, ROUNDS, normalize_discipline, normalize_r
 from ..job_store import get_job, list_jobs
 from ..original_video import frame_jpeg, image_stride, original_path
 from .. import job_store
-from ..core import ALLOWED_ANGLES, ALLOWED_EXTENSIONS, ALLOWED_GAITS, _enqueue, _normalize_angle, _normalize_gait, _output_stride, _queued_status_message, _probe_video, _require_job_id, _require_owner, logger
+from ..core import ALLOWED_ANGLES, ALLOWED_EXTENSIONS, ALLOWED_GAITS, _enqueue, _normalize_angle, _normalize_gait, _output_stride, _queued_status_message, _probe_video, _require_job_id, _require_owner, can_see, logger, require_job_access
 
 router = APIRouter()
 
@@ -121,7 +121,7 @@ async def upload_video(
     return UploadResponse(job_id=job_id, filename=file.filename or "video")
 
 
-@router.get("/api/status/{job_id}", response_model=JobStatus)
+@router.get("/api/status/{job_id}", response_model=JobStatus, dependencies=[Depends(require_job_access)])
 async def get_status(job_id: str, db: AsyncSession = Depends(get_db)) -> JobStatus:
     _require_job_id(job_id)
     job = await get_job(db, job_id)
@@ -151,8 +151,12 @@ async def get_status(job_id: str, db: AsyncSession = Depends(get_db)) -> JobStat
 
 
 @router.get("/api/videos", response_model=List[VideoListItem])
-async def list_videos(db: AsyncSession = Depends(get_db)) -> List[VideoListItem]:
-    snapshot = await list_jobs(db)
+async def list_videos(
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_optional_user_or_local),
+) -> List[VideoListItem]:
+    admin = await is_admin(user, db)
+    snapshot = [j for j in await list_jobs(db) if can_see(user, admin, j.user_id)]
 
     # Annotierte Job-IDs in einer Batch-Abfrage ermitteln
     job_ids = [j.job_id for j in snapshot]
@@ -196,7 +200,7 @@ async def list_videos(db: AsyncSession = Depends(get_db)) -> List[VideoListItem]
     ]
 
 
-@router.get("/api/download/{job_id}")
+@router.get("/api/download/{job_id}", dependencies=[Depends(require_job_access)])
 async def download_result(job_id: str, db: AsyncSession = Depends(get_db)) -> FileResponse:
     _require_job_id(job_id)
     job = await get_job(db, job_id)
@@ -284,8 +288,12 @@ async def update_job_metadata(
 
 
 @router.get("/api/stats", response_model=AppStats)
-async def get_stats(db: AsyncSession = Depends(get_db)) -> AppStats:
-    snapshot = await list_jobs(db)
+async def get_stats(
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_optional_user_or_local),
+) -> AppStats:
+    admin = await is_admin(user, db)
+    snapshot = [j for j in await list_jobs(db) if can_see(user, admin, j.user_id)]
 
     total_videos = len(snapshot)
     done_videos = sum(1 for j in snapshot if j.status == "done")
@@ -439,7 +447,7 @@ async def reanalyse_job(
     }
 
 
-@router.get("/api/frame/{job_id}/{frame_nr}")
+@router.get("/api/frame/{job_id}/{frame_nr}", dependencies=[Depends(require_job_access)])
 async def get_frame(job_id: str, frame_nr: int, db: AsyncSession = Depends(get_db)) -> Response:
     """Extrahiert einen Frame aus dem Output-Video und gibt ihn als JPEG zurück."""
     _require_job_id(job_id)
@@ -487,7 +495,7 @@ async def get_frame(job_id: str, frame_nr: int, db: AsyncSession = Depends(get_d
     return Response(content=buf.tobytes(), media_type="image/jpeg")
 
 
-@router.get("/api/keypoints/{job_id}/{frame_nr}", response_model=FrameKeypoints)
+@router.get("/api/keypoints/{job_id}/{frame_nr}", response_model=FrameKeypoints, dependencies=[Depends(require_job_access)])
 async def get_frame_keypoints(
     job_id: str,
     frame_nr: int,

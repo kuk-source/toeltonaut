@@ -12,7 +12,8 @@ from fastapi.responses import Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..auth import require_admin
+from ..auth import get_optional_user_or_local, is_admin, require_admin
+from ..core import video_scope
 from ..database import get_db
 from ..db_models import Annotation, Frame, Keypoint, User, Video
 from ..models import LearningStatus
@@ -23,21 +24,36 @@ router = APIRouter()
 
 
 @router.get("/api/learning-status", response_model=LearningStatus)
-async def get_learning_status(db: AsyncSession = Depends(get_db)) -> LearningStatus:
-    """Übersicht über den Lern-Loop: Frames, Annotationen, Pose-Modell."""
-    total_videos = (await db.execute(select(func.count()).select_from(Video))).scalar_one()
+async def get_learning_status(
+    db: AsyncSession = Depends(get_db),
+    user=Depends(get_optional_user_or_local),
+) -> LearningStatus:
+    """Übersicht über den Lern-Loop: Frames, Annotationen, Pose-Modell.
+    Standardbenutzer sehen nur die Zahlen ihrer eigenen Videos."""
+    scope = video_scope(user, await is_admin(user, db))
+
+    def scoped(stmt, *, via_frame: bool = False, via_video: bool = False):
+        if scope is None:
+            return stmt
+        if via_frame:
+            stmt = stmt.join(Frame, Annotation.frame_id == Frame.id)
+        if via_frame or via_video:
+            stmt = stmt.join(Video, Frame.video_id == Video.job_id)
+        return stmt.where(scope)
+
+    total_videos = (await db.execute(
+        scoped(select(func.count()).select_from(Video)))).scalar_one()
     training_videos = (await db.execute(
-        select(func.count()).select_from(Video)
-        .where(Video.training_consent == True)
+        scoped(select(func.count()).select_from(Video).where(Video.training_consent == True))
     )).scalar_one()
-    total_frames = (await db.execute(select(func.count()).select_from(Frame))).scalar_one()
+    total_frames = (await db.execute(
+        scoped(select(func.count()).select_from(Frame), via_video=True))).scalar_one()
     annotated_frames = (await db.execute(
-        select(func.count()).select_from(Annotation)
-    )).scalar_one()
+        scoped(select(func.count()).select_from(Annotation), via_frame=True))).scalar_one()
 
     gait_rows = (await db.execute(
-        select(Video.gait_detected, func.count(Video.job_id))
-        .where(Video.gait_detected.isnot(None))
+        scoped(select(Video.gait_detected, func.count(Video.job_id))
+               .where(Video.gait_detected.isnot(None)))
         .group_by(Video.gait_detected)
     )).all()
     gait_distribution = {row[0]: row[1] for row in gait_rows}
