@@ -100,6 +100,9 @@
           <li><strong>Landesfarben sichtbar:</strong> Kopfzeile, Footer und Primärbuttons in sattem Flaggenblau; Weiß-Rot-Weiß-„Kreuzarm“ unter dem Header; Kreuzprofil (Blau-Weiß-Rot-Weiß-Blau) als Kartenkante und vor Abschnittsüberschriften; stilisiertes nordisches Kreuz als Wasserzeichen hinter dem Pferde-Logo.</li>
           <li><strong>Landschaft ohne Bilder:</strong> statisches Nordlicht, dezentes Basalt-Sechseckraster, Berg-/Gletscher-Silhouette über dem Footer (Inline-SVG/CSS, <code>IslandMotifs.tsx</code>). Upload-Feld mit eigenem Symbol statt Emoji.</li>
           <li><strong>Farbsemantik geschärft:</strong> aktiver Admin-Tab nicht mehr rot; Galopp im Gangartbalken in „Sander“ statt Flaggenrot. Neue Tokens <code>islandblau-hell</code>, <code>islandblau-tief</code>, <code>sander</code>. Alle neuen Textkombinationen ≥ 4,5:1, Details unter <a href="architecture.html#design">Architektur → Design-System</a>.</li>
+          <li><strong>Einheitliche Gangartfarben</strong> (<code>frontend/src/gaitColors.ts</code>) in Gangartbalken, Statistik, Fortschrittsanzeige und Video-Einblendung (bisher dort immer Grün): Tölt Nordlicht, Trab Gletscherblau, Schritt Fjordblau (<code>#4F8BDB</code>, als Schrift <code>#6FA8E8</code>), Galopp Sander, Rennpass Lupine (<code>#B48EE0</code>). Alle Flächen ≥ 3:1 gegen Lavagestein, Schrift ≥ 4,5:1.</li>
+          <li><strong>Eingabefelder:</strong> Rahmen in neuem Token <code>feldrand</code> (<code>#7A8094</code>, 3,5:1 gegen Lavagestein statt 1,6:1).</li>
+          <li><strong>Mobil:</strong> Kopfzeile bleibt einzeilig – Untertitel, Version und Admin-Badge erst ab Tablet-Breite, E-Mail im Benutzermenü gekürzt.</li>
         </ul>
 
         <h4 class="text-green">Anmeldung mit Rollen Admin/Standard (Dezember 2026)</h4>

@@ -125,7 +125,7 @@ export default function AdminPanel({ onReset, currentUserId = null }: Props) {
               value={importCategory}
               onChange={(e) => setImportCategory(e.target.value)}
               disabled={importLoading}
-              className="bg-vulkan border border-lava/60 text-geysirweiss text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-gletscherblau/60 disabled:opacity-50"
+              className="bg-vulkan border border-feldrand text-geysirweiss text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-gletscherblau/60 disabled:opacity-50"
             >
               {WIKIMEDIA_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
@@ -143,7 +143,7 @@ export default function AdminPanel({ onReset, currentUserId = null }: Props) {
               value={importMaxImages}
               onChange={(e) => setImportMaxImages(Math.max(1, Math.min(200, Number(e.target.value))))}
               disabled={importLoading}
-              className="bg-vulkan border border-lava/60 text-geysirweiss text-sm rounded-lg px-3 py-2 w-28 focus:outline-none focus:border-gletscherblau/60 disabled:opacity-50"
+              className="bg-vulkan border border-feldrand text-geysirweiss text-sm rounded-lg px-3 py-2 w-28 focus:outline-none focus:border-gletscherblau/60 disabled:opacity-50"
             />
           </div>
 

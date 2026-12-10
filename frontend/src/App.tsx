@@ -147,20 +147,20 @@ export default function App() {
 
       {/* ── Header ── */}
       <header className="island-header sticky top-0 z-10 shadow-lg shadow-black/30">
-        <div className="max-w-4xl mx-auto px-6 py-3.5 flex items-center gap-4">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center gap-3 sm:gap-4">
           <button
             onClick={() => { setScreen('home'); setSelectedVideo(null); setActiveJob(null); window.scrollTo({ top: 0, behavior: 'instant' }) }}
-            className="flex items-center gap-4 group"
+            className="flex items-center gap-3 sm:gap-4 group shrink-0"
           >
-            <img src={HORSE_SVG} alt={t('app_screen.logoAlt')} className="h-10 w-auto drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] group-hover:brightness-110 transition" />
+            <img src={HORSE_SVG} alt={t('app_screen.logoAlt')} className="h-8 sm:h-10 w-auto drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] group-hover:brightness-110 transition" />
             <div className="text-left">
               <h1 className="text-geysirweiss font-semibold text-xl leading-tight tracking-tight">
                 Töltonaut
               </h1>
-              <p className="text-gletscherblau text-xs group-hover:text-geysirweiss transition-colors">{t('app_screen.logoSubtitle')}</p>
+              <p className="hidden sm:block text-gletscherblau text-xs group-hover:text-geysirweiss transition-colors">{t('app_screen.logoSubtitle')}</p>
             </div>
           </button>
-          <div className="ml-auto flex items-center gap-3 flex-wrap justify-end">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3 flex-wrap justify-end min-w-0">
             <a
               href="/docs/"
               target="_blank"
@@ -183,7 +183,7 @@ export default function App() {
             </button>}
             {gate === 'app' && user && <UserMenu user={user} onLoggedOut={handleLoggedOut} />}
             <LanguageSwitcher />
-            <span className="text-geysirweiss/75 text-xs font-mono">v1.1</span>
+            <span className="hidden sm:inline text-geysirweiss/75 text-xs font-mono">v1.1</span>
           </div>
         </div>
         {/* Waagerechter Kreuzarm der Flagge als Abschluss der blauen Kopfzeile */}

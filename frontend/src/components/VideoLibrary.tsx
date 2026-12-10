@@ -325,7 +325,7 @@ export default function VideoLibrary({ onSelect }: Props) {
         <select
           value={sortBy}
           onChange={e => setSortBy(e.target.value as SortOption)}
-          className="text-xs bg-lava border border-lava/60 text-geysirweiss/70 rounded-lg px-2 py-1 focus:outline-none focus:border-gletscherblau/40 cursor-pointer"
+          className="text-xs bg-lava border border-feldrand text-geysirweiss/70 rounded-lg px-2 py-1 focus:outline-none focus:border-gletscherblau/40 cursor-pointer"
         >
           {SORT_OPTIONS.map(o => (
             <option key={o.value} value={o.value}>{t(o.labelKey)}</option>
@@ -339,7 +339,7 @@ export default function VideoLibrary({ onSelect }: Props) {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder={t('library.searchPlaceholder')}
-            className="text-xs bg-lava border border-lava/60 text-geysirweiss/80 placeholder-geysirweiss/50 rounded-lg pl-2.5 pr-6 py-1 w-36 focus:outline-none focus:border-gletscherblau/40 focus:w-44 transition-all"
+            className="text-xs bg-lava border border-feldrand text-geysirweiss/80 placeholder-geysirweiss/50 rounded-lg pl-2.5 pr-6 py-1 w-36 focus:outline-none focus:border-gletscherblau/40 focus:w-44 transition-all"
           />
           {search !== '' && (
             <button

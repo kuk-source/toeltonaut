@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getFrameKeypoints } from '../api/client'
 import type { KeypointEntry } from '../types'
+import { gaitColor } from '../gaitColors'
 
 interface VideoPlayerProps {
   jobId: string
@@ -127,7 +128,7 @@ function drawGaitOverlay(
 ) {
   const b = getVideoRenderBounds(video)
   const lines: { text: string; color: string; bold: boolean }[] = []
-  if (gait)            lines.push({ text: gait,                               color: '#00C896', bold: true })
+  if (gait)            lines.push({ text: gait,                               color: gaitColor(gait).hex, bold: true })
   if (horseName)       lines.push({ text: horseName,                          color: '#F0F4F8', bold: false })
   if (speedMs != null) lines.push({ text: `≈ ${(speedMs * 3.6).toFixed(1)} km/h`, color: '#A8D8EA', bold: false })
   if (!lines.length) return
@@ -521,7 +522,7 @@ export default function VideoPlayer({ jobId, onTimeUpdate, seekToMs, fps, horseN
               <input
                 type="number"
                 value={frameInputVal}
-                className="bg-vulkan text-gletscherblau font-mono text-center rounded outline-none border border-gletscherblau/40"
+                className="bg-vulkan text-gletscherblau font-mono text-center rounded outline-none border border-gletscherblau/60"
                 style={{ width: '64px', fontSize: '12px', padding: '1px 4px', marginTop: '2px' }}
                 onChange={e => setFrameInputVal(e.target.value)}
                 onBlur={() => {

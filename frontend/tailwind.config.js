@@ -19,6 +19,14 @@ export default {
         // Sander (Schwemmsand-Ebene): neutrale Datenfarbe, z. B. Galopp im Gangartbalken –
         // damit Flaggenrot ausschließlich „Fehler“ bedeutet
         sander:        '#D9A55B',
+        // Fjordblau: Datenfarbe Schritt (3,9:1 gegen Lavagestein, Vulkanschwarz-Text darauf 4,9:1)
+        fjordblau:     '#4F8BDB',
+        // Fjordblau hell: Schritt als Schrift auf dunklem Grund (5,5:1 gegen Lavagestein)
+        'fjordblau-hell': '#6FA8E8',
+        // Lupine: Datenfarbe Rennpass (5,1:1 gegen Lavagestein, Vulkanschwarz-Text darauf 6,4:1)
+        lupine:        '#B48EE0',
+        // Feldrand: Rahmen von Eingabefeldern (3,45:1 gegen Lavagestein, 4,3:1 gegen Vulkanschwarz)
+        feldrand:      '#7A8094',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],

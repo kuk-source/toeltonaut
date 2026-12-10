@@ -24,6 +24,8 @@ interface Props {
   items: ActionMenuItem[]
   /** DOM-ID des Auslöse-Buttons – erlaubt, den Fokus später gezielt zurückzugeben */
   buttonId?: string
+  /** Zusätzliche Klassen für den Text des Auslöse-Buttons (z. B. Kürzen auf schmalen Bildschirmen) */
+  labelClassName?: string
 }
 
 /**
@@ -31,7 +33,7 @@ interface Props {
  * Enter/Space/Pfeil öffnet, Pfeiltasten/Home/End navigieren, Esc schließt und gibt
  * den Fokus an den Button zurück, Tab oder Klick außerhalb schließt.
  */
-export default function ActionMenu({ label, ariaLabel, items, buttonId }: Props) {
+export default function ActionMenu({ label, ariaLabel, items, buttonId, labelClassName }: Props) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -165,7 +167,7 @@ export default function ActionMenu({ label, ariaLabel, items, buttonId }: Props)
             : 'border-geysirweiss/20 text-geysirweiss/70 hover:border-gletscherblau/50 hover:text-gletscherblau',
         ].join(' ')}
       >
-        {label}
+        <span className={labelClassName}>{label}</span>
         <span aria-hidden="true" className="text-[10px] leading-none">▾</span>
       </button>
 

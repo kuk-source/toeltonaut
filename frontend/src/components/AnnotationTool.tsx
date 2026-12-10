@@ -1370,7 +1370,7 @@ export default function AnnotationTool({ jobId, onClose, initialFrame = 0 }: Pro
                       ;(e.target as HTMLInputElement).blur()
                     }
                   }}
-                  className="min-w-0 w-full flex-1 bg-vulkan text-geysirweiss text-sm rounded-lg px-3 py-1.5 border border-geysirweiss/20 focus:outline-none focus:border-gletscherblau text-center tabular-nums"
+                  className="min-w-0 w-full flex-1 bg-vulkan text-geysirweiss text-sm rounded-lg px-3 py-1.5 border border-feldrand focus:outline-none focus:border-gletscherblau text-center tabular-nums"
                 />
                 <button
                   onClick={() => goToFrame(frameNr + FRAME_STEP)}

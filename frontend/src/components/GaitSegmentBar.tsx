@@ -2,29 +2,11 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getGaitSegments } from '../api/client'
 import type { GaitSegment } from '../types'
+import { gaitColor } from '../gaitColors'
 
 interface Props {
   jobId: string
   onSeek?: (ms: number) => void
-}
-
-const GAIT_COLORS: Record<string, string> = {
-  'Tölt':     'bg-nordlicht',
-  'Trab':     'bg-gletscherblau',
-  'Schritt':  'bg-islandblau-hell',
-  // Galopp bewusst nicht Flaggenrot: Rot bedeutet in Timeline/Score-Karten „Fehler“
-  'Galopp':   'bg-sander',
-  'Rennpass': 'bg-purple-500',
-  'Gemischt': 'bg-geysirweiss/40',
-  'Unbekannt':'bg-lava',
-}
-
-const GAIT_TEXT: Record<string, string> = {
-  'Tölt':     'text-vulkan',
-  'Trab':     'text-vulkan',
-  'Schritt':  'text-geysirweiss',
-  'Galopp':   'text-vulkan',
-  'Rennpass': 'text-geysirweiss',
 }
 
 export default function GaitSegmentBar({ jobId, onSeek }: Props) {
@@ -74,8 +56,8 @@ export default function GaitSegmentBar({ jobId, onSeek }: Props) {
         <div className="px-4 pb-4 space-y-3">
           {isSingle ? (
             <span className={`inline-block px-3 py-1 rounded-full text-sm font-semibold
-              ${GAIT_COLORS[segments[0].gait] ?? 'bg-lava'}
-              ${GAIT_TEXT[segments[0].gait] ?? 'text-geysirweiss'}`}>
+              ${gaitColor(segments[0].gait).bg}
+              ${gaitColor(segments[0].gait).onBg}`}>
               {segments[0].gait}
             </span>
           ) : (
@@ -84,7 +66,7 @@ export default function GaitSegmentBar({ jobId, onSeek }: Props) {
               <div className="flex w-full h-8 rounded-lg overflow-hidden gap-px">
                 {segments.map((s, i) => {
                   const widthPct = ((s.end_ms - s.start_ms) / totalMs) * 100
-                  const color = GAIT_COLORS[s.gait] ?? 'bg-lava'
+                  const color = gaitColor(s.gait).bg
                   return (
                     <button
                       key={i}
@@ -100,7 +82,7 @@ export default function GaitSegmentBar({ jobId, onSeek }: Props) {
               {/* Legende */}
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {[...new Map(segments.map(s => [s.gait, s])).values()].map(s => {
-                  const color = GAIT_COLORS[s.gait] ?? 'bg-lava'
+                  const color = gaitColor(s.gait).bg
                   const frames = segments.filter(x => x.gait === s.gait).reduce((a, x) => a + x.frame_count, 0)
                   const totalFrames = segments.reduce((a, x) => a + x.frame_count, 0)
                   const pct = Math.round((frames / totalFrames) * 100)

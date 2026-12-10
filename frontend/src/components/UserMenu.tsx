@@ -26,12 +26,13 @@ export default function UserMenu({ user, onLoggedOut }: Props) {
   return (
     <div className="flex items-center gap-2">
       {user.is_admin && (
-        <span className="text-[11px] px-1.5 py-0.5 rounded border border-gletscherblau/40 text-gletscherblau">
+        <span className="hidden sm:inline text-[11px] px-1.5 py-0.5 rounded border border-gletscherblau/40 text-gletscherblau">
           {t('auth.adminBadge')}
         </span>
       )}
       <ActionMenu
         label={user.email}
+        labelClassName="block truncate max-w-[7.5rem] sm:max-w-[14rem]"
         ariaLabel={t('auth.userMenuLabel', { email: user.email })}
         items={[
           { key: 'pw', label: t('auth.changePassword'), onSelect: () => setShowPassword(true) },

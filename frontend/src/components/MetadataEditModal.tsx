@@ -13,7 +13,7 @@ interface Props {
 const GAIT_OPTIONS = ['', 'Tölt', 'Trab', 'Schritt', 'Galopp', 'Rennpass', 'Gemischt'] as const
 
 const inputClass =
-  'w-full bg-vulkan border border-lava rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau transition-colors'
+  'w-full bg-vulkan border border-feldrand rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau transition-colors'
 
 export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
   const { t } = useTranslation()

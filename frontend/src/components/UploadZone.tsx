@@ -123,7 +123,7 @@ export default function UploadZone({ onJobStarted }: Props) {
     if (file) readFile(file)
   }
 
-  const inputClass = 'w-full bg-vulkan border border-lava rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau transition-colors'
+  const inputClass = 'w-full bg-vulkan border border-feldrand rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau transition-colors'
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-4">

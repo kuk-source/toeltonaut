@@ -6,6 +6,7 @@ import TaktTimeline from './TaktTimeline'
 import GaitSegmentBar from './GaitSegmentBar'
 import ToltScoreCard from './ToltScoreCard'
 import RennpassScoreCard from './RennpassScoreCard'
+import { GAIT_COLORS } from '../gaitColors'
 import VideoPlayer from './VideoPlayer'
 import AnnotationTool from './AnnotationTool'
 
@@ -13,17 +14,6 @@ interface Props {
   jobId: string
   filename: string
   onReset: () => void
-}
-
-const GAIT_COLOR: Record<string, string> = {
-  Tölt:           'text-nordlicht',
-  Trab:           'text-gletscherblau',
-  Schritt:        'text-gletscherblau',
-  Galopp:         'text-gletscherblau',
-  Rennpass:       'text-gletscherblau',
-  Unbekannt:      'text-flaggenrot-text',
-  'Nicht erkannt':'text-geysirweiss/60',
-  '---':          'text-geysirweiss/60',
 }
 
 export default function JobProgress({ jobId, filename, onReset }: Props) {
@@ -74,7 +64,8 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
   const isDone  = job.status === 'done'
   const isError = job.status === 'error'
   const gaitKey = job.gait_detected ?? '---'
-  const gaitColor = GAIT_COLOR[gaitKey] ?? 'text-geysirweiss/60'
+  const gaitColor = GAIT_COLORS[gaitKey]?.text
+    ?? (gaitKey === 'Unbekannt' ? 'text-flaggenrot-text' : 'text-geysirweiss/60')
 
   return (
     <div className="w-full max-w-4xl mx-auto">

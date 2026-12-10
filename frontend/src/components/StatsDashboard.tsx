@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { VideoEntry } from '../types'
 import { gaitTranslationKey } from '../utils/gait'
+import { gaitColor } from '../gaitColors'
 
 interface Props {
   videos: VideoEntry[]
@@ -68,9 +69,7 @@ export default function StatsDashboard({ videos }: Props) {
         : '–',
       label: t('stats.topGait'),
       valueClass: stats.topGait
-        ? isToelt(stats.topGait)
-          ? 'text-nordlicht'
-          : 'text-gletscherblau'
+        ? gaitColor(stats.topGait).text
         : 'text-geysirweiss/60',
     },
     {
@@ -104,7 +103,7 @@ export default function StatsDashboard({ videos }: Props) {
               </span>
               <div className="flex-1 bg-vulkan/70 rounded-full h-1.5 overflow-hidden">
                 <div
-                  className={['h-full rounded-full transition-all', row.isToelt ? 'bg-nordlicht' : 'bg-gletscherblau/40'].join(' ')}
+                  className={['h-full rounded-full transition-all', gaitColor(row.gait).bg].join(' ')}
                   style={{ width: `${Math.round(row.pct * 100)}%` }}
                 />
               </div>

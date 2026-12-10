@@ -8,7 +8,7 @@ import { NordicCross } from './IslandMotifs'
 export const MIN_PASSWORD_LENGTH = 8
 
 export const inputClass =
-  'w-full bg-vulkan border border-geysirweiss/15 rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau focus:ring-1 focus:ring-gletscherblau/40 transition-colors'
+  'w-full bg-vulkan border border-feldrand rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau focus:ring-1 focus:ring-gletscherblau/40 transition-colors'
 export const labelClass = 'block text-geysirweiss/70 text-xs mb-1'
 export const primaryButtonClass =
   'w-full btn-primary font-medium py-2.5 rounded-lg text-sm'
