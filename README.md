@@ -32,7 +32,7 @@ Töltonaut analysiert Videos von Islandpferden und macht Tölt-Qualität messbar
 | Schicht | Technologie |
 |---|---|
 | Backend | Python 3.12 · FastAPI · Uvicorn |
-| ML | YOLOv8n (CPU-only) · DeepLabCut SuperAnimal-Quadruped HRNet-W32 via ONNX-Runtime |
+| ML | YOLOv8n (CPU-only) · DeepLabCut SuperAnimal-Quadruped HRNet-W32 via ONNX-Runtime (wählbar: HRNet-W48, RTMPose-m) |
 | Datenbank | PostgreSQL 16 · SQLAlchemy async · psycopg3 |
 | Video | OpenCV · imageio-ffmpeg · H.264 |
 | Frontend | React 18 · TypeScript · Vite · Tailwind CSS · react-i18next |
@@ -118,7 +118,8 @@ docker compose down -v
 ```yaml
 ai:
   model_path: "yolov8n.pt"     # YOLO-Pferdedetektor
-  pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"  # einziges Pose-Modell, kein Fallback
+  pose_model: superanimal_quadruped_hrnet_w32  # Pose-Backbone (Env POSE_MODEL hat Vorrang), kein Fallback
+  pose_model_dir: /app/models  # Ordner der ONNX-Dateien im Image
   yolo_conf: 0.3
   yolo_imgsz: 640
   vid_stride: auto             # auto = pro Video ≥ analysis_target_hz analysieren; Zahl = fester Stride
@@ -154,7 +155,9 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 | `OUTPUT_TTL_HOURS` | Auto-Delete nach N Stunden | `24` |
 | `UPLOAD_TTL_HOURS` | Upload-Datei nach Verarbeitung behalten (Videos mit `keep_original` ausgenommen) | `0` (sofort löschen) |
 | `GIT_SHA` | Build-Arg → Env: Code-Stand, erscheint als `scorer_version` in `/health` und Analyse-Antworten | `dev` |
-| `SUPERANIMAL_ONNX_SHA256` | Build-Arg (nur Dockerfile): erwartete SHA-256 der SuperAnimal-ONNX, Abweichung bricht den Build ab | im Dockerfile festgelegt |
+| `POSE_MODEL` | Pose-Backbone (überschreibt `ai.pose_model`): `superanimal_quadruped_hrnet_w32`, `superanimal_quadruped_hrnet_w48` oder `superanimal_quadruped_rtmpose_m` (Kurzform ohne Präfix geht auch). Fehlt das Modell → Analyse-Fehler, kein Fallback | leer → `superanimal_quadruped_hrnet_w32` |
+| `POSE_MODEL_DIR` | Ordner der Pose-ONNX-Dateien (überschreibt `ai.pose_model_dir`) | `/app/models` |
+| `SUPERANIMAL_ONNX_SHA256`, `SUPERANIMAL_W48_ONNX_SHA256`, `SUPERANIMAL_RTMPOSE_M_ONNX_SHA256` | Build-Args (nur Dockerfile): erwartete SHA-256 der drei SuperAnimal-ONNX, Abweichung bricht den Build ab | im Dockerfile festgelegt |
 | `VID_STRIDE` | Analyse-Stride: `auto` oder feste Zahl (überschreibt `config.yaml`) | `auto` |
 | `ANALYSIS_TARGET_HZ` | Mindest-Analyse-Rate bei `auto` | `50` |
 | `OUTPUT_TARGET_FPS` | Bildrate des Ausgabevideos | `30` |
@@ -165,14 +168,32 @@ Kopiere `.env.example` zu `.env` und passe die Werte an:
 
 ## Pose-Modell
 
-Das einzige Pose-Modell ist DeepLabCut SuperAnimal-Quadruped HRNet-W32. Es wird beim `docker compose build`
-in einer eigenen Build-Stufe nach ONNX exportiert, per SHA-256 geprüft (`SUPERANIMAL_ONNX_SHA256`) und ins
-Backend-Image gelegt – kein manuelles Nachinstallieren. Ist es nicht ladbar, endet die Analyse mit einem Fehler
-(kein stiller Fallback). MMPose, das Horse-10-Modell und der Reiter-Maskierer sind seit Dez 2026 entfernt.
+Pose-Modell ist DeepLabCut SuperAnimal-Quadruped (39 Keypoints → Horse-10-Schema). Standard ist das
+Backbone HRNet-W32; zum Vergleich auf den Huf-Validierungsframes sind zwei weitere Backbones aus demselben
+Modellpaket wählbar (gleiches Keypoint-Schema, gleiche Lizenz):
+
+| Name (`POSE_MODEL` / `videos.pose_model`) | Kopf | ONNX |
+|---|---|---|
+| `superanimal_quadruped_hrnet_w32` (Standard) | Heatmap, Sub-Pixel-Verfeinerung | 114 MB |
+| `superanimal_quadruped_hrnet_w48` | Heatmap + Location-Refinement | 255 MB |
+| `superanimal_quadruped_rtmpose_m` | SimCC (x/y-Verteilungen) | 58 MB |
+
+Alle drei werden beim `docker compose build` in einer eigenen Build-Stufe nach ONNX exportiert, per SHA-256
+geprüft und ins Backend-Image gelegt (nur ONNX, keine PyTorch-Checkpoints). Ist das gewählte Modell nicht
+ladbar, endet die Analyse mit einem Fehler (`PoseModelUnavailable`, kein stiller Fallback auf W32). Der Name
+des verwendeten Modells und die SHA-256 der Gewichte stehen je Analyse in `videos.pose_model`/`pose_model_sha256`.
+MMPose, das Horse-10-Modell und der Reiter-Maskierer sind seit Dez 2026 entfernt.
 
 | Config-Feld | Bedeutung |
 |---|---|
-| `ai.pose_model` | Pfad zur SuperAnimal-ONNX im Container |
+| `ai.pose_model` | Name des Backbones (siehe Tabelle; Env `POSE_MODEL` hat Vorrang). Alter Pfad zur `.onnx` geht weiter |
+| `ai.pose_model_dir` | Ordner der ONNX-Dateien im Container (Env `POSE_MODEL_DIR`) |
+
+Modellvergleich auf den korrigierten Huf-Validierungsframes eines Videos (schreibt nichts in die DB):
+
+```bash
+docker compose exec backend python scripts/compare_pose_models.py <job_id>
+```
 
 > **Lizenz:** Die SuperAnimal-Gewichte stehen unter „Modified MIT“ (nur akademisch/nicht-kommerziell,
 > siehe `backend/models/SUPERANIMAL_LICENSE.txt`). Das gebaute Image enthält eine konvertierte Kopie.
@@ -227,7 +248,7 @@ Töltonaut/
 │   │   ├── gait_detector.py     # Gangart-Erkennung
 │   │   ├── tolt_scorer.py       # Tölt-Scoring
 │   │   ├── rennpass_scorer.py   # Rennpass-Scoring
-│   │   ├── pose_factory.py      # lädt SuperAnimal (kein Fallback)
+│   │   ├── pose_factory.py      # lädt das gewählte SuperAnimal-Backbone (kein Fallback)
 │   │   ├── superanimal_estimator.py  # ONNX-Inferenz, Sub-Pixel-Dekodierung
 │   │   ├── timeseries.py        # gemeinsame Huf-Zeitreihe
 │   │   ├── hoof_validation.py   # Huf-Validierung

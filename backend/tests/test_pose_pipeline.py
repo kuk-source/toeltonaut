@@ -16,24 +16,29 @@ from app.superanimal_estimator import STRIDE, decode, file_sha256, refine_subpix
 @pytest.fixture
 def fresh_factory(monkeypatch):
     monkeypatch.setattr(pose_factory, "_estimator", None)
+    monkeypatch.setattr(pose_factory, "_estimators", {})
     yield
     pose_factory._estimator = None
 
 
-def _cfg(monkeypatch, path):
-    monkeypatch.setattr(pose_factory, "get_ai_config", lambda: SimpleNamespace(pose_model=path))
+def _cfg(monkeypatch, path, model_dir=None):
+    monkeypatch.setattr(pose_factory, "get_ai_config",
+                        lambda: SimpleNamespace(pose_model=path, pose_model_dir=model_dir))
+
+
+W32 = "superanimal_quadruped_hrnet_w32.onnx"
 
 
 def test_factory_missing_model_raises_instead_of_fallback(monkeypatch, tmp_path, fresh_factory):
     monkeypatch.setitem(sys.modules, "onnxruntime", types.ModuleType("onnxruntime"))
-    _cfg(monkeypatch, str(tmp_path / "fehlt.onnx"))
-    with pytest.raises(pose_factory.PoseModelUnavailable, match="SuperAnimal nicht ladbar"):
+    _cfg(monkeypatch, str(tmp_path / W32))
+    with pytest.raises(pose_factory.PoseModelUnavailable, match="nicht vorhanden"):
         pose_factory.get_pose_estimator()
     assert pose_factory._estimator is None   # kein Ersatz-Estimator gemerkt
 
 
 def test_factory_broken_runtime_raises(monkeypatch, tmp_path, fresh_factory):
-    model = tmp_path / "m.onnx"
+    model = tmp_path / W32
     model.write_bytes(b"onnx")
 
     def _boom(*a, **k):
@@ -46,10 +51,15 @@ def test_factory_broken_runtime_raises(monkeypatch, tmp_path, fresh_factory):
         pose_factory.get_pose_estimator()
 
 
+def _session(*outputs):
+    return SimpleNamespace(get_inputs=lambda: [SimpleNamespace(name="input")],
+                           get_outputs=lambda: [SimpleNamespace(name=o) for o in outputs])
+
+
 def test_factory_loads_superanimal_and_hashes_weights(monkeypatch, tmp_path, fresh_factory):
-    model = tmp_path / "m.onnx"
+    model = tmp_path / W32
     model.write_bytes(b"gewichte")
-    session = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(name="input")])
+    session = _session("heatmaps")
     monkeypatch.setitem(sys.modules, "onnxruntime",
                         SimpleNamespace(SessionOptions=lambda: SimpleNamespace(),
                                         InferenceSession=lambda *a, **k: session))
@@ -61,9 +71,10 @@ def test_factory_loads_superanimal_and_hashes_weights(monkeypatch, tmp_path, fre
     assert pose_factory.get_pose_estimator() is est   # einmal geladen, einmal gehasht
 
 
-def test_ai_config_has_no_fallback_fields():
+def test_ai_config_has_no_fallback_fields(monkeypatch):
+    monkeypatch.delenv("POSE_MODEL", raising=False)
     cfg = ai_config.AIConfig()
-    assert cfg.pose_model.endswith("superanimal_quadruped_hrnet_w32.onnx")
+    assert cfg.pose_model == "superanimal_quadruped_hrnet_w32"   # Standard bleibt W32
     for gone in ("model_version", "pose_model_fallback", "pose_config", "rider_masking"):
         assert not hasattr(cfg, gone)
 

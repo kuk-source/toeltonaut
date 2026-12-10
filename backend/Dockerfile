@@ -21,7 +21,9 @@ RUN grep -v "^torch\|^torchvision\|extra-index-url" requirements.txt \
 
 # ════════════════════════════════════════════════════════════════════════════════
 # SuperAnimal-Export: DeepLabCut nur in dieser Build-Stufe – ins Produktions-Image
-# kommt ausschließlich die ONNX-Datei (+ Keypoint-Namen + Lizenzhinweis).
+# kommen ausschließlich die ONNX-Dateien (+ Keypoint-Namen, Dekodier-Metadaten,
+# Lizenzhinweis), keine PyTorch-Checkpoints. Drei Backbones aus demselben HF-Repo:
+# hrnet_w32 (Standard), hrnet_w48, rtmpose_m – Auswahl zur Laufzeit (POSE_MODEL).
 FROM deps AS superanimal-export
 # DeepLabCut bringt eigene Abhängigkeiten mit – nur torch wird unten festgehalten
 ENV PIP_CONSTRAINT=
@@ -31,9 +33,9 @@ RUN pip freeze | grep -E "^(torch|torchvision)==" > /tmp/constraints.txt && \
         "deeplabcut==3.0.3" onnx onnxscript
 COPY models/export_onnx_superanimal.py models/SUPERANIMAL_LICENSE.txt /tmp/
 RUN mkdir -p /out && \
-    python /tmp/export_onnx_superanimal.py \
-        /out/superanimal_quadruped_hrnet_w32.onnx \
-        /out/superanimal_quadruped_hrnet_w32.names.json && \
+    for b in hrnet_w32 hrnet_w48 rtmpose_m; do \
+        python /tmp/export_onnx_superanimal.py "$b" "/out/superanimal_quadruped_$b.onnx" || exit 1; \
+    done && \
     cp /tmp/SUPERANIMAL_LICENSE.txt /out/
 
 # ════════════════════════════════════════════════════════════════════════════════
@@ -44,21 +46,32 @@ RUN mkdir -p /app/models
 # ── YOLO-Detektionsmodell vorladen ────────────────────────────────────────────
 RUN python -c "from ultralytics import YOLO; YOLO('yolov8n.pt')"
 
-# ── SuperAnimal-Quadruped ONNX (Standard-Pose-Modell seit v0.3) ───────────────
+# ── SuperAnimal-Quadruped ONNX (W32 = Standard-Pose-Modell seit v0.3; W48, RTMPose-m wählbar) ──
 COPY --from=superanimal-export /out/ /app/models/
-# Prüfsumme der exportierten Gewichte (N7): ändert sich der Export (DLC-Version, Gewichte),
+# Prüfsummen der exportierten Gewichte (N7): ändert sich ein Export (DLC-Version, Gewichte),
 # bricht der Build ab – dann Hash bewusst aktualisieren (videos.pose_model_sha256 ändert sich mit).
 ARG SUPERANIMAL_ONNX_SHA256=7dc12cc63fb91f55c0e583c366d91e392cd28538a1324224f82579fe36bc3f5f
-RUN echo "${SUPERANIMAL_ONNX_SHA256}  /app/models/superanimal_quadruped_hrnet_w32.onnx" | sha256sum -c -
+ARG SUPERANIMAL_W48_ONNX_SHA256=928e91bf72be35faf9d75262561d028e354e046243dcf6c7046322189414fe12
+ARG SUPERANIMAL_RTMPOSE_M_ONNX_SHA256=94321b659e5882e0e52bcb1ea055dc5317a0212b8e404a6284295cfb82d57d45
+RUN printf '%s  %s\n' \
+        "${SUPERANIMAL_ONNX_SHA256}" /app/models/superanimal_quadruped_hrnet_w32.onnx \
+        "${SUPERANIMAL_W48_ONNX_SHA256}" /app/models/superanimal_quadruped_hrnet_w48.onnx \
+        "${SUPERANIMAL_RTMPOSE_M_ONNX_SHA256}" /app/models/superanimal_quadruped_rtmpose_m.onnx \
+    | sha256sum -c -
 RUN python -c "\
 import onnxruntime as ort, numpy as np; \
-s = ort.InferenceSession('/app/models/superanimal_quadruped_hrnet_w32.onnx', providers=['CPUExecutionProvider']); \
-o = s.run(None, {'input': np.zeros((1, 3, 256, 256), np.float32)})[0]; \
-assert o.shape == (1, 39, 64, 64), o.shape; print('SuperAnimal ONNX OK', o.shape)"
+x = {'input': np.zeros((1, 3, 256, 256), np.float32)}; \
+exp = {'hrnet_w32': [(1, 39, 64, 64)], 'hrnet_w48': [(1, 39, 64, 64), (1, 78, 64, 64)], \
+       'rtmpose_m': [(1, 39, 512), (1, 39, 512)]}; \
+got = {b: [o.shape for o in ort.InferenceSession(f'/app/models/superanimal_quadruped_{b}.onnx', \
+       providers=['CPUExecutionProvider']).run(None, x)] for b in exp}; \
+assert got == exp, got; print('SuperAnimal ONNX OK', got)"
 
 # ── App-Code (nach Modellen – so wird der Modell-Layer gecacht) ───────────────
 COPY alembic.ini ./
 COPY app/ ./app/
+# Wartungs-/Auswerteskripte (z. B. scripts/compare_pose_models.py), per docker compose exec
+COPY scripts/ ./scripts/
 
 # Code-Stand für scorer_version (W5): docker compose build übergibt GIT_SHA
 ARG GIT_SHA=dev

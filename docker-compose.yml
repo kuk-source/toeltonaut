@@ -44,6 +44,9 @@ services:
       # Notfall-Zugang (Passwort vergessen): true = Anfragen von diesem Rechner
       # (Loopback/Docker-Bridge, nicht LAN) gelten ohne Anmeldung als Admin.
       - LOCAL_ADMIN=${LOCAL_ADMIN:-false}
+      # Pose-Modell (leer = config.yaml ai.pose_model, Standard superanimal_quadruped_hrnet_w32);
+      # wählbar: superanimal_quadruped_hrnet_w48, superanimal_quadruped_rtmpose_m
+      - POSE_MODEL=${POSE_MODEL:-}
     depends_on:
       db:
         condition: service_healthy

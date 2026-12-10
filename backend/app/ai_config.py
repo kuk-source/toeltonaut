@@ -4,13 +4,16 @@ Zirkuläre Imports vermeiden: Diese Datei darf NICHT config.py importieren.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import yaml  # PyYAML
 
 _CONFIG_PATH = Path(__file__).parent.parent / "config.yaml"
 
-DEFAULT_POSE_MODEL = "/app/models/superanimal_quadruped_hrnet_w32.onnx"
+# Name des Standard-Pose-Modells (= videos.pose_model); Auswahl siehe pose_factory
+DEFAULT_POSE_MODEL = "superanimal_quadruped_hrnet_w32"
+DEFAULT_POSE_MODEL_DIR = "/app/models"
 
 
 def load_ai_config() -> dict:
@@ -25,8 +28,12 @@ class AIConfig:
         cfg = load_ai_config()
         ai = cfg.get("ai", {})
         self.model_path: str = ai.get("model_path", "yolov8n.pt")
-        # Einziges Pose-Modell: SuperAnimal-Quadruped ONNX (kein Fallback, siehe pose_factory)
-        self.pose_model: str = ai.get("pose_model") or DEFAULT_POSE_MODEL
+        # Pose-Modell: SuperAnimal-Quadruped-Backbone (Name oder .onnx-Pfad), Env POSE_MODEL
+        # hat Vorrang. Kein Fallback auf ein anderes Modell (siehe pose_factory).
+        self.pose_model: str = (os.getenv("POSE_MODEL", "").strip()
+                                or ai.get("pose_model") or DEFAULT_POSE_MODEL)
+        self.pose_model_dir: str = (os.getenv("POSE_MODEL_DIR", "").strip()
+                                    or ai.get("pose_model_dir") or DEFAULT_POSE_MODEL_DIR)
         self.yolo_conf: float = ai.get("yolo_conf", 0.3)
         self.yolo_imgsz: int = ai.get("yolo_imgsz", 640)
         # "auto" (Standard) = Analyse-Stride pro Video aus analysis_target_hz; Zahl = fest.

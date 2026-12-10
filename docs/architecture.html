@@ -141,8 +141,8 @@
             <tr><td><code>config.py</code></td><td>Env-Variablen, Verzeichnis-Setup</td></tr>
             <tr><td><code>ai_config.py</code></td><td>config.yaml-Parser, Singleton <code>AIConfig</code></td></tr>
             <tr><td><code>video_processor.py</code></td><td>YOLO + Pose + H.264-Encoding, DB-Write-Batch; <code>FrameClock</code>: Zeitstempel aus Video-PTS; speichert <code>pose_model</code>/<code>pose_model_sha256</code></td></tr>
-            <tr><td><code>pose_factory.py</code></td><td>Lädt ausschließlich SuperAnimal-Quadruped; nicht ladbar → <code>PoseModelUnavailable</code> (Job-Fehler, kein stiller Fallback)</td></tr>
-            <tr><td><code>superanimal_estimator.py</code></td><td>SuperAnimal-Quadruped HRNet-W32 via ONNX-Runtime, 39 KP → Horse-10-Schema, Sub-Pixel-Dekodierung der Heatmaps, SHA-256 der Gewichte</td></tr>
+            <tr><td><code>pose_factory.py</code></td><td>Lädt das gewählte SuperAnimal-Quadruped-Backbone (<code>POSE_MODEL</code> &gt; <code>ai.pose_model</code> &gt; HRNet-W32); unbekannt, fehlend oder nicht ladbar → <code>PoseModelUnavailable</code> (Job-Fehler, kein stiller Fallback)</td></tr>
+            <tr><td><code>superanimal_estimator.py</code></td><td>SuperAnimal-Quadruped via ONNX-Runtime, Registry <code>POSE_MODELS</code> (HRNet-W32 Standard, HRNet-W48, RTMPose-m), 39 KP → Horse-10-Schema; Dekodierung je Kopf: Heatmap + Sub-Pixel (W32), Heatmap + Location-Refinement (W48), SimCC (RTMPose); SHA-256 der Gewichte</td></tr>
             <tr><td><code>horse10_schema.py</code></td><td>Horse-10-Keypoint-Schema (22 KP) als gemeinsames Ausgabeformat + <code>FETLOCK_INDICES</code> (nur Schema, kein Horse-10-Modell mehr)</td></tr>
             <tr><td><code>versioning.py</code></td><td><code>scorer_version()</code> = Git-SHA des Builds (Env <code>GIT_SHA</code>, sonst <code>dev</code>)</td></tr>
             <tr><td><code>original_video.py</code></td><td>Aufbewahrtes Original (<code>keep_original</code>): Frame-Bilder für jede analysierte <code>frame_nr</code>, Bildabgleich mit dem Ausgabevideo</td></tr>
@@ -169,7 +169,8 @@
 
 2. Ein Worker-Thread  ──►  VideoProcessor.process()  (ein Video nach dem anderen, FIFO;
    │                       nach Neustart: queued/processing aus DB neu einreihen)
-   ├─ Pose-Modell laden     pose_factory → SuperAnimal; nicht ladbar → Job-Fehler
+   ├─ Pose-Modell laden     pose_factory → SuperAnimal-Backbone (POSE_MODEL, Standard W32);
+   │                        nicht ladbar → Job-Fehler
    ├─ Vorbereitung          prepare_rerun: alte Keypoints + nicht annotierte Frames weg,
    │                        annotierte Frames bleiben (Upsert über video_id, frame_nr)
    │
@@ -179,7 +180,7 @@
    ├─ YOLO Detection        jedes n-te Frame (Analyse-Stride), Klasse 17
    ├─ Focus-Lock            Zentrum-Distanz → konsistentes Fokuspferd
    ├─ Pose Estimation       SuperAnimal-Quadruped (ONNX), 39 KP → Horse-10-Schema,
-   │                        Sub-Pixel-Dekodierung
+   │                        Dekodierung je Kopf (Heatmap / Locref / SimCC)
    ├─ Gait Detection        Huf-Zeitreihe (3-s-Fenster) → Gangart (Debounce 10 Frames)
    ├─ DB Write (Batch)      frames + keypoints à 100 Einträge; pose_model + sha256
    └─ H.264 Encoding        mp4v → libx264 via imageio-ffmpeg
@@ -201,18 +202,22 @@
       <h2>ML-Pipeline</h2>
 
       <h3>Modell-Strategie</h3>
-      <p>Seit dem Aufräumen nach dem Architektur-Review (09.12.2026, W5/W7) gibt es <strong>einen</strong> Pose-Pfad. <code>pose_factory.get_pose_estimator()</code> lädt SuperAnimal-Quadruped aus <code>config.yaml → ai.pose_model</code>; ist das Modell nicht ladbar, endet der Job mit <code>PoseModelUnavailable</code> – lieber ein Fehler als still schlechtere Daten. MMPose, das Horse-10-Modell (ONNX/MMPose), proportionale Keypoints, <code>rider_masker</code> und die Fine-Tuning-Pipeline (MLflow) sind entfernt; das Backend-Image schrumpfte dadurch von 3,69 auf 2,88 GB.</p>
+      <p>Seit dem Aufräumen nach dem Architektur-Review (09.12.2026, W5/W7) gibt es <strong>einen</strong> Pose-Pfad. <code>pose_factory.get_pose_estimator()</code> lädt SuperAnimal-Quadruped – seit 10.12.2026 mit wählbarem Backbone (Env <code>POSE_MODEL</code> bzw. <code>config.yaml → ai.pose_model</code>, Standard HRNet-W32); ist das gewählte Modell nicht ladbar, endet der Job mit <code>PoseModelUnavailable</code> – lieber ein Fehler als still schlechtere Daten (auch kein Rückfall von W48/RTMPose auf W32). MMPose, das Horse-10-Modell (ONNX/MMPose), proportionale Keypoints, <code>rider_masker</code> und die Fine-Tuning-Pipeline (MLflow) sind entfernt; das Backend-Image schrumpfte dadurch von 3,69 auf 2,88 GB. Die beiden zusätzlichen Backbones (nur ONNX, 255 + 58 MB) brachten es am 10.12.2026 auf 3,19 GB.</p>
 
       <div class="arch-diagram"><span class="highlight">YOLOv8n</span>  BBox Detection (Klasse 17: Pferd), Focus-Lock aufs Fokuspferd
-       └► <span class="green">SuperAnimal-Quadruped HRNet-W32</span> (ONNX-Runtime, CPU)
-          ├─ quadratischer Ausschnitt 256×256 → 39 Heatmaps 64×64
-          ├─ argmax + Sub-Pixel-Verfeinerung (Taylor 2. Ordnung, DARK-ähnlich)
+       └► <span class="green">SuperAnimal-Quadruped</span> (ONNX-Runtime, CPU), Backbone wählbar (POSE_MODEL)
+          ├─ quadratischer Ausschnitt 256×256, ImageNet-Norm (für alle Backbones gleich)
+          ├─ <span class="green">HRNet-W32</span> (Standard): 39 Heatmaps 64×64 → argmax + Sub-Pixel (Taylor, DARK-ähnlich)
+          ├─ HRNet-W48: Heatmaps + Location-Refinement (DLC: ix·4+2 + dx·7,2801)
+          ├─ RTMPose-m: SimCC 2×512 Bins → argmax + Sub-Bin, Konfidenz = rohe Logit-Spitze
           └─ 39 KP → Horse-10-Schema (22 KP, horse10_schema.py)
           ► GaitDetector: Huf-Zeitreihe, 3-s-Fenster, Debounce (MIN_HOLD=10)
           ► DB: Keypoints je Frame + pose_model + pose_model_sha256
 
 <span class="muted">Beim Abruf: ToltScorer / RennpassScorer aus den gespeicherten Keypoints
            (aktueller Code-Stand → scorer_version = GIT_SHA)
+Vergleich der Backbones: scripts/compare_pose_models.py auf den korrigierten
+           Huf-Validierungsframes (nur lesend)
 Später (falls die Huf-Validierung es verlangt): SuperAnimal-Fine-Tuning (DLC)
            auf Basis der Annotationen + COCO-Exporte</span></div>
 

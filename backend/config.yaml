@@ -1,9 +1,12 @@
 ai:
   model_path: "yolov8n.pt"  # YOLO detection model
 
-  # Einziges Pose-Modell: DeepLabCut SuperAnimal-Quadruped HRNet-W32 via ONNX (39 KP →
-  # Horse-10-Schema). Kein Fallback: ist die Datei nicht ladbar, endet die Analyse mit Fehler.
-  pose_model: "/app/models/superanimal_quadruped_hrnet_w32.onnx"
+  # Pose-Modell: DeepLabCut SuperAnimal-Quadruped via ONNX (39 KP → Horse-10-Schema).
+  # Wählbar: superanimal_quadruped_hrnet_w32 (Standard), superanimal_quadruped_hrnet_w48,
+  # superanimal_quadruped_rtmpose_m – Env POSE_MODEL hat Vorrang. Der Name landet je Analyse
+  # in videos.pose_model. Kein Fallback: ist das Modell nicht ladbar, endet die Analyse mit Fehler.
+  pose_model: superanimal_quadruped_hrnet_w32
+  pose_model_dir: /app/models
 
   yolo_conf: 0.3
   yolo_imgsz: 640

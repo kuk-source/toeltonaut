@@ -18,7 +18,7 @@ from ..database import get_db
 from ..db_models import Annotation, Frame, Keypoint, User, Video
 from ..models import LearningStatus
 from ..coco_export import _build_bulk_coco_zip
-from ..superanimal_estimator import MODEL_NAME
+from ..pose_factory import configured_pose_model_name
 
 router = APIRouter()
 
@@ -59,7 +59,7 @@ async def get_learning_status(
     gait_distribution = {row[0]: row[1] for row in gait_rows}
 
     return LearningStatus(
-        model_version=MODEL_NAME,
+        model_version=configured_pose_model_name() or "unbekannt",
         total_videos=total_videos,
         training_videos=training_videos,
         total_frames=total_frames,

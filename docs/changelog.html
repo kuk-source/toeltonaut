@@ -95,6 +95,15 @@
         <div class="timeline-version">[Unveröffentlicht] <span class="version-badge v02">In Arbeit</span></div>
         <div class="timeline-date">Hauptbranch</div>
 
+        <h4 class="text-green">Wählbare Pose-Backbones: HRNet-W48 und RTMPose-m (Dezember 2026)</h4>
+        <ul>
+          <li><strong>Neu:</strong> Zwei weitere Backbones aus demselben SuperAnimal-Quadruped-Paket (gleiches 39-KP-Schema, Lizenz „Modified MIT“, nicht-kommerziell) – <code>superanimal_quadruped_hrnet_w48</code> und <code>superanimal_quadruped_rtmpose_m</code>. Auswahl über Env <code>POSE_MODEL</code> bzw. <code>ai.pose_model</code>; <strong>Standard bleibt HRNet-W32</strong>, ohne bewusste Wahl ändert sich am Analyseverhalten nichts. Name und SHA-256 des verwendeten Modells stehen wie bisher je Analyse in <code>videos.pose_model</code>/<code>pose_model_sha256</code>. Fehlt das gewählte Modell → <code>PoseModelUnavailable</code>, kein Rückfall auf W32.</li>
+          <li><strong>Dekodierung:</strong> W48 mit Heatmap + Location-Refinement (wie DLC), RTMPose-m mit SimCC (argmax + Sub-Bin-Verfeinerung; Konfidenz = Softmax-Spitze relativ zum Trainingsziel, im Niveau tiefer als Heatmap-Scores, siehe Entwickler-Doku). Ausgabe unverändert im Horse-10-Schema (22 KP), Huf-Semantik („paw“) gleich.</li>
+          <li><strong>Export/Image:</strong> <code>export_onnx_superanimal.py &lt;backbone&gt; &lt;ausgabe.onnx&gt;</code> exportiert alle drei (W48/RTMPose-m: Config aus DLC-Bausteinen, Gewichte per HF mit fester Revision, <code>strict=True</code>), jede ONNX mit fester SHA-256 im Dockerfile. Nur ONNX im Endimage: Backend-Image 2,88 → 3,19 GB (+312 MB).</li>
+          <li><strong>Vergleich:</strong> <code>scripts/compare_pose_models.py</code> misst alle Backbones auf den korrigierten Huf-Validierungsframes (Pixelfehler, Fehler/Hubhöhe, CPU-Zeit), nur lesend. Ohne korrigierte Frames Abbruch mit Hinweis (Kappi: derzeit 0 von 349).</li>
+          <li>Laufzeit Kappi (Wandzeit, Standard-Threads): W32 76 ms, W48 141 ms, RTMPose-m 24 ms pro Frame.</li>
+        </ul>
+
         <h4 class="text-green">Ehrlichere Texte zur KI (Dezember 2026)</h4>
         <ul>
           <li>Startseite, Untertitel, Abgleich-Hinweis, Lernfreigabe, Annotationstool, README und Handbuch: KI (SuperAnimal, YOLOv8) erkennt nur Pferd und Gelenkpunkte; Gangart, Takt und Note werden regelbasiert berechnet. „KI erkannte“ → „Erkannt“, „nach FEIF-Standard“ → „in Anlehnung an die FEIF-Kriterien“, kein Versprechen mehr, dass Korrekturen Analysen sofort verbessern (es gibt derzeit kein Training). Handbuch-Fehler korrigiert: die Gangart-Angabe beim Upload beeinflusst die Erkennung nicht.</li>
