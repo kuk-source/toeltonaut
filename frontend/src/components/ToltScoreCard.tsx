@@ -60,7 +60,7 @@ function severityClass(severity: ToltError['severity']): string {
 
 function Skeleton() {
   return (
-    <div className="bg-lava rounded-2xl p-6 space-y-4 animate-pulse">
+    <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 p-6 space-y-4 animate-pulse">
       <div className="flex items-center justify-between">
         <div className="h-5 w-32 bg-geysirweiss/10 rounded" />
         <div className="h-8 w-16 bg-geysirweiss/10 rounded" />
@@ -105,7 +105,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
 
   if (error === '404') {
     return (
-      <div className="bg-lava rounded-2xl p-6 text-geysirweiss/60 text-sm">
+      <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 p-6 text-geysirweiss/60 text-sm">
         {t('tolt.notAvailable404')}
       </div>
     )
@@ -113,7 +113,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
 
   if (error) {
     return (
-      <div className="bg-lava rounded-2xl p-6 text-flaggenrot-text text-sm">
+      <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 p-6 text-flaggenrot-text text-sm">
         {t('tolt.loadError')}
       </div>
     )
@@ -145,7 +145,7 @@ export default function ToltScoreCard({ jobId, speedMs, initiallyExpanded = fals
     r ? t('tolt.raw.range', { lo: pct(r[0]), hi: pct(r[1]) }) : null
 
   return (
-    <div className="bg-lava rounded-2xl p-6 space-y-5">
+    <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 p-6 space-y-5">
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-geysirweiss font-semibold text-base">{t('tolt.title')}</h3>
         <div className="flex items-center gap-3">

@@ -15,6 +15,7 @@ import AdminPanel from './components/AdminPanel'
 import VideoActions from './components/VideoActions'
 import AuthScreen from './components/AuthScreen'
 import UserMenu from './components/UserMenu'
+import { IslandLandscape, NordicCross } from './components/IslandMotifs'
 import { getAdminAccess, getAuthStatus } from './api/client'
 import { onUnauthorized } from './auth'
 import type { AuthStatus, CurrentUser, UploadResponse, VideoEntry } from './types'
@@ -141,22 +142,22 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-vulkan flex flex-col">
+    <div className="min-h-screen flex flex-col">
       <a href="#main-content" className="skip-link">Zum Hauptinhalt springen</a>
 
       {/* ── Header ── */}
-      <header className="border-b border-lava/60 bg-vulkan/80 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center gap-4">
+      <header className="island-header sticky top-0 z-10 shadow-lg shadow-black/30">
+        <div className="max-w-4xl mx-auto px-6 py-3.5 flex items-center gap-4">
           <button
             onClick={() => { setScreen('home'); setSelectedVideo(null); setActiveJob(null); window.scrollTo({ top: 0, behavior: 'instant' }) }}
             className="flex items-center gap-4 group"
           >
-            <img src={HORSE_SVG} alt={t('app_screen.logoAlt')} className="h-10 w-auto opacity-90 group-hover:opacity-100 transition-opacity" />
+            <img src={HORSE_SVG} alt={t('app_screen.logoAlt')} className="h-10 w-auto drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)] group-hover:brightness-110 transition" />
             <div className="text-left">
-              <h1 className="text-geysirweiss font-semibold text-xl leading-tight group-hover:text-gletscherblau transition-colors">
+              <h1 className="text-geysirweiss font-semibold text-xl leading-tight tracking-tight">
                 Töltonaut
               </h1>
-              <p className="text-gletscherblau text-xs">{t('app_screen.logoSubtitle')}</p>
+              <p className="text-gletscherblau text-xs group-hover:text-geysirweiss transition-colors">{t('app_screen.logoSubtitle')}</p>
             </div>
           </button>
           <div className="ml-auto flex items-center gap-3 flex-wrap justify-end">
@@ -164,7 +165,7 @@ export default function App() {
               href="/docs/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs px-3 py-1.5 rounded-lg text-geysirweiss/55 hover:text-gletscherblau hover:bg-lava/60 transition-colors"
+              className="text-xs px-3 py-1.5 rounded-lg text-geysirweiss/80 hover:text-geysirweiss hover:bg-geysirweiss/10 transition-colors"
               title="Dokumentation öffnen"
             >
               Docs
@@ -174,17 +175,19 @@ export default function App() {
               className={[
                 'text-xs px-3 py-1.5 rounded-lg transition-colors',
                 screen === 'admin'
-                  ? 'bg-flaggenrot/80 text-geysirweiss'
-                  : 'text-geysirweiss/60 hover:text-geysirweiss hover:bg-lava/60',
+                  ? 'bg-geysirweiss/15 text-geysirweiss ring-1 ring-inset ring-geysirweiss/30'
+                  : 'text-geysirweiss/80 hover:text-geysirweiss hover:bg-geysirweiss/10',
               ].join(' ')}
             >
               {t('app_screen.navAdmin')}
             </button>}
             {gate === 'app' && user && <UserMenu user={user} onLoggedOut={handleLoggedOut} />}
             <LanguageSwitcher />
-            <span className="text-geysirweiss/55 text-xs font-mono">v1.1</span>
+            <span className="text-geysirweiss/75 text-xs font-mono">v1.1</span>
           </div>
         </div>
+        {/* Waagerechter Kreuzarm der Flagge als Abschluss der blauen Kopfzeile */}
+        <div className="island-kreuzarm" aria-hidden="true" />
       </header>
 
       {/* ── Hauptinhalt ── */}
@@ -314,7 +317,13 @@ export default function App() {
             {!activeJob && (
               <>
                 <div className="text-center max-w-xl space-y-4">
-                  <img src={HORSE_SVG} alt={t('app_screen.logoAlt')} className="h-20 mx-auto opacity-80 mb-2" />
+                  <div className="relative mx-auto w-72 h-32 mb-1 flex items-center justify-center">
+                    <NordicCross className="absolute inset-0 w-full h-full opacity-40" />
+                    <img src={HORSE_SVG} alt={t('app_screen.logoAlt')} className="relative h-20 drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]" />
+                  </div>
+                  <p className="text-gletscherblau text-xs uppercase tracking-[0.2em] font-semibold">
+                    {t('app_screen.heroKicker')}
+                  </p>
                   <h2 className="text-geysirweiss text-3xl font-bold tracking-tight">
                     {t('app_screen.videoAnalyse')}
                   </h2>
@@ -364,7 +373,7 @@ export default function App() {
               >
                 {t('app_screen.backToHome')}
               </button>
-              <h2 className="text-geysirweiss/60 text-xs uppercase tracking-widest font-semibold">
+              <h2 className="island-kicker text-geysirweiss/70 text-xs uppercase tracking-widest font-semibold">
                 {t('app_screen.navAdmin')}
               </h2>
             </div>
@@ -374,8 +383,12 @@ export default function App() {
 
       </main>
 
-      <footer className="border-t border-lava/40 py-4 text-center text-geysirweiss/55 text-xs">
-        {t('app_screen.footer')}
+      <footer className="mt-auto">
+        <IslandLandscape className="block w-full h-16 sm:h-20" />
+        <div className="island-kreuzarm opacity-80" aria-hidden="true" />
+        <div className="bg-islandblau-tief py-4 text-center text-geysirweiss/75 text-xs">
+          {t('app_screen.footer')}
+        </div>
       </footer>
 
     </div>

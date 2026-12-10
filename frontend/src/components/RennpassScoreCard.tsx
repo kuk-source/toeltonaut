@@ -25,7 +25,7 @@ function severityClass(severity: RennpassError['severity']): string {
 
 function Skeleton() {
   return (
-    <div className="bg-lava rounded-2xl p-6 space-y-4 animate-pulse">
+    <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 p-6 space-y-4 animate-pulse">
       <div className="flex items-center justify-between">
         <div className="h-5 w-40 bg-geysirweiss/10 rounded" />
         <div className="h-8 w-16 bg-geysirweiss/10 rounded" />
@@ -62,7 +62,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
 
   if (error === '404') {
     return (
-      <div className="bg-lava rounded-2xl p-6 text-geysirweiss/60 text-sm">
+      <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 p-6 text-geysirweiss/60 text-sm">
         {t('rennpass.notAvailable404')}
       </div>
     )
@@ -70,7 +70,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
 
   if (error) {
     return (
-      <div className="bg-lava rounded-2xl p-6 text-flaggenrot-text text-sm">
+      <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 p-6 text-flaggenrot-text text-sm">
         {t('rennpass.loadError')}
       </div>
     )
@@ -85,7 +85,7 @@ export default function RennpassScoreCard({ jobId, speedMs }: Props) {
   const coverage = data.data_coverage ?? data.confidence
 
   return (
-    <div className="bg-lava rounded-2xl p-6 space-y-5">
+    <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 p-6 space-y-5">
       <div className="flex items-center justify-between gap-4">
         <h3 className="text-geysirweiss font-semibold text-base">{t('rennpass.title')}</h3>
         {/* Keine große Note mit Ampelfarbe – wie bei Tölt nur ein unkalibrierter Richtwert (unten) */}

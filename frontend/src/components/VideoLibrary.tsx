@@ -83,11 +83,11 @@ function formatDate(iso: string): string {
 }
 
 const CHIP_ACTIVE   = 'bg-islandblau text-geysirweiss'
-const CHIP_INACTIVE = 'border border-lava/60 text-geysirweiss/60 hover:border-gletscherblau/40 hover:text-geysirweiss/70'
+const CHIP_INACTIVE = 'border border-geysirweiss/15 text-geysirweiss/60 hover:border-gletscherblau/40 hover:text-geysirweiss/70'
 const CHIP_BASE     = 'text-xs px-3 py-1 rounded-full font-medium transition-colors cursor-pointer select-none'
 
 const BTN_BASE      = 'text-xs px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap'
-const BTN_PRIMARY   = BTN_BASE + ' bg-islandblau hover:bg-islandblau/80 text-geysirweiss'
+const BTN_PRIMARY   = BTN_BASE + ' btn-primary text-geysirweiss'
 const BTN_SECONDARY = BTN_BASE + ' border border-geysirweiss/20 text-geysirweiss/70 hover:border-gletscherblau/50 hover:text-gletscherblau'
 const BTN_DANGER    = 'text-xs px-2.5 py-1.5 rounded-lg bg-flaggenrot/20 text-flaggenrot-text hover:bg-flaggenrot/35 transition-colors'
 const BTN_CANCEL    = 'text-xs px-2.5 py-1.5 rounded-lg bg-geysirweiss/10 text-geysirweiss/70 hover:bg-geysirweiss/20 transition-colors'
@@ -283,7 +283,7 @@ export default function VideoLibrary({ onSelect }: Props) {
   return (
     <>
     <section className="w-full max-w-4xl mx-auto mt-2">
-      <h3 className="text-geysirweiss/60 text-xs uppercase tracking-widest font-semibold mb-4 px-1">
+      <h3 className="island-kicker text-geysirweiss/70 text-xs uppercase tracking-widest font-semibold mb-4 px-1">
         {t('library.title')}
       </h3>
 
@@ -381,9 +381,13 @@ export default function VideoLibrary({ onSelect }: Props) {
             <li
               key={entry.job_id}
               className={[
-                'bg-lava rounded-xl border border-lava/80 px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 transition-colors',
+                'bg-lava rounded-xl border border-geysirweiss/5 border-l-[3px] px-4 sm:px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 transition-colors',
+                entry.status === 'done' ? 'border-l-islandblau-hell'
+                  : entry.status === 'error' ? 'border-l-flaggenrot'
+                  : entry.status === 'processing' || entry.status === 'queued' ? 'border-l-gletscherblau/50'
+                  : 'border-l-geysirweiss/15',
                 entry.status === 'done' && onSelect
-                  ? 'cursor-pointer hover:border-gletscherblau/40 hover:bg-lava/80'
+                  ? 'cursor-pointer hover:border-gletscherblau/40 hover:border-l-gletscherblau hover:bg-[#33334a]'
                   : '',
               ].join(' ')}
               onClick={() => {

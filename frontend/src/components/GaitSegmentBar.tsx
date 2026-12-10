@@ -11,8 +11,9 @@ interface Props {
 const GAIT_COLORS: Record<string, string> = {
   'Tölt':     'bg-nordlicht',
   'Trab':     'bg-gletscherblau',
-  'Schritt':  'bg-islandblau',
-  'Galopp':   'bg-flaggenrot',
+  'Schritt':  'bg-islandblau-hell',
+  // Galopp bewusst nicht Flaggenrot: Rot bedeutet in Timeline/Score-Karten „Fehler“
+  'Galopp':   'bg-sander',
   'Rennpass': 'bg-purple-500',
   'Gemischt': 'bg-geysirweiss/40',
   'Unbekannt':'bg-lava',
@@ -22,7 +23,7 @@ const GAIT_TEXT: Record<string, string> = {
   'Tölt':     'text-vulkan',
   'Trab':     'text-vulkan',
   'Schritt':  'text-geysirweiss',
-  'Galopp':   'text-geysirweiss',
+  'Galopp':   'text-vulkan',
   'Rennpass': 'text-geysirweiss',
 }
 
@@ -55,12 +56,12 @@ export default function GaitSegmentBar({ jobId, onSeek }: Props) {
   const label = isSingle ? t('gaitSegment.singleLabel') : t('gaitSegment.multiLabel')
 
   return (
-    <div className="bg-lava rounded-xl border border-islandblau/40">
+    <div className="island-card-blau bg-lava rounded-xl border border-geysirweiss/10">
       <button
         onClick={() => setCollapsed(c => !c)}
         className="w-full flex items-center justify-between px-4 py-3 hover:bg-white/5 transition-colors rounded-xl"
       >
-        <span className="text-geysirweiss/60 text-xs">{label}</span>
+        <span className="text-geysirweiss/70 text-xs font-medium">{label}</span>
         <span
           className="text-geysirweiss/55 text-[10px] transition-transform duration-200"
           style={{ display: 'inline-block', transform: collapsed ? 'rotate(0deg)' : 'rotate(180deg)' }}

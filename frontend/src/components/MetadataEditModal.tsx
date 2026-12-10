@@ -80,7 +80,7 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
-        className="bg-lava rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden"
+        className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/10 shadow-2xl shadow-black/40 w-full max-w-sm mx-4 overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="metadata-modal-title"
@@ -153,7 +153,7 @@ export default function MetadataEditModal({ entry, onSave, onClose }: Props) {
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 bg-islandblau hover:bg-islandblau/80 disabled:opacity-50 disabled:cursor-not-allowed text-geysirweiss font-medium py-2.5 rounded-lg text-sm transition-colors"
+              className="flex-1 btn-primary disabled:opacity-50 disabled:cursor-not-allowed text-geysirweiss font-medium py-2.5 rounded-lg text-sm transition-colors"
             >
               {loading ? t('metadata.saving') : t('metadata.save')}
             </button>

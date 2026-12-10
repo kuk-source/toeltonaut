@@ -321,7 +321,7 @@ export function HoofValidationResultModal({ result, title, raster, onClose, goTo
     <div className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
       <div
         role="dialog" aria-modal="true" aria-label={t('hoofValidation.resultTitle')}
-        className="bg-lava rounded-2xl border border-geysirweiss/10 max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 text-sm text-geysirweiss"
+        className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/10 max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 text-sm text-geysirweiss"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

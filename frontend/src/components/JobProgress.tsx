@@ -78,7 +78,7 @@ export default function JobProgress({ jobId, filename, onReset }: Props) {
 
   return (
     <div className="w-full max-w-4xl mx-auto">
-      <div className="bg-lava rounded-2xl px-5 py-3 space-y-3">
+      <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/5 px-5 py-3 space-y-3">
 
         {/* Header – schmale Infoleiste */}
         <div className="flex items-center gap-3 flex-wrap">

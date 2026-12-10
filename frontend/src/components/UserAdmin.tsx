@@ -54,10 +54,10 @@ export default function UserAdmin({ currentUserId }: Props) {
 
   return (
     <div className="space-y-3">
-      <h3 className="text-geysirweiss/60 text-xs uppercase tracking-widest font-semibold">{t('users.title')}</h3>
+      <h3 className="island-kicker text-geysirweiss/70 text-xs uppercase tracking-widest font-semibold">{t('users.title')}</h3>
       <p className="text-geysirweiss/60 text-xs leading-relaxed">{t('users.desc')}</p>
 
-      <div className="rounded-xl border border-lava bg-lava/40">
+      <div className="island-card-blau rounded-xl border border-geysirweiss/10 bg-lava/60">
         {users === null && !error && <p className="px-4 py-3 text-geysirweiss/60 text-sm">{t('common.loading')}</p>}
         {users && (
           <table className="w-full text-sm">
@@ -191,7 +191,7 @@ function CreateUserForm({ onCreated }: { onCreated: (email: string) => void }) {
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      className="rounded-xl border border-lava bg-lava/40 px-4 py-4 space-y-3"
+      className="island-card-blau rounded-xl border border-geysirweiss/10 bg-lava/60 px-4 py-4 space-y-3"
       aria-labelledby="user-create-title"
       noValidate
     >
@@ -220,7 +220,7 @@ function CreateUserForm({ onCreated }: { onCreated: (email: string) => void }) {
       <button
         type="submit"
         disabled={busy || !email.trim() || !password}
-        className="text-xs px-4 py-2 rounded-lg bg-islandblau hover:bg-islandblau/80 disabled:opacity-50 disabled:cursor-not-allowed text-geysirweiss font-medium transition-colors"
+        className="text-xs px-4 py-2 rounded-lg btn-primary disabled:opacity-50 disabled:cursor-not-allowed text-geysirweiss font-medium transition-colors"
       >
         {busy ? t('auth.working') : t('users.createSubmit')}
       </button>

@@ -86,7 +86,7 @@ export default function StatsDashboard({ videos }: Props) {
     <div className="w-full max-w-4xl mx-auto space-y-3">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {cards.map(card => (
-          <div key={card.label} className="bg-lava rounded-xl px-4 py-3">
+          <div key={card.label} className="island-card-blau bg-lava rounded-xl border border-geysirweiss/5 px-4 py-3">
             <div className={['text-2xl font-bold leading-tight', card.valueClass].join(' ')}>
               {card.value}
             </div>
@@ -96,13 +96,13 @@ export default function StatsDashboard({ videos }: Props) {
       </div>
 
       {stats.gaitRows.length > 0 && (
-        <div className="bg-lava rounded-xl px-4 py-3 space-y-2">
+        <div className="bg-lava rounded-xl border border-geysirweiss/5 px-4 py-3 space-y-2">
           {stats.gaitRows.map(row => (
             <div key={row.gait} className="flex items-center gap-3">
               <span className="text-geysirweiss/55 text-xs w-20 shrink-0 truncate">
                 {gaitTranslationKey(row.gait) ? t(gaitTranslationKey(row.gait)!) : row.gait}
               </span>
-              <div className="flex-1 bg-lava/60 rounded-full h-1.5 overflow-hidden">
+              <div className="flex-1 bg-vulkan/70 rounded-full h-1.5 overflow-hidden">
                 <div
                   className={['h-full rounded-full transition-all', row.isToelt ? 'bg-nordlicht' : 'bg-gletscherblau/40'].join(' ')}
                   style={{ width: `${Math.round(row.pct * 100)}%` }}

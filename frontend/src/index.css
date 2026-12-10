@@ -12,16 +12,120 @@
   --color-flaggenrot:    #C8102E;
   /* WCAG-konformer Fehlertext auf dunklem Hintergrund (Ratio ≥ 4,5:1) */
   --color-flaggenrot-text: #FF6B81;
+  --color-islandblau-hell: #0B4FA0;
+  --color-islandblau-tief: #002B5E;
+
+  /* ── Island-Motive ──
+     Kreuzprofil: Querschnitt durch die Islandflagge auf Höhe des senkrechten Kreuzarms
+     (Proportionen 7 : 1 : 2 : 1 : 14 – Blau, Weiß, Rot, Weiß, Blau). Nur als schmale Linie. */
+  --island-kreuzprofil: linear-gradient(90deg,
+    #003F87 0 28%, #F0F4F8 28% 32%, #C8102E 32% 40%, #F0F4F8 40% 44%, #003F87 44% 100%);
+  /* Waagerechter Kreuzarm: Weiß / Rot / Weiß übereinander (4 px) */
+  --island-kreuzarm: linear-gradient(180deg,
+    rgba(240,244,248,0.85) 0 1px, #C8102E 1px 3px, rgba(240,244,248,0.85) 3px 4px);
+  /* Basaltsäulen von oben: Sechseck-Raster, sehr dezent */
+  --island-basalt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='27.713' viewBox='0 0 48 27.713'%3E%3Cpath d='M0 13.856L8 0h16l8 13.856L24 27.713H8zM32 13.856h16' fill='none' stroke='%23A8D8EA' stroke-opacity='0.05' stroke-width='1'/%3E%3C/svg%3E");
+  /* Nordlicht: statische, weiche Schleier (keine Animation) */
+  --island-nordlicht:
+    radial-gradient(ellipse 55% 60% at 18% 0%, rgba(0,200,150,0.13), transparent 70%),
+    radial-gradient(ellipse 45% 50% at 62% 0%, rgba(168,216,234,0.09), transparent 70%),
+    radial-gradient(ellipse 90% 70% at 50% -10%, rgba(0,63,135,0.45), transparent 75%);
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
+  position: relative;
   background-color: #1A1A2E;
   color: #F0F4F8;
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* ── Hintergrund: Nordlicht oben, Basalt-Raster oben/unten ausgeblendet ── */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  background-image: var(--island-nordlicht);
+  background-repeat: no-repeat;
+  background-size: 100% 520px;
+}
+body::after {
+  background-image: var(--island-basalt);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, transparent 38%, transparent 72%, rgba(0,0,0,0.7) 100%);
+          mask-image: linear-gradient(180deg, #000 0, transparent 38%, transparent 72%, rgba(0,0,0,0.7) 100%);
+}
+
+@layer components {
+  /* Kopfzeile in sattem Flaggenblau */
+  .island-header {
+    background-color: #003F87;
+    background-image:
+      radial-gradient(ellipse 40% 140% at 8% 0%, rgba(0,200,150,0.16), transparent 70%),
+      linear-gradient(100deg, #003F87 0%, #00346F 55%, #002B5E 100%);
+  }
+  /* Waagerechter Kreuzarm unter Header bzw. über Footer */
+  .island-kreuzarm {
+    height: 4px;
+    background-image: var(--island-kreuzarm);
+  }
+  /* Karten mit Kreuzprofil als 3-px-Oberkante (keine overflow-Abhängigkeit → Menüs bleiben sichtbar) */
+  .island-card {
+    background-image: var(--island-kreuzprofil);
+    background-size: 100% 3px;
+    background-repeat: no-repeat;
+    background-position: top left;
+  }
+  /* Ruhigere Variante: nur Flaggenblau → Gletscherblau (für Datenkarten) */
+  .island-card-blau {
+    background-image: linear-gradient(90deg, #003F87, #0B4FA0 45%, rgba(168,216,234,0.55));
+    background-size: 100% 2px;
+    background-repeat: no-repeat;
+    background-position: top left;
+  }
+  /* Abschnittsüberschrift mit kleinem Kreuzprofil-Strich davor */
+  .island-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .island-kicker::before {
+    content: '';
+    flex: none;
+    width: 1.25rem;
+    height: 3px;
+    border-radius: 1px;
+    background-image: var(--island-kreuzprofil);
+  }
+  /* Nordlicht-Fläche für Anmeldung / Hero */
+  .island-aurora {
+    background-image: var(--island-nordlicht);
+    background-repeat: no-repeat;
+  }
+  /* Upload-Ablagefläche: Lavagestein mit Basalt-Raster und leichtem Nordlicht */
+  .island-dropzone {
+    background-color: #2D2D3A;
+    background-image:
+      radial-gradient(ellipse 60% 80% at 50% 0%, rgba(0,200,150,0.07), transparent 70%),
+      var(--island-basalt);
+  }
+  .island-dropzone:hover { background-color: #31313f; }
+  /* Primärbutton: Flaggenblau, Hover heller (Geysir-Weiß darauf ≥ 7,2:1) */
+  .btn-primary {
+    background-color: #003F87;
+    color: #F0F4F8;
+    box-shadow: inset 0 1px 0 rgba(240,244,248,0.12), 0 1px 2px rgba(0,0,0,0.35);
+    transition: background-color 150ms, box-shadow 150ms;
+  }
+  .btn-primary:hover:not(:disabled) { background-color: #0B4FA0; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
 /* ── WCAG 2.1 AA – Focus-Styles ── */

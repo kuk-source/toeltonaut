@@ -110,14 +110,14 @@ export default function AdminPanel({ onReset, currentUserId = null }: Props) {
 
       {/* Dataset-Import */}
       <div className="space-y-3">
-        <h3 className="text-geysirweiss/60 text-xs uppercase tracking-widest font-semibold">
+        <h3 className="island-kicker text-geysirweiss/70 text-xs uppercase tracking-widest font-semibold">
           {t('admin.datasetImportTitle')}
         </h3>
         <p className="text-geysirweiss/60 text-xs leading-relaxed">
           {t('admin.datasetImportDesc')}
         </p>
 
-        <div className="rounded-xl border border-lava bg-lava/40 px-4 py-4 space-y-3">
+        <div className="island-card-blau rounded-xl border border-geysirweiss/10 bg-lava/60 px-4 py-4 space-y-3">
           {/* Kategorie */}
           <div className="flex flex-col gap-1">
             <label className="text-geysirweiss/60 text-xs">{t('admin.datasetCategory')}</label>
@@ -150,7 +150,7 @@ export default function AdminPanel({ onReset, currentUserId = null }: Props) {
           <button
             onClick={() => void handleDatasetImport()}
             disabled={importLoading}
-            className="text-xs px-4 py-2 rounded-lg bg-islandblau hover:bg-islandblau/80 disabled:opacity-50 disabled:cursor-not-allowed text-geysirweiss font-medium transition-colors"
+            className="text-xs px-4 py-2 rounded-lg btn-primary disabled:opacity-50 disabled:cursor-not-allowed text-geysirweiss font-medium transition-colors"
           >
             {importLoading ? t('admin.datasetImportRunning') : t('admin.datasetImportStart')}
           </button>
@@ -167,9 +167,9 @@ export default function AdminPanel({ onReset, currentUserId = null }: Props) {
       <hr className="border-lava/40 my-2" />
 
       <div className="space-y-4">
-        <h3 className="text-geysirweiss/60 text-xs uppercase tracking-widest font-semibold">{t('admin.dbTitle')}</h3>
+        <h3 className="island-kicker text-geysirweiss/70 text-xs uppercase tracking-widest font-semibold">{t('admin.dbTitle')}</h3>
 
-        <div className="rounded-xl border border-lava bg-lava/40 divide-y divide-lava">
+        <div className="island-card-blau rounded-xl border border-geysirweiss/10 bg-lava/60 divide-y divide-lava">
 
           {/* Vollständiges Backup */}
           <div className="flex items-center justify-between px-4 py-3">
@@ -250,7 +250,7 @@ export default function AdminPanel({ onReset, currentUserId = null }: Props) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-vulkan/80 backdrop-blur-sm"
           onClick={(e) => { if (e.target === e.currentTarget && !loading) setShowConfirm(false) }}
         >
-          <div className="bg-lava rounded-2xl shadow-2xl w-full max-w-sm mx-4">
+          <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/10 shadow-2xl shadow-black/40 w-full max-w-sm mx-4">
             <div className="px-6 py-5 space-y-4">
               <div className="flex items-start gap-3">
                 <span className="text-flaggenrot-text text-2xl leading-none mt-0.5">⚠</span>

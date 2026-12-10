@@ -64,7 +64,7 @@ export default function ReanalyseModal({ onClose, onConfirm, fullOnly = false }:
       aria-modal="true"
       aria-labelledby="reanalyse-title"
     >
-      <div className="bg-lava rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden">
+      <div className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/10 shadow-2xl shadow-black/40 w-full max-w-sm mx-4 overflow-hidden">
 
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">

@@ -34,7 +34,7 @@ export default function LernStatus() {
   const gaits = Object.entries(status.gait_distribution).sort((a, b) => b[1] - a[1])
 
   return (
-    <div className="rounded-xl border border-geysirweiss/10 bg-lava overflow-hidden">
+    <div className="island-card-blau rounded-xl border border-geysirweiss/10 bg-lava overflow-hidden">
       <div className="px-5 py-3.5 border-b border-geysirweiss/10">
         <h3 className="text-geysirweiss font-semibold text-sm">{t('lernStatus.title')}</h3>
         <p className="text-geysirweiss/55 text-xs mt-0.5">

@@ -18,8 +18,8 @@ export default function LanguageSwitcher() {
           className={[
             'text-xs px-2 py-1 rounded-md transition-colors font-medium',
             current === code
-              ? 'text-gletscherblau bg-islandblau/20'
-              : 'text-geysirweiss/60 hover:text-geysirweiss hover:bg-lava/60',
+              ? 'text-geysirweiss bg-geysirweiss/15 ring-1 ring-inset ring-geysirweiss/30'
+              : 'text-geysirweiss/80 hover:text-geysirweiss hover:bg-geysirweiss/10',
           ].join(' ')}
           aria-pressed={current === code}
           aria-label={`Switch language to ${label}`}

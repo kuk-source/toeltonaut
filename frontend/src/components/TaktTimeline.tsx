@@ -388,12 +388,12 @@ export default function TaktTimeline({ jobId, currentFrame, onSeek, onFpsDetecte
 
   return (
     <div className="space-y-3">
-      <div className="text-xs font-semibold text-geysirweiss/60 uppercase tracking-wider">
+      <div className="island-kicker text-xs font-semibold text-geysirweiss/70 uppercase tracking-wider">
         {t('timeline.title')}
       </div>
       <div
         ref={containerRef}
-        className="w-full rounded-xl overflow-hidden border border-geysirweiss/10 relative"
+        className="w-full rounded-xl overflow-hidden border border-geysirweiss/10 shadow-lg shadow-black/30 relative"
         role="img"
         aria-label={t('timeline.ariaLabel')}
       >

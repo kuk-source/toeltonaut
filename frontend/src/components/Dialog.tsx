@@ -42,7 +42,7 @@ export default function Dialog({ title, onClose, busy, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-lava rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden"
+        className="island-card-blau bg-lava rounded-2xl border border-geysirweiss/10 shadow-2xl shadow-black/40 w-full max-w-sm mx-4 overflow-hidden"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
           <h2 id={titleId} className="text-geysirweiss font-semibold text-sm">{title}</h2>

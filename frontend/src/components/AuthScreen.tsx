@@ -3,14 +3,15 @@ import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { login, setupFirstAdmin } from '../api/client'
 import type { CurrentUser } from '../types'
+import { NordicCross } from './IslandMotifs'
 
 export const MIN_PASSWORD_LENGTH = 8
 
 export const inputClass =
-  'w-full bg-vulkan border border-lava rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau transition-colors'
+  'w-full bg-vulkan border border-geysirweiss/15 rounded-lg px-3 py-2 text-geysirweiss text-sm placeholder-geysirweiss/50 focus:outline-none focus:border-gletscherblau focus:ring-1 focus:ring-gletscherblau/40 transition-colors'
 export const labelClass = 'block text-geysirweiss/70 text-xs mb-1'
 export const primaryButtonClass =
-  'w-full bg-islandblau hover:bg-islandblau/80 disabled:opacity-50 disabled:cursor-not-allowed text-geysirweiss font-medium py-2.5 rounded-lg text-sm transition-colors'
+  'w-full btn-primary font-medium py-2.5 rounded-lg text-sm'
 
 /** Netzwerkfehler (TypeError aus fetch) verständlich machen, sonst Backend-`detail`. */
 export function errorText(e: unknown, fallback: string, networkText: string): string {
@@ -62,7 +63,13 @@ export default function AuthScreen({ mode, onDone }: Props) {
   return (
     <div className="w-full max-w-sm mx-auto">
       <div className="text-center mb-6 space-y-2">
-        <img src="/horse.svg" alt="" className="h-16 mx-auto opacity-80" />
+        <div className="relative mx-auto w-64 h-28 flex items-center justify-center">
+          <NordicCross className="absolute inset-0 w-full h-full opacity-40" />
+          <img src="/horse.svg" alt="" className="relative h-16 drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]" />
+        </div>
+        <p className="text-gletscherblau text-xs uppercase tracking-[0.2em] font-semibold pt-1">
+          {t('auth.kicker')}
+        </p>
         <h2 className="text-geysirweiss text-2xl font-bold tracking-tight">
           {isSetup ? t('auth.setupTitle') : t('auth.loginTitle')}
         </h2>
@@ -71,7 +78,7 @@ export default function AuthScreen({ mode, onDone }: Props) {
         </p>
       </div>
 
-      <form onSubmit={(e) => void submit(e)} className="bg-lava rounded-2xl shadow-2xl p-6 space-y-4" noValidate>
+      <form onSubmit={(e) => void submit(e)} className="island-card bg-lava rounded-2xl border border-geysirweiss/10 shadow-2xl shadow-black/40 p-6 pt-7 space-y-4" noValidate>
         <div>
           <label htmlFor="auth-email" className={labelClass}>{t('auth.email')}</label>
           <input

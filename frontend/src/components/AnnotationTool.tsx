@@ -141,7 +141,7 @@ function AnnotationIntro({ onStart }: { onStart: () => void }) {
         <div className="px-6 pb-5 flex gap-3">
           <button
             onClick={onStart}
-            className="flex-1 py-2.5 rounded-xl bg-islandblau text-geysirweiss font-medium text-sm hover:bg-islandblau/80 transition-colors"
+            className="flex-1 py-2.5 rounded-xl btn-primary font-medium text-sm transition-colors"
           >
             {t('annotation.introStart')}
           </button>
@@ -1104,14 +1104,14 @@ export default function AnnotationTool({ jobId, onClose, initialFrame = 0 }: Pro
       >
 
         {/* Kopfzeile */}
-        <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-geysirweiss/10 shrink-0">
+        <div className="island-header flex items-center justify-between gap-3 px-5 py-3 shrink-0">
           <div className="flex items-center gap-4 min-w-0">
             <div className="shrink-0">
               <h2 id="annotation-tool-title" className="text-geysirweiss font-semibold text-base">{t('annotation.title')}</h2>
-              <p className="text-geysirweiss/55 text-xs font-mono">{jobId.slice(0, 8)}</p>
+              <p className="text-geysirweiss/75 text-xs font-mono">{jobId.slice(0, 8)}</p>
             </div>
             {/* Anleitung inline – im Huf-Modus der Huf-Ablauf */}
-            <div className="hidden lg:flex items-center gap-1.5 bg-islandblau/20 rounded-lg px-3 py-1.5 text-xs text-gletscherblau min-w-0">
+            <div className="hidden lg:flex items-center gap-1.5 bg-vulkan/30 rounded-lg px-3 py-1.5 text-xs text-gletscherblau min-w-0">
               {hoofMode ? (
                 <>
                   <Kbd>1–4</Kbd><span>{t('annotation.hoof.step1')}</span>
@@ -1134,25 +1134,25 @@ export default function AnnotationTool({ jobId, onClose, initialFrame = 0 }: Pro
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={() => setZoom(z => Math.min(8, z * 1.25))}
-                className="w-7 h-7 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/70 hover:text-geysirweiss text-sm transition-colors"
+                className="w-7 h-7 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/85 hover:text-geysirweiss text-sm transition-colors"
                 title={t('annotation.zoomIn')}
                 aria-label={t('annotation.zoomIn')}
               >+</button>
               <button
                 onClick={resetZoom}
-                className="px-2 h-7 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/70 hover:text-geysirweiss text-xs font-mono transition-colors min-w-[3rem]"
+                className="px-2 h-7 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/85 hover:text-geysirweiss text-xs font-mono transition-colors min-w-[3rem]"
                 title={t('annotation.zoomReset')}
                 aria-label={t('annotation.zoomReset')}
               >{Math.round(zoom * 100)}%</button>
               <button
                 onClick={() => setZoom(z => Math.max(0.2, z / 1.25))}
-                className="w-7 h-7 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/70 hover:text-geysirweiss text-sm transition-colors"
+                className="w-7 h-7 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/85 hover:text-geysirweiss text-sm transition-colors"
                 title={t('annotation.zoomOut')}
                 aria-label={t('annotation.zoomOut')}
               >−</button>
               <button
                 onClick={() => { if (fitLegs(true)) { followZoomSet.current = true; followedFrame.current = frameNr } }}
-                className="px-2 h-7 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/70 hover:text-geysirweiss text-xs transition-colors"
+                className="px-2 h-7 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/85 hover:text-geysirweiss text-xs transition-colors"
                 title={`${t('annotation.zoomLegs')} (Z)`}
               >{t('annotation.zoomLegs')}</button>
             </div>
@@ -1165,25 +1165,26 @@ export default function AnnotationTool({ jobId, onClose, initialFrame = 0 }: Pro
               className={[
                 'px-3 h-8 rounded-lg border text-xs font-medium transition-colors',
                 hoofMode
-                  ? 'border-nordlicht/60 bg-nordlicht/15 text-nordlicht'
-                  : 'border-geysirweiss/20 text-geysirweiss/70 hover:border-geysirweiss/40',
+                  ? 'border-nordlicht/70 bg-vulkan/50 text-nordlicht'
+                  : 'border-geysirweiss/30 text-geysirweiss/85 hover:border-geysirweiss/50',
               ].join(' ')}
             >
               {hoofMode ? '● ' : '○ '}{t('annotation.hoof.toggle')}
             </button>
             <button
               onClick={() => setShowIntro(true)}
-              className="w-8 h-8 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/70 hover:text-geysirweiss transition-colors text-sm font-semibold"
+              className="w-8 h-8 flex items-center justify-center rounded-lg bg-geysirweiss/10 hover:bg-geysirweiss/20 text-geysirweiss/85 hover:text-geysirweiss transition-colors text-sm font-semibold"
               title={t('annotation.showHelp')}
               aria-label={t('annotation.showHelp')}
             >?</button>
             <button
               onClick={handleClose}
-              className="text-geysirweiss/70 hover:text-geysirweiss transition-colors text-xl leading-none w-8 h-8 flex items-center justify-center rounded-lg hover:bg-geysirweiss/10"
+              className="text-geysirweiss/85 hover:text-geysirweiss transition-colors text-xl leading-none w-8 h-8 flex items-center justify-center rounded-lg hover:bg-geysirweiss/10"
               aria-label={t('annotation.close')}
             >×</button>
           </div>
         </div>
+        <div className="island-kreuzarm shrink-0" aria-hidden="true" />
 
         {/* Hauptbereich */}
         <div className="flex flex-1 overflow-hidden min-h-0">

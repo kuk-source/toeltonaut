@@ -139,9 +139,9 @@ export default function UploadZone({ onJobStarted }: Props) {
       />
 
       {pending && !uploading ? (
-        <div className="bg-lava rounded-2xl border border-islandblau/60 px-6 py-5 space-y-4">
+        <div className="island-card bg-lava rounded-2xl border border-geysirweiss/10 px-6 py-5 pt-6 space-y-4">
           <div className="flex items-center gap-3">
-            <span className="text-2xl select-none">🎬</span>
+            <UploadIcon className="w-9 h-9 shrink-0" />
             <div className="min-w-0">
               <p className="text-geysirweiss text-sm font-medium truncate">{pending.name}</p>
               <p className="text-geysirweiss/60 text-xs">{(pending.size / 1024 / 1024).toFixed(1)} MB</p>
@@ -237,7 +237,7 @@ export default function UploadZone({ onJobStarted }: Props) {
             </button>
             <button
               onClick={() => void handleSubmit()}
-              className="flex-1 py-2 rounded-lg bg-islandblau hover:bg-islandblau/80 text-geysirweiss font-medium text-sm transition-colors"
+              className="flex-1 py-2 rounded-lg btn-primary text-geysirweiss font-medium text-sm transition-colors"
             >
               {t('upload.submit')}
             </button>
@@ -250,7 +250,7 @@ export default function UploadZone({ onJobStarted }: Props) {
             'flex flex-col items-center justify-center',
             'w-full h-64 rounded-2xl border-2 border-dashed cursor-pointer',
             'transition-all duration-200',
-            isDragging ? 'border-nordlicht bg-nordlicht/10' : 'border-islandblau bg-lava hover:border-gletscherblau hover:bg-lava/80',
+            isDragging ? 'border-nordlicht bg-nordlicht/10' : 'island-dropzone border-gletscherblau/50 hover:border-gletscherblau/80',
             uploading ? 'pointer-events-none opacity-70' : '',
           ].join(' ')}
           onDrop={onDrop}
@@ -267,7 +267,7 @@ export default function UploadZone({ onJobStarted }: Props) {
             </div>
           ) : (
             <div className="flex flex-col items-center gap-3 text-center px-6">
-              <div className="text-5xl select-none">🎬</div>
+              <UploadIcon className="w-14 h-14" />
               <div className="text-geysirweiss font-medium text-lg">
                 {isDragging ? t('upload.dropzoneActive') : t('upload.dropzoneLabel')}
               </div>
@@ -285,5 +285,17 @@ export default function UploadZone({ onJobStarted }: Props) {
         </div>
       )}
     </div>
+  )
+}
+
+/** Upload-Symbol: Pfeil über Wasserlinien in Flaggenblau (dekorativ) */
+function UploadIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 48 48" className={className}>
+      <circle cx="24" cy="24" r="23" fill="#003F87" stroke="#A8D8EA" strokeOpacity="0.45" />
+      <path d="M24 31V15m0 0l-6.5 6.5M24 15l6.5 6.5" fill="none" stroke="#F0F4F8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14 35.5h20" stroke="#A8D8EA" strokeWidth="1.6" strokeLinecap="round" strokeOpacity="0.8" />
+      <path d="M18 38.5h12" stroke="#A8D8EA" strokeWidth="1.4" strokeLinecap="round" strokeOpacity="0.45" />
+    </svg>
   )
 }

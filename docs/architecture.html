@@ -46,6 +46,10 @@
       <a href="#config">Konfiguration</a>
       <a href="#security">Sicherheit</a>
     </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Frontend</div>
+      <a href="#design">Design-System (Island-CI)</a>
+    </div>
   </aside>
 
   <main class="content">
@@ -460,6 +464,21 @@ output:
         <li><strong>DSGVO:</strong> Account-Löschung löscht alle Videos, Frames, Keypoints und Annotationen per CASCADE; Export für Trainingsdaten nur mit expliziter Zustimmung (<code>training_consent</code>)</li>
         <li><strong>CORS:</strong> Konfigurierbar via <code>CORS_ORIGINS</code> Umgebungsvariable (Standard: <code>http://localhost:5173,http://localhost:3000</code>) – in Produktion auf die eigene Domain setzen</li>
         <li><strong>Secrets:</strong> <code>SECRET_KEY</code> muss in Produktion über Umgebungsvariable gesetzt werden, nicht über docker-compose-Default</li>
+      </ul>
+    </section>
+
+    <!-- DESIGN -->
+    <section id="design" class="section-anchor">
+      <h2>Design-System (Island-CI)</h2>
+      <p>Dark Mode, Palette aus CLAUDE.md. Tokens in <code>frontend/tailwind.config.js</code> und <code>frontend/src/index.css</code>, Motive als Inline-SVG in <code>frontend/src/components/IslandMotifs.tsx</code> (keine Bilddateien, keine externen Downloads).</p>
+      <ul>
+        <li><strong>Flaggenblau als Fläche:</strong> Kopfzeile (<code>.island-header</code>, Verlauf <code>#003F87 → #002B5E</code>), Footer und Primärbuttons (<code>.btn-primary</code>, Hover <code>islandblau-hell #0B4FA0</code>). Ergänzte Abstufungen: <code>islandblau-hell</code>, <code>islandblau-tief #002B5E</code>.</li>
+        <li><strong>Kreuzarm</strong> (<code>.island-kreuzarm</code>): 4&nbsp;px Weiß/Rot/Weiß unter dem Header, über dem Footer und unter der Kopfzeile des Annotationstools.</li>
+        <li><strong>Kreuzprofil</strong> (<code>.island-card</code>, <code>.island-kicker</code>): Querschnitt der Flagge (Blau 7 : Weiß 1 : Rot 2 : Weiß 1 : Blau 14) als 3-px-Oberkante von Anmelde- und Upload-Karte bzw. als kurzer Strich vor Abschnittsüberschriften. Datenkarten (Score-Karten, Statistik, Admin, Dialoge) nutzen die ruhigere Variante <code>.island-card-blau</code> ohne Rot.</li>
+        <li><strong>Nordisches Kreuz</strong> (<code>NordicCross</code>): nur Kontur der weißen Arme und ein schmaler roter Innenstreifen, radial ausgeblendet, als Wasserzeichen hinter dem Pferde-Logo (Start, Anmeldung). Keine 1:1-Flagge.</li>
+        <li><strong>Landschaft:</strong> statisches Nordlicht oben, Basalt-Sechseckraster (Deckkraft 5&nbsp;%, oben/unten eingeblendet), Berg-/Gletscher-Silhouette mit Wasserlinie über dem Footer (<code>IslandLandscape</code>). Keine Animation – <code>prefers-reduced-motion</code> ist damit automatisch erfüllt.</li>
+        <li><strong>Farbsemantik:</strong> Flaggenrot bedeutet ausschließlich Fehler/Takt-Abweichung/destruktive Aktion; als Dekor nur in Linien ≤ 4&nbsp;px. Nicht für Navigation, Links oder normale Buttons (aktiver Admin-Tab daher jetzt hell statt rot). Im Gangartbalken ist Galopp deshalb <code>sander #D9A55B</code> statt Rot. Nordlicht-Grün = korrekt/positiv.</li>
+        <li><strong>Kontraste (WCAG 2.1 AA):</strong> Geysir-Weiß auf <code>#003F87</code> 9,2:1, auf <code>#0B4FA0</code> 7,2:1, auf <code>#002B5E</code> 12,6:1; Gletscherblau auf <code>#003F87</code> 6,6:1; Header-Links (Geysir-Weiß 80&nbsp;%) 6,5:1; Vulkanschwarz auf Sander 7,7:1.</li>
       </ul>
     </section>
 

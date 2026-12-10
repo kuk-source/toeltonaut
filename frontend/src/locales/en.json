@@ -611,7 +611,8 @@
     "navTraining": "Training",
     "navAdmin": "Admin",
     "logoAlt": "Tölting Icelandic horse",
-    "logoSubtitle": "Icelandic Horse Motion Analysis"
+    "logoSubtitle": "Icelandic Horse Motion Analysis",
+    "heroKicker": "Icelandic horse sport · gait analysis"
   },
   "hero": {
     "gaits": "Gaits",
@@ -739,7 +740,8 @@
     "adminBadge": "Admin",
     "userMenuLabel": "User menu for {{email}}",
     "working": "Please wait…",
-    "retry": "Try again"
+    "retry": "Try again",
+    "kicker": "Tölt analysis for Icelandic horses"
   },
   "users": {
     "title": "Users",
